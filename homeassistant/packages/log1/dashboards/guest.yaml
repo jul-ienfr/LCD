@@ -27,9 +27,22 @@ views:
               - tous
       - type: markdown
         content: >
-          Bienvenue ! WiFi invité : scannez le QR (connexion <3 s) ou saisie
-          manuelle. Code porte rappelé (heure limitée). Horaires, contact urgence.
-          Arrivée guidée : QR accueil salon → tour des pièces.
+          WiFi invité : `input_text.log1_wifi_ssid` — QR ci-dessous
+          (connexion <3 s) ou saisie manuelle (`input_text.log1_wifi_key`).
+          Code porte rappelé (heure limitée, jamais en clair dans les logs).
+          Arrivée guidée : QR accueil salon → tour des pièces
+          (cuisine, chambre, SDB, entrée : fiches `docs/templates/qr_*.svg`).
+        visibility:
+          - condition: state
+            entity: input_select.logement_actif
+            state:
+              - log1
+              - tous
+      - type: markdown
+        content: >
+          Départ zéro friction : checklist 30 s (fenêtres, clim, LV/LL,
+          poubelles tri Métropole NCA, photos) puis enquête J+1 auto
+          (§5.7-bis : ≥4★ lien public, <4★ rattrapage privé <15 min 8h-22h).
         visibility:
           - condition: state
             entity: input_select.logement_actif
