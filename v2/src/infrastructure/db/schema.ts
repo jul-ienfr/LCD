@@ -87,6 +87,27 @@ export const users = pgTable(
   ],
 );
 
+export const zonesOperationnelles = pgTable(
+  "zones_operationnelles",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    nom: text("nom").notNull(),
+    couleur: text("couleur"),
+    description: text("description"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [uniqueIndex("zones_operationnelles_tenant_nom_uq").on(t.tenantId, t.nom)],
+);
+
 export const logements = pgTable(
   "logements",
   {
@@ -96,6 +117,9 @@ export const logements = pgTable(
       .references(() => tenants.id, { onDelete: "cascade" }),
     code: text("code").notNull(),
     nom: text("nom").notNull(),
+    zoneId: uuid("zone_id").references(() => zonesOperationnelles.id, {
+      onDelete: "set null",
+    }),
     adresse: text("adresse"),
     checkinHeure: text("checkin_heure"),
     checkinInstructions: text("checkin_instructions"),
@@ -3599,6 +3623,52 @@ export const migrationV1 = pgTable(
 );
 
 export type MigrationV1Row = typeof migrationV1.$inferSelect;
+
+export const depenses = pgTable(
+  "depenses",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id").references(() => logements.id, {
+      onDelete: "set null",
+    }),
+    proprietaireId: text("proprietaire_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    /** Imputation : `bien` (logement), `proprietaire` ou `espace`. */
+    imputation: text("imputation").notNull().default("bien"),
+    categorie: text("categorie").notNull(),
+    libelle: text("libelle").notNull(),
+    montantCentimes: integer("montant_centimes").notNull(),
+    dateDepense: date("date_depense", { mode: "string" }).notNull(),
+    justificatifCle: text("justificatif_cle"),
+    justificatifNom: text("justificatif_nom"),
+    justificatifType: text("justificatif_type"),
+    justificatifTaille: integer("justificatif_taille"),
+    note: text("note"),
+    creePar: text("cree_par"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("depenses_tenant_date_idx").on(t.tenantId, t.dateDepense),
+    index("depenses_tenant_logement_idx").on(t.tenantId, t.logementId),
+    index("depenses_tenant_proprietaire_idx").on(t.tenantId, t.proprietaireId),
+  ],
+);
+
+export type DepenseRow = typeof depenses.$inferSelect;
+export type NewDepenseRow = typeof depenses.$inferInsert;
+export type ZoneOperationnelleRow = typeof zonesOperationnelles.$inferSelect;
+export type NewZoneOperationnelleRow =
+  typeof zonesOperationnelles.$inferInsert;
 
 export type ExecutionTacheRow = typeof executionsTaches.$inferSelect;
 export type NewExecutionTacheRow = typeof executionsTaches.$inferInsert;

@@ -14,6 +14,11 @@
 import { randomUUID } from "node:crypto";
 import { ajouterJours, decalerMois, joursDuMois } from "@/domain/calendrier";
 import {
+  depensesPourLogement,
+  imputationDepenseValide,
+  type DepenseImputable,
+} from "@/domain/depense";
+import {
   calculerLigneReleve,
   construireReleve,
   periodeReleveValide,
@@ -92,6 +97,26 @@ export class GenererReleve {
       dernierJourExclu,
     );
 
+    // FR-048 : dépenses de la période, imputées aux charges du relevé.
+    const depensesBrutes = this.rapports.listerDepensesPeriode
+      ? await this.rapports.listerDepensesPeriode(
+          input.tenantId,
+          premierJour,
+          ajouterJours(dernierJourExclu, -1),
+        )
+      : [];
+    const depenses: DepenseImputable[] = [];
+    for (const d of depensesBrutes) {
+      if (!imputationDepenseValide(d.imputation)) continue;
+      depenses.push({
+        logementId: d.logementId,
+        proprietaireId: d.proprietaireId,
+        imputation: d.imputation,
+        montantCentimes: d.montantCentimes,
+        dateDepense: d.dateDepense,
+      });
+    }
+
     const lignes: LigneReleve[] = mandats.map((mandat) =>
       calculerLigneReleve({
         logementId: mandat.logementId,
@@ -101,6 +126,13 @@ export class GenererReleve {
         ),
         commissionBp: mandat.commissionBp,
         chargesMensuellesCentimes: mandat.chargesMensuellesCentimes,
+        depensesCentimes: depensesPourLogement(
+          depenses,
+          mandat.logementId,
+          mandat.proprietaireId,
+          premierJour,
+          ajouterJours(dernierJourExclu, -1),
+        ),
         moisDebut: input.moisDebut,
         moisFin,
       }),

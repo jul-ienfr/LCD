@@ -139,6 +139,7 @@ const NAVIGATION_BRUT: NavigationStaff = {
             { href: "/hote/entretien", cle: "entretien" },
             { href: "/hote/missions", cle: "missions" },
             { href: "/hote/intervenants", cle: "intervenants" },
+            { href: "/hote/zones", cle: "zones" },
             { href: "/hote/dispatch", cle: "dispatch" },
             {
               href: "/hote/cautions",
@@ -288,6 +289,11 @@ const NAVIGATION_BRUT: NavigationStaff = {
             {
               href: "/hote/compta",
               cle: "compta",
+              roles: ["super_admin", "admin", "hote", "comptable"],
+            },
+            {
+              href: "/hote/depenses",
+              cle: "depenses",
               roles: ["super_admin", "admin", "hote", "comptable"],
             },
           ],

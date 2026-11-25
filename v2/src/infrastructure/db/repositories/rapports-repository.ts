@@ -6,14 +6,16 @@
  * Les requêtes restent de simples projections : aucun calcul métier n'est
  * fait ici (il vit dans `src/domain/releve-proprietaire.ts`).
  */
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, eq, gt, gte, lt, lte } from "drizzle-orm";
 import type {
+  DepensePeriodeRapport,
   LogementAvecMandat,
   RapportsRepository,
   ReservationPeriodeRapport,
 } from "@/application/ports/rapports-repository";
 import { withTenant } from "../client";
 import {
+  depenses,
   logementProprietaires,
   logements,
   reservations,
@@ -99,6 +101,39 @@ export class DrizzleRapportsRepository implements RapportsRepository {
         proprietaireEmail: row.proprietaireEmail,
         commissionBp: row.commissionBp,
         chargesMensuellesCentimes: row.chargesMensuellesCentimes,
+      }));
+    });
+  }
+
+  /** FR-048 : dépenses datées dans la période, pour le relevé propriétaire. */
+  async listerDepensesPeriode(
+    tenantId: string,
+    premierJour: string,
+    dernierJour: string,
+  ): Promise<DepensePeriodeRapport[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select({
+          logementId: depenses.logementId,
+          proprietaireId: depenses.proprietaireId,
+          imputation: depenses.imputation,
+          montantCentimes: depenses.montantCentimes,
+          dateDepense: depenses.dateDepense,
+        })
+        .from(depenses)
+        .where(
+          and(
+            eq(depenses.tenantId, tenantId),
+            gte(depenses.dateDepense, premierJour),
+            lte(depenses.dateDepense, dernierJour),
+          ),
+        );
+      return rows.map((row) => ({
+        logementId: row.logementId,
+        proprietaireId: row.proprietaireId,
+        imputation: row.imputation,
+        montantCentimes: row.montantCentimes,
+        dateDepense: row.dateDepense,
       }));
     });
   }

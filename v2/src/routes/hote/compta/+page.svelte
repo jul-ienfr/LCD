@@ -40,6 +40,7 @@
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/factures?mois=${data.mois}`}>{t.facturesCsv}</a>
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/paiements?mois=${data.mois}`}>{t.paiementsCsv}</a>
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/factur-x?mois=${data.mois}`}>{t.facturX}</a>
+    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/fec?mois=${data.mois}`}>{t.fec}</a>
     <a class="ui-lien-action" href="/api/exports/modele-rapprochement">{t.modele}</a>
     {#if data.role === "admin"}
       <a class="ui-lien-action" href="/api/exports/audit">{t.auditCsv}</a>

@@ -813,6 +813,13 @@
       "when": 1796416000000,
       "tag": "0115_visibilite_preuves_proprietaire",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796502400000,
+      "tag": "0116_depenses_zones",
+      "breakpoints": true
     }
   ]
 }

@@ -27,6 +27,8 @@ export interface TraductionsNavigation {
   menage: string;
   factures: string;
   compta: string;
+  depenses: string;
+  zones: string;
   rapports: string;
   messages: string;
   filsVoyageurs: string;
@@ -99,6 +101,8 @@ const FR: TraductionsNavigation = {
   menage: "Ménage",
   factures: "Factures",
   compta: "Compta",
+  depenses: "Dépenses",
+  zones: "Zones",
   rapports: "Rapports",
   messages: "Messages",
   filsVoyageurs: "Fils voyageurs",
@@ -175,6 +179,8 @@ const EN: TraductionsNavigation = {
   menage: "Cleaning",
   factures: "Invoices",
   compta: "Accounting",
+  depenses: "Expenses",
+  zones: "Zones",
   rapports: "Reports",
   messages: "Messages",
   filsVoyageurs: "Guest threads",
@@ -251,6 +257,8 @@ const ES: TraductionsNavigation = {
   menage: "Limpieza",
   factures: "Facturas",
   compta: "Contabilidad",
+  depenses: "Gastos",
+  zones: "Zonas",
   rapports: "Informes",
   messages: "Mensajes",
   filsVoyageurs: "Hilos de huéspedes",
@@ -327,6 +335,8 @@ const IT: TraductionsNavigation = {
   menage: "Pulizie",
   factures: "Fatture",
   compta: "Contabilità",
+  depenses: "Spese",
+  zones: "Zone",
   rapports: "Report",
   messages: "Messaggi",
   filsVoyageurs: "Conversazioni ospiti",
@@ -403,6 +413,8 @@ const DE: TraductionsNavigation = {
   menage: "Reinigung",
   factures: "Rechnungen",
   compta: "Buchhaltung",
+  depenses: "Ausgaben",
+  zones: "Zonen",
   rapports: "Berichte",
   messages: "Nachrichten",
   filsVoyageurs: "Gästeverläufe",
