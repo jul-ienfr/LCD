@@ -15,6 +15,7 @@ import { DrizzleBlocageRepository } from "@/infrastructure/db/repositories/bloca
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
+import { DrizzleZoneRepository } from "@/infrastructure/db/repositories/zone-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { emettreEvenement } from "@/lib/evenements";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
@@ -51,7 +52,27 @@ export const load: PageServerLoad = async (event) => {
       }
     : null;
 
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const logementsBruts = await new DrizzleLogementRepository().listerParTenant(tenantId);
+
+  // FR-051 : filtre par zone opérationnelle.
+  const zones = await new DrizzleZoneRepository().lister(tenantId);
+  const zoneDemandee = params.get("zone") ?? "";
+  const zone = zones.some((entree) => entree.id === zoneDemandee)
+    ? zoneDemandee
+    : "";
+  let logements = logementsBruts;
+  if (zone) {
+    const affectations = await new DrizzleLogementRepository().listerZones(
+      tenantId,
+    );
+    const ids = new Set(
+      affectations
+        .filter((affectation) => affectation.zoneId === zone)
+        .map((affectation) => affectation.id),
+    );
+    logements = logementsBruts.filter((entree) => ids.has(entree.id));
+  }
+
   const tenant = await new DrizzleTenantRepository().trouver(tenantId);
   const stopVentes = {
     actif: tenant?.ventesSuspendues ?? false,
@@ -68,6 +89,8 @@ export const load: PageServerLoad = async (event) => {
       ventes: params.get("ventes"),
       mois,
       moisLabel,
+      zones: zones.map((entree) => ({ id: entree.id, nom: entree.nom })),
+      zone,
       logements: [],
       logement: null,
       grille: [],
@@ -121,6 +144,8 @@ export const load: PageServerLoad = async (event) => {
     ventes: params.get("ventes"),
     mois,
     moisLabel,
+    zones: zones.map((entree) => ({ id: entree.id, nom: entree.nom })),
+    zone,
     logements: logements.map((entree) => ({
       id: entree.id,
       nom: entree.nom,

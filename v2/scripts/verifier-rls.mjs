@@ -1323,6 +1323,27 @@ async function main() {
       throw new Error("Policy evenements_canal_isolation absente.");
     }
 
+    for (const table of ["depenses", "zones_operationnelles"]) {
+      const [rlsTable] = await owner`
+        select relrowsecurity
+        from pg_class
+        where oid = ${`public.${table}`}::regclass
+      `;
+      if (!rlsTable?.relrowsecurity) {
+        throw new Error(`RLS n'est pas activée sur ${table}.`);
+      }
+      const [policyTable] = await owner`
+        select 1 as present
+        from pg_policies
+        where schemaname = 'public'
+          and tablename = ${table}
+          and policyname = ${`${table}_isolation`}
+      `;
+      if (!policyTable) {
+        throw new Error(`Policy ${table}_isolation absente.`);
+      }
+    }
+
     const [tenant] = await owner`
       select id from tenants order by created_at limit 1
     `;

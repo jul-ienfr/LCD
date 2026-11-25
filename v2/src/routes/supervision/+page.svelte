@@ -499,6 +499,81 @@
     </div>
   </section>
 
+  <section class="ui-carte space-y-3" aria-labelledby="seuils-titre">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="seuils-titre" class="text-lg font-semibold">
+        Seuils d’alerte
+      </h2>
+      <p class="text-xs text-encre-faine">
+        Modifiables sans redéploiement ; pris en compte en moins d’une minute.
+      </p>
+    </div>
+    {#if data.seuilsEtat === "ok"}
+      <p class="ui-alerte ui-alerte--succes" role="status">
+        Seuils enregistrés.
+      </p>
+    {:else if data.seuilsEtat === "echec"}
+      <p class="ui-alerte ui-alerte--danger" role="alert">
+        Enregistrement impossible. Vérifier les journaux.
+      </p>
+    {/if}
+    <form method="POST" action="?/seuils" class="grid gap-3 md:grid-cols-4">
+      <label class="space-y-1 text-sm">
+        <span class="font-medium">Disque (Go libres)</span>
+        <input
+          class="ui-champ"
+          type="number"
+          name="disqueGo"
+          min="0"
+          max="10000"
+          step="1"
+          value={data.seuilsAlerte?.disqueGo ?? ""}
+        />
+      </label>
+      <label class="space-y-1 text-sm">
+        <span class="font-medium">Certificat TLS (jours)</span>
+        <input
+          class="ui-champ"
+          type="number"
+          name="tlsJours"
+          min="1"
+          max="365"
+          step="1"
+          value={data.seuilsAlerte?.tlsJours ?? ""}
+        />
+      </label>
+      <label class="space-y-1 text-sm">
+        <span class="font-medium">Heartbeat box (minutes)</span>
+        <input
+          class="ui-champ"
+          type="number"
+          name="heartbeatBoxMinutes"
+          min="1"
+          max="10080"
+          step="1"
+          value={data.seuilsAlerte?.heartbeatBoxMinutes ?? ""}
+        />
+      </label>
+      <label class="space-y-1 text-sm">
+        <span class="font-medium">Renotification alerte (minutes)</span>
+        <input
+          class="ui-champ"
+          type="number"
+          name="notificationDelaiMinutes"
+          min="1"
+          max="10080"
+          step="1"
+          value={data.seuilsAlerte?.notificationDelaiMinutes ?? ""}
+        />
+      </label>
+      <div class="md:col-span-4">
+        <button class="ui-bouton ui-bouton--primaire" type="submit">
+          Enregistrer les seuils
+        </button>
+      </div>
+    </form>
+  </section>
+
   <section class="ui-carte space-y-3">
     <h2 class="text-lg font-semibold">Dernières publications</h2>
     {#if data.versions.length === 0}

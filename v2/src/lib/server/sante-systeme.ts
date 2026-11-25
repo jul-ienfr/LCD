@@ -2,6 +2,7 @@ import { statfs } from "node:fs/promises";
 import { connect } from "node:tls";
 import { env } from "@/lib/env";
 import { DrizzleParametresSiteRepository } from "@/infrastructure/db/repositories/parametres-site-repository";
+import { lireSeuilsAlerte } from "@/lib/server/seuils-alerte";
 
 export interface SanteDisque {
   chemin: string;
@@ -60,8 +61,7 @@ export async function lireSanteDisque(): Promise<SanteDisque> {
   }
 }
 
-function certificatDepuisUrl(): Promise<SanteTls> {
-  const seuilJours = env.ALERTE_TLS_JOURS;
+function certificatDepuisUrl(seuilJours = env.ALERTE_TLS_JOURS): Promise<SanteTls> {
   let url: URL;
   try {
     url = new URL(env.APP_URL);

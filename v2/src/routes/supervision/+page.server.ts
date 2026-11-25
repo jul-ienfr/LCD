@@ -3,6 +3,8 @@ import {
   lireVersionPubliee,
   listerVersionsApparence,
 } from "@/lib/server/apparence";
+import { lireSeuilsAlerte, ecrireSeuilsAlerte } from "@/lib/server/seuils-alerte";
+import { logAudit } from "@/lib/server/audit";
 import { DrizzleSupervisionRepository } from "@/infrastructure/db/repositories/supervision-repository";
 import { DrizzleEvenementsStripeRepository } from "@/infrastructure/db/repositories/evenements-stripe-repository";
 import { requireSuperAdmin } from "@/lib/server/session";
@@ -37,6 +39,7 @@ export const load: PageServerLoad = async (event) => {
     alertes,
     taches,
     evenementsStripe,
+    seuilsAlerte,
   ] = await Promise.all([
     lireVersionPubliee(),
     listerVersionsApparence(5),
@@ -56,6 +59,7 @@ export const load: PageServerLoad = async (event) => {
       logErreur("supervision.stripe", erreur);
       return [];
     }),
+    lireSeuilsAlerte().catch(() => null),
   ]);
 
   return {
@@ -96,6 +100,8 @@ export const load: PageServerLoad = async (event) => {
       statut: entree.statut,
       publieLe: entree.publieLe,
     })),
+    seuilsAlerte,
+    seuilsEtat: event.url.searchParams.get("seuils"),
   };
 };
 
@@ -142,5 +148,32 @@ export const actions = {
       logErreur("supervision.ignorerStripe", erreur, { evenementId });
       redirect(303, "/supervision?rejeu=echec");
     }
+  },
+  seuils: async (event) => {
+    requireSuperAdmin(event);
+    const donnees = await event.request.formData();
+    const nombre = (nom: string): number | undefined => {
+      const valeur = donnees.get(nom);
+      if (valeur === null || String(valeur).trim() === "") return undefined;
+      const n = Number(valeur);
+      return Number.isFinite(n) ? n : undefined;
+    };
+    try {
+      const seuils = await ecrireSeuilsAlerte({
+        disqueGo: nombre("disqueGo"),
+        tlsJours: nombre("tlsJours"),
+        heartbeatBoxMinutes: nombre("heartbeatBoxMinutes"),
+        notificationDelaiMinutes: nombre("notificationDelaiMinutes"),
+      });
+      await logAudit(event, {
+        action: "supervision.seuils",
+        cible: "seuils-alerte",
+        payload: { ...seuils },
+      });
+    } catch (erreur) {
+      logErreur("supervision.seuils", erreur);
+      redirect(303, "/supervision?seuils=echec");
+    }
+    redirect(303, "/supervision?seuils=ok");
   },
 } satisfies Actions;
