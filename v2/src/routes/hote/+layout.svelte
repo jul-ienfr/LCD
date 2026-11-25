@@ -49,6 +49,7 @@
     { href: "/hote/menage", libelle: data.tNav.menage },
     { href: "/hote/factures", libelle: data.tNav.factures },
     { href: "/hote/compta", libelle: data.tNav.compta },
+    { href: "/hote/depenses", libelle: data.tNav.depenses },
     { href: "/hote/rapports", libelle: data.tNav.rapports },
     { href: "/hote/messages", libelle: data.tNav.messages },
   ]);
@@ -66,6 +67,7 @@
     { href: "/hote/entretien", libelle: data.tNav.entretien },
     { href: "/hote/missions", libelle: data.tNav.missions },
     { href: "/hote/dispatch", libelle: data.tNav.dispatch },
+    { href: "/hote/zones", libelle: data.tNav.zones },
     { href: "/hote/cautions", libelle: data.tNav.cautions },
     { href: "/hote/extras", libelle: data.tNav.extras },
     { href: "/hote/stocks", libelle: data.tNav.stocks },

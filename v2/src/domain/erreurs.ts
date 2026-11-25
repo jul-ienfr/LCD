@@ -83,7 +83,9 @@ export type CodeErreurMetier =
   | "PRICING_INDISPONIBLE"
   | "GUIDE_INVALIDE"
   | "SERRURE_INDISPONIBLE"
-  | "DEMANDE_EXTRA_INVALIDE";
+  | "DEMANDE_EXTRA_INVALIDE"
+  | "DEPENSE_INVALIDE"
+  | "ZONE_INVALIDE";
 
 /**
  * Erreur métier : porte un code stable, indépendant du framework HTTP.

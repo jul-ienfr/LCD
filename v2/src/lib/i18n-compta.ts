@@ -20,6 +20,7 @@ export interface TraductionsCompta {
   facturesCsv: string;
   paiementsCsv: string;
   facturX: string;
+  fec: string;
   modele: string;
   auditCsv: string;
   colLogement: string;
@@ -127,7 +128,7 @@ const FR: TraductionsCompta = {
   factures: "Factures", rapprochement: "Rapprochement", parametresFiscaux: "Paramètres fiscaux",
   simulateur: "Simulateur micro / réel", sorties: "Sorties d’argent", planning: "Planning",
   exports: (mois) => `Exports ${mois} :`, resasCsv: "Réservations CSV",
-  facturesCsv: "Factures CSV", paiementsCsv: "Paiements CSV", facturX: "Factur-X ZIP",
+  facturesCsv: "Factures CSV", paiementsCsv: "Paiements CSV", facturX: "Factur-X ZIP", fec: "FEC",
   modele: "Modèle rapprochement", auditCsv: "Audit CSV",
   colLogement: "Logement", colSejours: "Séjours", colCa: "CA réservations",
   colFactures: "Factures", colTtc: "TTC facturé", paiementsMois: "Paiements du mois",
@@ -206,7 +207,7 @@ const EN: TraductionsCompta = {
   factures: "Invoices", rapprochement: "Reconciliation", parametresFiscaux: "Tax settings",
   simulateur: "Micro / standard simulator", sorties: "Money out", planning: "Planning",
   exports: (mois) => `Exports for ${mois}:`, resasCsv: "Bookings CSV",
-  facturesCsv: "Invoices CSV", paiementsCsv: "Payments CSV", facturX: "Factur-X ZIP",
+  facturesCsv: "Invoices CSV", paiementsCsv: "Payments CSV", facturX: "Factur-X ZIP", fec: "FEC",
   modele: "Reconciliation template", auditCsv: "Audit CSV",
   colLogement: "Property", colSejours: "Stays", colCa: "Booking revenue",
   colFactures: "Invoices", colTtc: "Invoiced incl. tax", paiementsMois: "Payments this month",
@@ -285,7 +286,7 @@ const ES: TraductionsCompta = {
   factures: "Facturas", rapprochement: "Conciliación", parametresFiscaux: "Parámetros fiscales",
   simulateur: "Simulador micro / real", sorties: "Salidas de dinero", planning: "Planificación",
   exports: (mois) => `Exportaciones ${mois}:`, resasCsv: "Reservas CSV",
-  facturesCsv: "Facturas CSV", paiementsCsv: "Pagos CSV", facturX: "Factur-X ZIP",
+  facturesCsv: "Facturas CSV", paiementsCsv: "Pagos CSV", facturX: "Factur-X ZIP", fec: "FEC",
   modele: "Modelo de conciliación", auditCsv: "Auditoría CSV",
   colLogement: "Alojamiento", colSejours: "Estancias", colCa: "Ingresos reservas",
   colFactures: "Facturas", colTtc: "Facturado con IVA", paiementsMois: "Pagos del mes",
@@ -364,7 +365,7 @@ const IT: TraductionsCompta = {
   factures: "Fatture", rapprochement: "Riconciliazione", parametresFiscaux: "Parametri fiscali",
   simulateur: "Simulatore micro / ordinario", sorties: "Uscite di denaro", planning: "Pianificazione",
   exports: (mois) => `Esportazioni ${mois}:`, resasCsv: "Prenotazioni CSV",
-  facturesCsv: "Fatture CSV", paiementsCsv: "Pagamenti CSV", facturX: "Factur-X ZIP",
+  facturesCsv: "Fatture CSV", paiementsCsv: "Pagamenti CSV", facturX: "Factur-X ZIP", fec: "FEC",
   modele: "Modello di riconciliazione", auditCsv: "Audit CSV",
   colLogement: "Alloggio", colSejours: "Soggiorni", colCa: "Ricavi prenotazioni",
   colFactures: "Fatture", colTtc: "Fatturato IVA incl.", paiementsMois: "Pagamenti del mese",
@@ -443,7 +444,7 @@ const DE: TraductionsCompta = {
   factures: "Rechnungen", rapprochement: "Abgleich", parametresFiscaux: "Steuereinstellungen",
   simulateur: "Micro-/Standard-Simulator", sorties: "Geldausgänge", planning: "Planung",
   exports: (mois) => `Exporte ${mois}:`, resasCsv: "Buchungen CSV",
-  facturesCsv: "Rechnungen CSV", paiementsCsv: "Zahlungen CSV", facturX: "Factur-X ZIP",
+  facturesCsv: "Rechnungen CSV", paiementsCsv: "Zahlungen CSV", facturX: "Factur-X ZIP", fec: "FEC",
   modele: "Abgleichsvorlage", auditCsv: "Audit CSV",
   colLogement: "Unterkunft", colSejours: "Aufenthalte", colCa: "Buchungsumsatz",
   colFactures: "Rechnungen", colTtc: "Brutto fakturiert", paiementsMois: "Zahlungen des Monats",

@@ -216,4 +216,38 @@ export class DrizzleLogementRepository implements LogementRepository {
     });
     return this.trouverParId(tenantId, id);
   }
+
+  /** FR-051 : rattache (ou détache avec `null`) un logement à une zone. */
+  async assignerZone(
+    tenantId: string,
+    logementId: string,
+    zoneId: string | null,
+  ): Promise<void> {
+    await withTenant(tenantId, async (tx) => {
+      await tx
+        .update(logements)
+        .set({ zoneId, updatedAt: new Date() })
+        .where(
+          and(eq(logements.tenantId, tenantId), eq(logements.id, logementId)),
+        );
+    });
+  }
+
+  /** FR-051 : liste minimale (id, nom, code, zone) pour l'écran des zones. */
+  async listerZones(tenantId: string): Promise<
+    { id: string; nom: string; code: string; zoneId: string | null }[]
+  > {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select({
+          id: logements.id,
+          nom: logements.nom,
+          code: logements.code,
+          zoneId: logements.zoneId,
+        })
+        .from(logements)
+        .where(eq(logements.tenantId, tenantId));
+      return rows;
+    });
+  }
 }

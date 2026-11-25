@@ -27,7 +27,7 @@ export interface LigneReleve {
   caCentimes: Centimes;
   /** Commission en centimes */
   commissionCentimes: Centimes;
-  /** Charges forfaitaires mensuelles en centimes */
+  /** Charges en centimes (forfait mensuel × mois + dépenses imputées) */
   chargesCentimes: Centimes;
   /** Net propriétaire en centimes (CA - commission - charges) */
   netCentimes: Centimes;
@@ -122,6 +122,8 @@ export function periodeReleveValide(
  * @param reservations - Liste des réservations (montant, statut, nuits)
  * @param commissionBp - Taux de commission en points de base
  * @param chargesMensuellesCentimes - Charges forfaitaires mensuelles
+ * @param depensesCentimes - Dépenses imputées au bien ou à son propriétaire
+ *   sur la période (FR-048), déjà filtrées par l'appelant
  * @param moisDebut - Premier mois de la période
  * @param moisFin - Dernier mois de la période
  */
@@ -136,6 +138,7 @@ export function calculerLigneReleve(input: {
   }[];
   commissionBp: number;
   chargesMensuellesCentimes: number;
+  depensesCentimes?: number;
   moisDebut: string;
   moisFin: string;
 }): LigneReleve {
@@ -163,11 +166,12 @@ export function calculerLigneReleve(input: {
     0,
   );
   const commissionCentimes = montantCommission(caCentimes, input.commissionBp);
-  // Charges proportionnelles au nombre de mois dans la période
+  // Charges proportionnelles au nombre de mois dans la période, plus les
+  // dépenses imputées au bien ou à son propriétaire (FR-048).
   const nombreMois = nombreMoisEntre(input.moisDebut, input.moisFin);
-  const chargesCentimes = Math.round(
-    input.chargesMensuellesCentimes * nombreMois,
-  );
+  const chargesCentimes =
+    Math.round(input.chargesMensuellesCentimes * nombreMois) +
+    Math.max(0, input.depensesCentimes ?? 0);
   const netCentimes = caCentimes - commissionCentimes - chargesCentimes;
 
   return {

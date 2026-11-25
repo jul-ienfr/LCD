@@ -56,4 +56,26 @@ export interface RapportsRepository {
    * actif, avec le nom du propriétaire et les termes financiers du mandat.
    */
   listerLogementsAvecMandat(tenantId: string): Promise<LogementAvecMandat[]>;
+
+  /**
+   * FR-048 — dépenses dont la date tombe dans `[premierJour, dernierJour]`,
+   * projetées pour l'imputation aux charges du relevé. Méthode facultative :
+   * une implémentation qui ne la fournit pas produit un relevé sans dépenses.
+   */
+  listerDepensesPeriode?(
+    tenantId: string,
+    premierJour: string,
+    dernierJour: string,
+  ): Promise<DepensePeriodeRapport[]>;
+}
+
+/** Dépense projetée pour l'imputation au relevé propriétaire. */
+export interface DepensePeriodeRapport {
+  logementId: string | null;
+  proprietaireId: string | null;
+  /** `bien`, `proprietaire` ou `espace`. */
+  imputation: string;
+  montantCentimes: number;
+  /** Date de la dépense AAAA-MM-JJ. */
+  dateDepense: string;
 }
