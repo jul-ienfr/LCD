@@ -21,6 +21,7 @@ export interface TraductionsDispatch {
   aucuneOffre: string;
   retirerOffre: string;
   choisir: string;
+  filtrer: string;
   messagePlaceholder: string;
   prestatairePour: (ref: string) => string;
   messagePour: (ref: string) => string;
@@ -57,6 +58,7 @@ const FR: TraductionsDispatch = {
   aucuneOffre: "Aucune",
   retirerOffre: "Retirer l’offre",
   choisir: "Choisir…",
+  filtrer: "Filtrer",
   messagePlaceholder: "Créneau, consignes…",
   prestatairePour: (ref) => `Prestataire pour ${ref}`,
   messagePour: (ref) => `Message pour ${ref}`,
@@ -108,6 +110,7 @@ const EN: TraductionsDispatch = {
   aucuneOffre: "None",
   retirerOffre: "Withdraw offer",
   choisir: "Choose…",
+  filtrer: "Filter",
   messagePlaceholder: "Slot, instructions…",
   prestatairePour: (ref) => `Provider for ${ref}`,
   messagePour: (ref) => `Message for ${ref}`,
@@ -159,6 +162,7 @@ const ES: TraductionsDispatch = {
   aucuneOffre: "Ninguna",
   retirerOffre: "Retirar la oferta",
   choisir: "Elegir…",
+  filtrer: "Filtrar",
   messagePlaceholder: "Franja, instrucciones…",
   prestatairePour: (ref) => `Proveedor para ${ref}`,
   messagePour: (ref) => `Mensaje para ${ref}`,
@@ -210,6 +214,7 @@ const IT: TraductionsDispatch = {
   aucuneOffre: "Nessuna",
   retirerOffre: "Ritirare l’offerta",
   choisir: "Scegliere…",
+  filtrer: "Filtra",
   messagePlaceholder: "Fascia oraria, istruzioni…",
   prestatairePour: (ref) => `Fornitore per ${ref}`,
   messagePour: (ref) => `Messaggio per ${ref}`,
@@ -261,6 +266,7 @@ const DE: TraductionsDispatch = {
   aucuneOffre: "Keine",
   retirerOffre: "Angebot zurückziehen",
   choisir: "Auswählen…",
+  filtrer: "Filtern",
   messagePlaceholder: "Zeitfenster, Hinweise…",
   prestatairePour: (ref) => `Dienstleister für ${ref}`,
   messagePour: (ref) => `Nachricht für ${ref}`,

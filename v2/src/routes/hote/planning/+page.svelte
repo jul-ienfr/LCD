@@ -2,12 +2,15 @@
   import type { ActionData, PageData } from "./$types";
   import { traductionsPlanning } from "@/lib/i18n-planning";
   import { traductionsStatuts } from "@/lib/i18n-statuts";
+  import { traductionsZones } from "@/lib/i18n-zones";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
   const t = $derived(traductionsPlanning(data.langue));
+  const tz = $derived(traductionsZones(data.langue));
   const statuts = $derived(traductionsStatuts(data.langue));
   const jours = $derived(t.jours);
+  const suffixeZone = $derived(data.zone ? `&zone=${data.zone}` : "");
 </script>
 
 <svelte:head>
@@ -97,19 +100,19 @@
     <div class="flex flex-wrap items-center gap-2">
       <a
         class="ui-bouton ui-bouton--secondaire ui-bouton--petit"
-        href={`/hote/planning?mois=${data.moisPrecedent}&logement=${data.logement.id}`}
+        href={`/hote/planning?mois=${data.moisPrecedent}&logement=${data.logement.id}${suffixeZone}`}
       >
         {t.moisPrecedent}
       </a>
       <a
         class="ui-bouton ui-bouton--fantome ui-bouton--petit"
-        href={`/hote/planning?mois=${data.aujourdHui.slice(0, 7)}&logement=${data.logement.id}`}
+        href={`/hote/planning?mois=${data.aujourdHui.slice(0, 7)}&logement=${data.logement.id}${suffixeZone}`}
       >
         {t.moisCourant}
       </a>
       <a
         class="ui-bouton ui-bouton--secondaire ui-bouton--petit"
-        href={`/hote/planning?mois=${data.moisSuivant}&logement=${data.logement.id}`}
+        href={`/hote/planning?mois=${data.moisSuivant}&logement=${data.logement.id}${suffixeZone}`}
       >
         {t.moisSuivant}
       </a>
@@ -128,6 +131,19 @@
 
       <form class="ml-auto flex flex-wrap items-end gap-2" method="GET" action="/hote/planning">
         <input type="hidden" name="mois" value={data.mois} />
+        {#if data.zones.length > 0}
+          <label class="space-y-1">
+            <span class="ui-label">{tz.colZone}</span>
+            <select class="ui-champ py-2" name="zone">
+              <option value="" selected={data.zone === ""}>—</option>
+              {#each data.zones as zone (zone.id)}
+                <option value={zone.id} selected={zone.id === data.zone}>
+                  {zone.nom}
+                </option>
+              {/each}
+            </select>
+          </label>
+        {/if}
         <label class="space-y-1">
           <span class="ui-label">{t.logement}</span>
           <select class="ui-champ py-2" name="logement">

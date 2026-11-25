@@ -8,6 +8,7 @@ import { DrizzleDispatchRepository } from "@/infrastructure/db/repositories/disp
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleMissionRepository } from "@/infrastructure/db/repositories/mission-repository";
 import { DrizzleUserRepository } from "@/infrastructure/db/repositories/user-repository";
+import { DrizzleZoneRepository } from "@/infrastructure/db/repositories/zone-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
@@ -26,12 +27,29 @@ export const load: PageServerLoad = async (event) => {
   const debut = new Date().toISOString().slice(0, 10);
   const fin = ajouterJours(debut, 90);
 
-  const [missions, logements, prestataires, dispatches] = await Promise.all([
-    new DrizzleMissionRepository().listerParMois(tenantId, debut, fin),
-    new DrizzleLogementRepository().listerParTenant(tenantId),
-    new DrizzleUserRepository().listerParRole(tenantId, "presta"),
-    new DrizzleDispatchRepository().listerParTenant(tenantId),
-  ]);
+  const [missionsBrutes, logements, prestataires, dispatches, zones, affectations] =
+    await Promise.all([
+      new DrizzleMissionRepository().listerParMois(tenantId, debut, fin),
+      new DrizzleLogementRepository().listerParTenant(tenantId),
+      new DrizzleUserRepository().listerParRole(tenantId, "presta"),
+      new DrizzleDispatchRepository().listerParTenant(tenantId),
+      new DrizzleZoneRepository().lister(tenantId),
+      new DrizzleLogementRepository().listerZones(tenantId),
+    ]);
+
+  // FR-051 : le dispatch se filtre par zone opérationnelle.
+  const zoneDemandee = event.url.searchParams.get("zone") ?? "";
+  const zone = zones.some((entree) => entree.id === zoneDemandee)
+    ? zoneDemandee
+    : "";
+  const logementsZone = new Set(
+    affectations
+      .filter((affectation) => affectation.zoneId === zone)
+      .map((affectation) => affectation.id),
+  );
+  const missions = zone
+    ? missionsBrutes.filter((mission) => logementsZone.has(mission.logementId))
+    : missionsBrutes;
 
   const parLogement = new Map(logements.map((logement) => [logement.id, logement]));
   const parUser = new Map(prestataires.map((utilisateur) => [utilisateur.id, utilisateur]));
@@ -44,6 +62,8 @@ export const load: PageServerLoad = async (event) => {
 
   return {
     langue,
+    zones: zones.map((entree) => ({ id: entree.id, nom: entree.nom })),
+    zone,
     prestataires: prestataires.map((utilisateur) => ({
       id: utilisateur.id,
       name: utilisateur.name,

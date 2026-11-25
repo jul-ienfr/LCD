@@ -3,6 +3,7 @@
   import Alerte from "@/lib/components/ui/alerte.svelte";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
   import { traductionsDispatch } from "@/lib/i18n-dispatch";
+  import { traductionsZones } from "@/lib/i18n-zones";
   import type { ActionData, PageData } from "./$types";
   import { traductionsNavigation } from "@/lib/i18n-nav";
 
@@ -10,6 +11,7 @@
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
 
   const t = $derived(traductionsDispatch(data.langue));
+  const tz = $derived(traductionsZones(data.langue));
   const tNav = $derived(traductionsNavigation(data.langue));
 
   const classes: Record<string, string> = {
@@ -45,7 +47,27 @@
   {/if}
 
   <section class="space-y-3">
-    <h2 class="text-lg font-semibold">{t.missionsAVenir(data.missions.length)}</h2>
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <h2 class="text-lg font-semibold">{t.missionsAVenir(data.missions.length)}</h2>
+      {#if data.zones.length > 0}
+        <form class="flex flex-wrap items-end gap-2" method="GET">
+          <label class="space-y-1">
+            <span class="ui-label">{tz.colZone}</span>
+            <select class="ui-champ py-2" name="zone">
+              <option value="" selected={data.zone === ""}>—</option>
+              {#each data.zones as zone (zone.id)}
+                <option value={zone.id} selected={zone.id === data.zone}>
+                  {zone.nom}
+                </option>
+              {/each}
+            </select>
+          </label>
+          <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">
+            {t.filtrer}
+          </button>
+        </form>
+      {/if}
+    </div>
     {#if data.missions.length === 0}
       <p class="rounded-2xl border border-dashed border-bordure p-6 text-encre-douce">
         {t.aucuneMission}

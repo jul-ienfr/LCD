@@ -10,6 +10,13 @@ services:
     restart: unless-stopped
     ports:
       - "3001:3001"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3001 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    environment:
+      - TZ=America/New_York
     volumes:
       - uptime-kuma:/app/data
 
