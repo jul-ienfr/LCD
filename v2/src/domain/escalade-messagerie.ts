@@ -28,10 +28,12 @@ export interface MessageCandidatUrgence {
   createdAt: Date;
 }
 
+export type SeveriteEscaladeMessagerie = "avertissement" | "critique";
+
 export interface AlerteEscalade {
   cle: string;
   source: "escalade_messagerie";
-  severite: "warning" | "critical";
+  severite: SeveriteEscaladeMessagerie;
   message: string;
   details: Record<string, unknown>;
   runbook: string;
@@ -96,7 +98,7 @@ export function alertePremiereReponse(
   return {
     cle: `escalade:reponse:${fil.tenantId}:${fil.id}`,
     source: "escalade_messagerie",
-    severite: ageMinutes >= delai * 2 ? "critical" : "warning",
+    severite: ageMinutes >= delai * 2 ? "critique" : "avertissement",
     message: `Première réponse en attente depuis ${Math.round(ageMinutes)} min pour ${cible}${logement}.`,
     details: {
       type: "premiere_reponse",
@@ -120,7 +122,7 @@ export function alerteMotCleUrgence(
   return {
     cle: `escalade:urgence:${message.tenantId}:${message.filId}:${message.id}`,
     source: "escalade_messagerie",
-    severite: "critical",
+    severite: "critique",
     message: `Mot-clé d'urgence "${mot}" détecté dans un message entrant.`,
     details: {
       type: "mot_cle_urgence",
