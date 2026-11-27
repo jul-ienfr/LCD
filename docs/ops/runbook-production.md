@@ -178,6 +178,7 @@ in-process est actif, ne pas appeler le cron HTTP correspondant.
 | Sync fournisseurs | `/api/cron/sync-fournisseurs` | 15 min | **in-process** (`FOURNISSEUR_SYNC_ENABLED=true`) |
 | Réconciliation fournisseurs | `/api/cron/reconcile-fournisseurs` | quotidien 03:30 | cron système |
 | Santé fournisseurs | `/api/cron/sante-fournisseurs` | 15 min | sonde Uptime Kuma |
+| Escalade messagerie | `/api/cron/escalade-messagerie` | 15 min | cron système |
 | Webhooks sortants | `/api/cron/webhooks` | horaire | cron système |
 | Relances factures | `/api/cron/relances` | quotidien 07:15 | cron système |
 | Relances séjour | `/api/cron/relances-sejour` | quotidien 08:00 | cron système, si activé |
@@ -199,6 +200,7 @@ Exemple de crontab (à adapter, une ligne par tâche) :
 30 4 * * *  curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://$DOMAIN/api/cron/memoire
 0 5 * * *   curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://$DOMAIN/api/cron/pricing
 0 6 * * *   curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://$DOMAIN/api/cron/messages-auto
+*/15 * * * * curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://$DOMAIN/api/cron/escalade-messagerie
 15 7 * * *  curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://$DOMAIN/api/cron/relances
 0 8 * * *   curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://$DOMAIN/api/cron/relances-sejour
 0 * * * *   curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://$DOMAIN/api/cron/webhooks
@@ -381,6 +383,7 @@ accompagnée d'un plan de retour.
 | Site suspendu « Maintenance » (503) | `/supervision/maintenance` → « Rouvrir le site » (le super-admin n'est jamais suspendu) | si la page ne répond pas, retirer la clé `maintenance` de `parametres_site` |
 | Fuite de secret | révoquer, rotation, redéployer | journal + notification |
 
+| Escalade messagerie silencieuse | vérifier le cron `/api/cron/escalade-messagerie`, `CRON_SECRET`, le journal d'exécution et les alertes `escalade_messagerie` sur `/supervision` ; rejouer avec `Authorization: Bearer $CRON_SECRET` | si des fils entrants restent sans réponse > 15 min sans alerte, traiter comme incident de supervision et corriger avant go-live |
 Journal d'incident : date, détection, impact, actions, durée, cause racine,
 correctif, propriétaire.
 
