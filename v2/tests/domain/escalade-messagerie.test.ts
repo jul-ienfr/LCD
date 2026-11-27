@@ -59,7 +59,7 @@ describe("alertePremiereReponse", () => {
       maintenant,
     );
     expect(alerte).not.toBeNull();
-    expect(alerte?.severite).toBe("warning");
+    expect(alerte?.severite).toBe("avertissement");
     expect(alerte?.cle).toBe("escalade:reponse:t1:fil-1");
     expect(alerte?.details.type).toBe("premiere_reponse");
   });
@@ -71,7 +71,7 @@ describe("alertePremiereReponse", () => {
       { ...REGLES_ESCALADE_DEFAUT, delaiPremiereReponseMinutes: 60 },
       maintenant,
     );
-    expect(alerte?.severite).toBe("critical");
+    expect(alerte?.severite).toBe("critique");
   });
 
   it("respecte la désactivation (0)", () => {
@@ -83,7 +83,7 @@ describe("alertePremiereReponse", () => {
 });
 
 describe("alerteMotCleUrgence", () => {
-  it("retourne une alerte critical avec le mot-clé détecté", () => {
+  it("retourne une alerte critique avec le mot-clé détecté", () => {
     const alerte = alerteMotCleUrgence(
       {
         id: "msg-1",
@@ -95,7 +95,7 @@ describe("alerteMotCleUrgence", () => {
       REGLES_ESCALADE_DEFAUT,
     );
     expect(alerte).not.toBeNull();
-    expect(alerte?.severite).toBe("critical");
+    expect(alerte?.severite).toBe("critique");
     expect(alerte?.cle).toBe("escalade:urgence:t1:fil-1:msg-1");
     expect(alerte?.details.motCle).toBe("fuite");
   });

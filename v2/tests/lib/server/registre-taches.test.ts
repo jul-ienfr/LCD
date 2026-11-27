@@ -23,7 +23,7 @@ describe("référentiel des tâches planifiées (006 FR-001)", () => {
     expect(noms).toContain("restauration-controle");
     expect(noms).toContain("verifier-taches");
     expect(noms).toContain("jobs-outbox");
-    expect(TACHES_PLANIFIEES.length).toBe(16);
+    expect(TACHES_PLANIFIEES.length).toBe(17);
   });
 
   it("chaque route déclarée existe réellement dans src/routes/api/cron", () => {
