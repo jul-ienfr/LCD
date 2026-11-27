@@ -102,7 +102,7 @@ const FR: TraductionsAide = {
     {
       role: "Propriétaire",
       acces:
-        "Relevé de ses logements, charges, commissions et documents, en lecture seule, plus les interventions de ses logements et leurs preuves photo selon la visibilité réglée par le mandat.",
+        "Relevé de ses logements, charges, commissions et documents, en lecture seule, plus, selon la visibilité réglée pour chaque logement par le mandat : aucune intervention partagée si les preuves sont masquées ; un résumé des interventions (date, type, état de la preuve) si le niveau est résumé ; le détail complet (pointages réels, durée/écarts et motif de refus le cas échéant) ainsi que les photos de preuve si le niveau est détail et photos.",
     },
     {
       role: "Commercial",
@@ -233,7 +233,7 @@ const EN: TraductionsAide = {
     {
       role: "Owner",
       acces:
-        "Statement of their properties, costs, commissions and documents, read-only, plus the jobs done on their properties and their photo evidence when the mandate's visibility setting opens them.",
+        "Statement of their properties, costs, commissions and documents, read-only, plus, according to the visibility set for each property by the mandate: no shared interventions if evidence is hidden; a summary of interventions (date, type, evidence status) if the level is summary; full details (actual timings, duration/differences and refusal reason when shown) and proof photos if the level is full details and photos.",
     },
     {
       role: "Sales",
@@ -362,7 +362,7 @@ const ES: TraductionsAide = {
     {
       role: "Propietario",
       acces:
-        "Extracto de sus alojamientos, gastos, comisiones y documentos, solo lectura, además de las intervenciones de sus alojamientos y sus fotos de prueba según la visibilidad configurada en el mandato.",
+        "Extracto de sus alojamientos, gastos, comisiones y documentos, solo lectura, además, según la visibilidad configurada para cada alojamiento en el mandato: ninguna intervención compartida si las pruebas están ocultas; un resumen de las intervenciones (fecha, tipo, estado de la prueba) si el nivel es resumen; el detalle completo (horarios reales, duración/diferencias y motivo de rechazo si procede) y las fotos de prueba si el nivel es detalle y fotos.",
     },
     {
       role: "Comercial",
@@ -493,7 +493,7 @@ const IT: TraductionsAide = {
     {
       role: "Proprietario",
       acces:
-        "Estratto dei suoi alloggi, costi, commissioni e documenti, in sola lettura, oltre agli interventi dei suoi alloggi e alle relative prove fotografiche secondo la visibilità impostata dal mandato.",
+        "Estratto dei suoi alloggi, costi, commissioni e documenti, in sola lettura, inoltre, in base alla visibilità impostata per ciascun alloggio dal mandato: nessun intervento condiviso se le prove sono nascoste; un riepilogo degli interventi (data, tipo, stato della prova) se il livello è riepilogo; il dettaglio completo (orari effettivi, durata/differenze ed eventuale motivo di rifiuto) e le foto di prova se il livello è dettaglio e foto.",
     },
     {
       role: "Commerciale",
@@ -624,7 +624,7 @@ const DE: TraductionsAide = {
     {
       role: "Eigentümer",
       acces:
-        "Abrechnung seiner Unterkünfte, Kosten, Provisionen und Dokumente, nur lesend, dazu die Einsätze seiner Unterkünfte und deren Fotobelege gemäß der im Mandat eingestellten Sichtbarkeit.",
+        "Abrechnung seiner Unterkünfte, Kosten, Provisionen und Dokumente, nur lesend, außerdem je nach im Mandat für jede Unterkunft eingestellter Sichtbarkeit: keine geteilten Einsätze, wenn Nachweise ausgeblendet sind; eine Zusammenfassung der Einsätze (Datum, Art, Status des Nachweises), wenn die Stufe Zusammenfassung ist; vollständige Details (tatsächliche Zeiten, Dauer/Abweichungen und ggf. Ablehnungsgrund) sowie Fotobeweise, wenn die Stufe Detail und Fotos ist.",
     },
     {
       role: "Vertrieb",

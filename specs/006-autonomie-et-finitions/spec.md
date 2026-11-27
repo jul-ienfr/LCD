@@ -269,6 +269,11 @@ L'exploitant dispose d'un inventaire des options non construites, chacune cadré
 - **FR-057**: Glisser-déposer du calendrier et vue multi-biens : à décider (T-14).
 - **FR-058**: Upsells, prévisions de revenus, multi-entités : futurs documentés, à décider (T-14).
 
+### Décisions de planification (traceabilité)
+
+**Choix du 25 nov. 2026** : Priorité suivante = **FR-050** (câblage serveur de l'escalade messagerie).
+Raison : routes et domaine déjà commités (commit `4ac5…`), tâche d'intégration naturelle plutôt que nouvelle conception. FR-037 (journal RGPD exportable 90j) reporté à une itération ultérieure nécessitant plus de design amont.
+
 ### Key Entities
 
 - **Exécution de tâche planifiée** : tâche, déclencheur, début, fin, statut, compteurs, erreur ; support du contrôle d'absence.

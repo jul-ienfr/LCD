@@ -53,6 +53,14 @@ export const TACHES_PLANIFIEES: readonly TachePlanifiee[] = [
     critique: true,
   },
   {
+    nom: "escalade-messagerie",
+    libelle: "Escalade messagerie (FR-050)",
+    cadenceMinutes: MINUTES.quart,
+    route: "/api/cron/escalade-messagerie",
+    runbook: "runbook-production.md §crons",
+    critique: false,
+  },
+  {
     nom: "sante-fournisseurs",
     libelle: "Sonde de santé fournisseurs",
     cadenceMinutes: MINUTES.quart,

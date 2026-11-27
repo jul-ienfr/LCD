@@ -9,11 +9,12 @@ import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
 
 export interface Notification {
-  type: "message" | "brouillon" | "reservation" | "paiement";
+  type: "message" | "brouillon" | "reservation" | "paiement" | "alerte";
   libelle: string;
   detail: string;
   href: string;
   date: string | null;
+  severite?: "info" | "avertissement" | "critique";
 }
 
 export const load: PageServerLoad = async (event) => {

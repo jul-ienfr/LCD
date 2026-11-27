@@ -107,6 +107,7 @@ Côté application :
 
 | Document | Rôle | Statut |
 |---|---|---|
+| `docs/analyses/ALTERNATIVES-RESERVATION-DIRECTE-2026-11.md` | veille alternatives réservation directe citées dans capture WhatsApp (2026-11-26) | ACTIF |
 | `docs/analyses/AUDIT-ET-PLAN-DOCUMENTATION-2026-11-14.md` | audit documentaire et lots D1–D7 | ACTIF |
 | `docs/analyses/AUDIT-L1-EXISTANT.md` | audit de l'existant (historique) | ARCHIVE |
 | `docs/analyses/LODGIFY-VS-LCD-2026-11.md` | comparaison concurrentielle | ACTIF |
