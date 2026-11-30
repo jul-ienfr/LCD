@@ -93,8 +93,17 @@ Git priment sur les cases historiques de ce plan.
 - Tests : `tests/domain/planning-vue.test.ts`,
   `tests/application/deplacer-reservation.test.ts`.
 
+## FR-056 — tournée staff
+
+- Ordonnancement par zones, adresses et heures de rendez-vous, sans GPS :
+  coûts de trajet explicites (même adresse 0, même zone 10, zones
+  différentes 30 minutes).
+- `/hote/missions/tournee` : date, filtre prestataire, ordre proposé, retards.
+- Détail : `v2/docs/fr-056-tournee-staff.md`.
+- Tests : `tests/domain/tournee.test.ts` (9 cas).
+
 ## Reste à faire
 
-- FR-054, FR-055, FR-056 et FR-058 : options futures dépendantes d’une
-  décision produit (T-14) ; non implémentées à dessein.
+- FR-054, FR-055 et FR-058 : options futures dépendantes d’une décision
+  produit (T-14) ; non implémentées à dessein.
 - Aucun autre écart connu entre la spec 006, le code et les plans.
