@@ -82,8 +82,19 @@ Git priment sur les cases historiques de ce plan.
   les autres exports comptables.
 - Tests : `tests/domain/fec.test.ts` et tests d'export.
 
+## FR-057 — calendrier multi-biens et déplacement d’un séjour
+
+- Vue multi-biens (`?vue=multi`) : une ligne par logement, une cellule par
+  jour, blocages OTA visibles, filtre de zone respecté.
+- Déplacement d’un séjour par glisser-déposer ou par formulaire accessible
+  au clavier ; durée conservée, anti-chevauchement séjours + blocages,
+  isolation tenant.
+- Détail : `v2/docs/fr-057-calendrier-multi-biens.md`.
+- Tests : `tests/domain/planning-vue.test.ts`,
+  `tests/application/deplacer-reservation.test.ts`.
+
 ## Reste à faire
 
-- FR-054 à FR-058 : options futures dépendantes d’une décision produit
-  (T-14) ; non implémentées à dessein.
+- FR-054, FR-055, FR-056 et FR-058 : options futures dépendantes d’une
+  décision produit (T-14) ; non implémentées à dessein.
 - Aucun autre écart connu entre la spec 006, le code et les plans.

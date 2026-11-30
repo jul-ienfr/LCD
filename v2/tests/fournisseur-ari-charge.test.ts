@@ -266,6 +266,12 @@ class FauxReservationRepository implements ReservationRepository {
   async listerTous(): Promise<Reservation[]> {
     return [];
   }
+  async listerChevauchements(): Promise<Reservation[]> {
+    return [];
+  }
+  async deplacer(): Promise<Reservation | null> {
+    return null;
+  }
   async confirmerDepart(): Promise<Reservation | null> {
     return null;
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { applyAction, deserialize } from "$app/forms";
   import type { ActionData, PageData } from "./$types";
   import { traductionsPlanning } from "@/lib/i18n-planning";
   import { traductionsStatuts } from "@/lib/i18n-statuts";
@@ -11,6 +12,46 @@
   const statuts = $derived(traductionsStatuts(data.langue));
   const jours = $derived(t.jours);
   const suffixeZone = $derived(data.zone ? `&zone=${data.zone}` : "");
+
+  let sejourGlisse = $state<string | null>(null);
+  let messageDeplacement = $state<string | null>(null);
+
+  async function envoyerDeplacement(reservationId: string, debut: string) {
+    messageDeplacement = null;
+    const corps = new URLSearchParams({
+      reservationId,
+      debut,
+      vue: data.vue,
+    });
+    try {
+      const reponse = await fetch("?/deplacer", {
+        method: "POST",
+        body: corps,
+        headers: { "x-sveltekit-action": "true" },
+      });
+      const resultat = deserialize(await reponse.text());
+      if (resultat.type === "failure") {
+        messageDeplacement =
+          typeof resultat.data?.message === "string"
+            ? resultat.data.message
+            : t.deplacementRefuse;
+      } else {
+        await applyAction(resultat);
+      }
+    } catch {
+      messageDeplacement = t.deplacementRefuse;
+    }
+  }
+
+  function surDepot(event: DragEvent, date: string) {
+    event.preventDefault();
+    const id = sejourGlisse;
+    sejourGlisse = null;
+    if (!id) return;
+    const sejour = data.reservations.find((entree) => entree.id === id);
+    if (!sejour || sejour.debut === date) return;
+    void envoyerDeplacement(id, date);
+  }
 </script>
 
 <svelte:head>
@@ -128,6 +169,12 @@
       >
         {t.canaux}
       </a>
+      <a
+        class="ui-bouton ui-bouton--fantome ui-bouton--petit"
+        href={`/hote/planning?mois=${data.mois}&logement=${data.logement.id}${suffixeZone}${data.vue === "multi" ? "" : "&vue=multi"}`}
+      >
+        {data.vue === "multi" ? t.vueSimple : t.vueMulti}
+      </a>
 
       <form class="ml-auto flex flex-wrap items-end gap-2" method="GET" action="/hote/planning">
         <input type="hidden" name="mois" value={data.mois} />
@@ -160,6 +207,68 @@
       </form>
     </div>
 
+    {#if data.deplacement}
+      <p class="ui-alerte ui-alerte--ok" role="status">
+        {t.deplacementFait(data.deplacement)}
+      </p>
+    {/if}
+    {#if messageDeplacement}
+      <p class="ui-alerte ui-alerte--danger" role="alert">
+        {messageDeplacement}
+      </p>
+    {/if}
+
+    {#if data.vue === "multi"}
+      <section class="ui-carte space-y-3">
+        <div class="space-y-1">
+          <h2 class="text-lg font-semibold">{t.multiTitre}</h2>
+          <p class="text-sm text-encre-douce">{t.vueMulti}</p>
+        </div>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div class="overflow-x-auto rounded-carte border border-bordure" tabindex="0" aria-label={t.multiTitre}>
+          <table class="w-full min-w-[900px] border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-bordure bg-fond">
+                <th class="sticky left-0 z-10 bg-fond p-2 text-left font-medium">{t.logement}</th>
+                {#each jours as jour}
+                  <th class="p-2 text-left font-medium">{jour}</th>
+                {/each}
+              </tr>
+            </thead>
+            <tbody>
+              {#each data.multi as ligne (ligne.logementId)}
+                <tr class="border-b border-bordure last:border-0">
+                  <th class="sticky left-0 z-10 bg-surface p-2 text-left font-medium">
+                    <a class="ui-lien-action" href={`/hote/planning?mois=${data.mois}&logement=${ligne.logementId}${suffixeZone}`}>
+                      {ligne.nom}
+                    </a>
+                    <span class="block text-xs font-normal text-encre-faine">{ligne.code}</span>
+                  </th>
+                  {#each ligne.cellules as cellule (cellule.date)}
+                    <td class="p-1 align-top">
+                      <div
+                        class="min-h-12 rounded border border-bordure p-1"
+                        class:bg-alerte-douce={cellule.bloquee}
+                      >
+                        <span class="block text-[0.65rem] text-encre-faine">{cellule.date.slice(8)}</span>
+                        {#if cellule.bloquee}
+                          <span class="block truncate text-[0.65rem] text-alerte">{t.bloquee}</span>
+                        {/if}
+                        {#each cellule.reservations as reservation (reservation.id)}
+                          <span class="mt-0.5 block truncate rounded bg-surface2 px-1 text-[0.65rem]">
+                            {reservation.ref}
+                          </span>
+                        {/each}
+                      </div>
+                    </td>
+                  {/each}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {:else}
     <section class="ui-carte space-y-4">
       <div class="space-y-1">
         <h2 class="text-lg font-semibold">{t.creerReservation}</h2>
@@ -216,10 +325,12 @@
       </form>
     </section>
 
+    <p class="text-sm text-encre-douce">{t.glisserAide}</p>
+
     <!-- `section` nommée = déjà une région : seul `tabindex` est nécessaire
          pour rendre le défilement horizontal accessible au clavier. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <section 
+    <section
       class="overflow-x-auto rounded-carte border border-bordure bg-surface"
       tabindex="0"
       aria-label={t.titre(data.moisLabel)}
@@ -240,7 +351,13 @@
                   {#if date}
                     {@const duJour = data.reservations.filter((r) => r.debut <= date && date < r.fin)}
                     {@const blocageJour = data.blocages.filter((b) => b.debut <= date && date < b.fin)}
-                    <div class="min-h-20 rounded-lg border border-bordure p-2">
+                    <div
+                      class="min-h-20 rounded-lg border border-bordure p-2"
+                      role="group"
+                      aria-label={date}
+                      ondragover={(event) => event.preventDefault()}
+                      ondrop={(event) => surDepot(event, date)}
+                    >
                       <span class="block text-xs text-encre-faine">{date.slice(8)}</span>
                       <ul class="mt-1 space-y-1">
                         {#if blocageJour.length > 0}
@@ -249,7 +366,13 @@
                           </li>
                         {/if}
                         {#each duJour.slice(0, 2) as reservation (reservation.id)}
-                          <li class="truncate rounded bg-surface2 px-2 py-1 text-xs">
+                          <li
+                            class="cursor-grab truncate rounded bg-surface2 px-2 py-1 text-xs"
+                            draggable="true"
+                            title={t.deplacer}
+                            ondragstart={() => (sejourGlisse = reservation.id)}
+                            ondragend={() => (sejourGlisse = null)}
+                          >
                             {reservation.ref}
                           </li>
                         {/each}
@@ -295,6 +418,26 @@
                   {t.contrat}
                 </a>
               </div>
+              <details class="pt-2">
+                <summary class="cursor-pointer text-sm text-encre-douce">{t.deplacer}</summary>
+                <form method="POST" action="?/deplacer" class="mt-2 flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="reservationId" value={reservation.id} />
+                  <input type="hidden" name="vue" value={data.vue} />
+                  <label class="space-y-1">
+                    <span class="ui-label">{t.deplacerVers}</span>
+                    <input
+                      class="ui-champ py-2"
+                      type="date"
+                      name="debut"
+                      value={reservation.debut}
+                      required
+                    />
+                  </label>
+                  <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">
+                    {t.deplacerValider}
+                  </button>
+                </form>
+              </details>
             </li>
           {/each}
         </ul>
@@ -321,5 +464,6 @@
         </ul>
       {/if}
     </section>
+    {/if}
   {/if}
 </main>

@@ -67,6 +67,20 @@ export interface ReservationRepository {
   ): Promise<Reservation | null>;
   trouverParRef(tenantId: string, ref: string): Promise<Reservation | null>;
   listerTous(tenantId: string): Promise<Reservation[]>;
+  /** Séjours non annulés chevauchant [debut, fin) pour un logement. */
+  listerChevauchements(
+    tenantId: string,
+    logementId: string,
+    debut: string,
+    fin: string,
+  ): Promise<Reservation[]>;
+  /** FR-057 : déplace un séjour en conservant ses autres champs. */
+  deplacer(
+    tenantId: string,
+    id: string,
+    debut: string,
+    fin: string,
+  ): Promise<Reservation | null>;
   confirmerDepart(
     tenantId: string,
     id: string,

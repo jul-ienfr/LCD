@@ -50,6 +50,15 @@ export interface TraductionsPlanning {
   indisponibiliteOta: string;
   bloque: string;
   jours: string[];
+  vueSimple: string;
+  vueMulti: string;
+  multiTitre: string;
+  glisserAide: string;
+  deplacer: string;
+  deplacerVers: string;
+  deplacerValider: string;
+  deplacementFait: (ref: string) => string;
+  deplacementRefuse: string;
 }
 
 const FR: TraductionsPlanning = {
@@ -86,6 +95,15 @@ const FR: TraductionsPlanning = {
   aucunBlocage: "Aucun blocage sur ce mois pour ce logement.",
   indisponibiliteOta: "Indisponibilité OTA", bloque: "bloqué",
   jours: ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"],
+  vueSimple: "Vue par logement",
+  vueMulti: "Vue multi-biens",
+  multiTitre: "Tous les logements",
+  glisserAide: "Glissez un séjour sur une autre date pour le déplacer ; la durée est conservée. Un formulaire « Déplacer » reste disponible au clavier.",
+  deplacer: "Déplacer",
+  deplacerVers: "Nouvelle arrivée",
+  deplacerValider: "Déplacer le séjour",
+  deplacementFait: (ref) => `Séjour ${ref} déplacé.`,
+  deplacementRefuse: "Déplacement impossible : le logement est occupé ou bloqué sur cette période.",
 };
 
 const EN: TraductionsPlanning = {
@@ -122,6 +140,15 @@ const EN: TraductionsPlanning = {
   aucunBlocage: "No block this month for this property.",
   indisponibiliteOta: "OTA unavailable", bloque: "blocked",
   jours: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  vueSimple: "Per property",
+  vueMulti: "Multi-property view",
+  multiTitre: "All properties",
+  glisserAide: "Drag a stay onto another date to move it; its length is kept. A keyboard-friendly “Move” form is also available.",
+  deplacer: "Move",
+  deplacerVers: "New arrival",
+  deplacerValider: "Move stay",
+  deplacementFait: (ref) => `Stay ${ref} moved.`,
+  deplacementRefuse: "Move refused: the property is booked or blocked over that period.",
 };
 
 const ES: TraductionsPlanning = {
@@ -158,6 +185,15 @@ const ES: TraductionsPlanning = {
   aucunBlocage: "Ningún bloqueo este mes para este alojamiento.",
   indisponibiliteOta: "No disponible en OTA", bloque: "bloqueado",
   jours: ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"],
+  vueSimple: "Vista por alojamiento",
+  vueMulti: "Vista multi-alojamiento",
+  multiTitre: "Todos los alojamientos",
+  glisserAide: "Arrastre una estancia a otra fecha para moverla; la duración se conserva. También hay un formulario « Mover » para teclado.",
+  deplacer: "Mover",
+  deplacerVers: "Nueva llegada",
+  deplacerValider: "Mover la estancia",
+  deplacementFait: (ref) => `Estancia ${ref} movida.`,
+  deplacementRefuse: "Movimiento rechazado: el alojamiento está ocupado o bloqueado en ese periodo.",
 };
 
 const IT: TraductionsPlanning = {
@@ -194,6 +230,15 @@ const IT: TraductionsPlanning = {
   aucunBlocage: "Nessun blocco questo mese per questo alloggio.",
   indisponibiliteOta: "Non disponibile su OTA", bloque: "bloccato",
   jours: ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"],
+  vueSimple: "Ansicht pro Unterkunft",
+  vueMulti: "Mehrere Unterkünfte",
+  multiTitre: "Alle Unterkünfte",
+  glisserAide: "Ziehen Sie einen Aufenthalt auf ein anderes Datum, um ihn zu verschieben; die Dauer bleibt erhalten. Ein Formular „Verschieben“ steht auch für die Tastatur bereit.",
+  deplacer: "Verschieben",
+  deplacerVers: "Neue Ankunft",
+  deplacerValider: "Aufenthalt verschieben",
+  deplacementFait: (ref) => `Aufenthalt ${ref} verschoben.`,
+  deplacementRefuse: "Verschieben abgelehnt: Die Unterkunft ist in diesem Zeitraum belegt oder gesperrt.",
 };
 
 const DE: TraductionsPlanning = {
@@ -230,6 +275,15 @@ const DE: TraductionsPlanning = {
   aucunBlocage: "Keine Sperrung in diesem Monat für diese Unterkunft.",
   indisponibiliteOta: "OTA nicht verfügbar", bloque: "gesperrt",
   jours: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+  vueSimple: "Ansicht pro Unterkunft",
+  vueMulti: "Mehrere Unterkünfte",
+  multiTitre: "Alle Unterkünfte",
+  glisserAide: "Ziehen Sie einen Aufenthalt auf ein anderes Datum, um ihn zu verschieben; die Dauer bleibt erhalten. Ein Formular „Verschieben“ steht auch für die Tastatur bereit.",
+  deplacer: "Verschieben",
+  deplacerVers: "Neue Ankunft",
+  deplacerValider: "Aufenthalt verschieben",
+  deplacementFait: (ref) => `Aufenthalt ${ref} verschoben.`,
+  deplacementRefuse: "Verschieben abgelehnt: Die Unterkunft ist in diesem Zeitraum belegt oder gesperrt.",
 };
 
 const DICTIONNAIRES: Record<Langue, TraductionsPlanning> = {
