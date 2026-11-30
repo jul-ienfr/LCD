@@ -4,7 +4,7 @@
 - Spécification : `specs/006-autonomie-et-finitions/spec.md` (331 lignes, statut DRAFT)
 - FR-001 → FR-058 sur 6 User Stories + SC-001→SC-017 + indicateurs T-11→T-14
 - 454 commits sur la branche, FR-004→FR-047 couverts par des commits git
-- FR-048→FR-053 implémentés et testés, en attente de revue/commit
+- FR-048→FR-053 implémentés, testés, commités et poussés sur `v2`
 - FR-054→FR-058 déferrés à la décision produit T-14
 
 ---
@@ -27,7 +27,7 @@
 | **FR-050** | 1/1 couvert | Domaine `escalade-messagerie.ts`, câblage serveur, cron HTTP unique, alertes persistées et notifiées, tests dédiés | ✅ Terminé |
 | **FR-051** | 1/1 couvert | Domain `zone.ts`, route `/zones`, filtres rapports/exports, trigger `0118_zone_tenant.sql`, tests de zone | ✅ Terminé, trigger validé sur PostgreSQL jetable |
 | **FR-052** | 1/1 couvert | Domain `fec.ts`, route `/api/exports/fec/+server.ts`, filtre zone, test `fec.test.ts` | ✅ Terminé |
-| **FR-053** | Implémenté | Registre RGPD, minimisation auteur, migration `0117_rgpd_operations.sql`, purges planifiées bornées | 🟡 Migration validée sur PostgreSQL jetable ; purges à rejouer sur sauvegarde restaurée avant bascule |
+| **FR-053** | 1/1 couvert | Registre RGPD, minimisation auteur, migration `0117_rgpd_operations.sql`, purges planifiées bornées | ✅ Terminé ; migration et purges validées sur sauvegarde restaurée (PostgreSQL 18 jetable) |
 | **FR-054 à FR-058** | Déferrés | T-14 : "à décider" (optimisation itinéraire, glisser-déposer, upsells) | 🔵 Déferrés — décision produit |
 
 **Succès criteria (SC) :**
@@ -83,7 +83,7 @@
 |-----------|----------------|--------------|
 | **Code** | Passer en revue les 19 fichiers WIP, valider chaque FR, commiter proprement | `git status` propre, tous les FR coverts |
 | **Tests** | Corriger seuils CI (FR-030), ajouter tests e2e quotidiens (FR-030), valider tests domaine (FR-048/051/052) | Couverture CI ≥ 80 %, e2e quotidiens |
-| **RGPD** | FR-053 implémenté : registre, minimisation, rétention par tenant et purges planifiées ; migrations 0117–0119 validées par `db:test-migrations` + `db:test-garde-fous-006` sur PostgreSQL 18 jetable | ✅ 2 292 tests, types et build OK ; purges à rejouer sur sauvegarde restaurée |
+| **RGPD** | FR-053 implémenté : registre, minimisation, rétention par tenant et purges planifiées ; migrations 0117–0119 validées par `db:test-migrations` + `db:test-garde-fous-006`, purges rejouées sur sauvegarde restaurée par `db:test-purges-rgpd` (PostgreSQL 18 jetable) | ✅ 2 292 tests, types et build OK ; 30 contrôles de purge sur copie restaurée |
 | **Supervision** | S'assurer FR-012 (supervision critique visible) et FR-014 (seuils alerte) sont operatifs en production | Alertes actives, pas de silencieux |
 | **Product** | Règler T-11 → T-14 (FR-054 → FR-058) dans registre `a-trancher.md` | Décisions enregistrées |
 
@@ -102,10 +102,12 @@
 
 ## 5. PROCHAINES ÉTAPES IMMÉDIATES (Week 1)
 
-1. **Rejouer les purges RGPD** sur une sauvegarde restaurée (jamais la production)
+1. **Purges RGPD** : ✅ rejouées sur une sauvegarde restaurée (base jetable,
+   `npm run db:test-purges-rgpd`) ; à refaire sur une sauvegarde réelle avant
+   bascule, jamais sur la production
 2. **Consigner décisions T-11 → T-14** — dans registre `a-trancher.md`
 3. **Vérifier en CI** le seuil de couverture et la recette quotidienne (`v2-ci.yml`, `v2-recette-quotidienne.yml`)
-4. **Relire le diff V2** avant commit — les FR-048 à FR-053 sont implémentés et testés
+4. **Relire le diff V2** avant commit — les FR-048 à FR-053 sont implémentés, testés et poussés
 
 ---
 
