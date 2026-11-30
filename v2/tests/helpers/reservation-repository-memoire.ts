@@ -246,6 +246,22 @@ export class ReservationRepositoryMemoire
     return existante;
   }
 
+  async deplacer(
+    tenantId: string,
+    id: string,
+    debut: string,
+    fin: string,
+  ): Promise<Reservation | null> {
+    const reservation = this.rows.find(
+      (r) => r.tenantId === tenantId && r.id === id,
+    );
+    if (!reservation) return null;
+    reservation.debut = debut;
+    reservation.fin = fin;
+    reservation.updatedAt = new Date();
+    return reservation;
+  }
+
   async annuler(tenantId: string, id: string): Promise<Reservation | null> {
     const reservation = this.rows.find(
       (r) => r.tenantId === tenantId && r.id === id,

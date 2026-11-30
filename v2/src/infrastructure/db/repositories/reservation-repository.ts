@@ -412,6 +412,24 @@ export class DrizzleReservationRepository
     });
   }
 
+  async deplacer(
+    tenantId: string,
+    id: string,
+    debut: string,
+    fin: string,
+  ): Promise<Reservation | null> {
+    return withTenant(tenantId, async (tx) => {
+      const [row] = await tx
+        .update(reservations)
+        .set({ debut, fin, updatedAt: new Date() })
+        .where(
+          and(eq(reservations.tenantId, tenantId), eq(reservations.id, id)),
+        )
+        .returning();
+      return row ? versDomaine(row) : null;
+    });
+  }
+
   async annuler(tenantId: string, id: string): Promise<Reservation | null> {
     return withTenant(tenantId, async (tx) => {
       const [row] = await tx

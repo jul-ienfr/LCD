@@ -214,6 +214,27 @@ class ReservationsMemoire implements ReservationRepository {
     reservation.statut = "annulee";
     return reservation;
   }
+  async listerChevauchements(
+    _t: string,
+    logementId: string,
+    debut: string,
+    fin: string,
+  ) {
+    return this.items.filter(
+      (r) =>
+        r.logementId === logementId &&
+        r.statut !== "annulee" &&
+        r.debut < fin &&
+        debut < r.fin,
+    );
+  }
+  async deplacer(_t: string, id: string, debut: string, fin: string) {
+    const reservation = this.items.find((r) => r.id === id);
+    if (!reservation) return null;
+    reservation.debut = debut;
+    reservation.fin = fin;
+    return reservation;
+  }
 }
 
 class BlocagesMemoire implements BlocageRepository {

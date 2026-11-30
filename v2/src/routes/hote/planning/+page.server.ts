@@ -1,5 +1,6 @@
 import { fail, isRedirect, redirect } from "@sveltejs/kit";
 import { CreerReservation } from "@/application/use-cases/creer-reservation";
+import { DeplacerReservation } from "@/application/use-cases/deplacer-reservation";
 import {
   ajouterJours,
   decalerMois,
@@ -10,6 +11,7 @@ import {
 } from "@/domain/calendrier";
 import { ErreurMetier } from "@/domain/erreurs";
 import { nuitsSejour } from "@/domain/planning";
+import { construireVueMultiBiens } from "@/domain/planning-vue";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleBlocageRepository } from "@/infrastructure/db/repositories/blocage-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
@@ -51,6 +53,8 @@ export const load: PageServerLoad = async (event) => {
         fin: params.get("fin") ?? "",
       }
     : null;
+  const vue = params.get("vue") === "multi" ? "multi" : "simple";
+  const deplacement = params.get("deplace");
 
   const logementsBruts = await new DrizzleLogementRepository().listerParTenant(tenantId);
 
@@ -102,6 +106,9 @@ export const load: PageServerLoad = async (event) => {
       moisPrecedent: decalerMois(mois, -1),
       moisSuivant: decalerMois(mois, 1),
       creation,
+      vue,
+      deplacement,
+      multi: [],
     };
   }
 
@@ -134,6 +141,16 @@ export const load: PageServerLoad = async (event) => {
   const aujourdHui = new Date().toISOString().slice(0, 10);
   const debutDefaut = mois === aujourdHui.slice(0, 7) ? aujourdHui : premier;
   const finDefaut = ajouterJours(debutDefaut, 2);
+  const multi = construireVueMultiBiens(
+    mois,
+    logements.map((entree) => ({
+      id: entree.id,
+      nom: entree.nom,
+      code: entree.code,
+    })),
+    toutes,
+    tousBlocages,
+  );
 
   return {
     langue,
@@ -186,6 +203,9 @@ export const load: PageServerLoad = async (event) => {
     moisPrecedent: decalerMois(mois, -1),
     moisSuivant: decalerMois(mois, 1),
     creation,
+    vue,
+    deplacement,
+    multi,
   };
 };
 
@@ -319,6 +339,56 @@ export const actions = {
       }
       logErreur("planning.creer", error, { tenantId, logementId, ref });
       return fail(500, { ok: false, message: "Erreur inattendue. Réessayez." });
+    }
+  },
+
+  // FR-057 — glisser-déposer (ou formulaire sans JavaScript) d'un séjour.
+  deplacer: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const reservationId = String(donnees.get("reservationId") ?? "");
+    const nouveauDebut = String(donnees.get("debut") ?? "");
+    const vue = String(donnees.get("vue") ?? "") === "multi" ? "multi" : "simple";
+
+    try {
+      const deplacee = await new DeplacerReservation(
+        new DrizzleReservationRepository(),
+        new DrizzleBlocageRepository(),
+      ).executer({ tenantId, reservationId, nouveauDebut });
+
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "reservation.deplacer",
+          cible: deplacee.id,
+          ref: deplacee.ref,
+          payload: {
+            logementId: deplacee.logementId,
+            debut: deplacee.debut,
+            fin: deplacee.fin,
+          },
+        }),
+      );
+      planifierSyncFournisseur(tenantId, deplacee.logementId);
+
+      const query = new URLSearchParams();
+      query.set("mois", deplacee.debut.slice(0, 7));
+      query.set("logement", deplacee.logementId);
+      query.set("deplace", deplacee.ref);
+      if (vue === "multi") query.set("vue", "multi");
+      redirect(303, `/hote/planning?${query.toString()}`);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (error instanceof ErreurMetier) {
+        return fail(400, { ok: false, message: error.message });
+      }
+      logErreur("planning.deplacer", error, { tenantId, reservationId });
+      return fail(500, {
+        ok: false,
+        message: "Impossible de déplacer la réservation. Réessayez.",
+      });
     }
   },
 } satisfies Actions;
