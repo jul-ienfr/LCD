@@ -55,9 +55,15 @@ Git priment sur les cases historiques de ce plan.
 - Registre des opérations, minimisation et rétention par tenant.
 - Purges bornées et idempotentes.
 - Migration 0117 validée sur PostgreSQL 18 jetable (colonnes de minimisation,
-  fonction `duree_retention_rgpd`, contraintes de preuve). Les purges restent
-  à valider sur une sauvegarde restaurée avant bascule ; aucune base de
-  production n’a été accédée.
+  fonction `duree_retention_rgpd`, contraintes de preuve).
+- Purges rejouées sur une **sauvegarde restaurée** : `pg_dump` d’une base
+  source jetable, restauration dans une seconde base, puis exécution des trois
+  purges sous le rôle `lcd_app`. 30 contrôles couvrent les durées par tenant,
+  les bornes `1–120`, l’ordre fichier-puis-ligne, le lot borné, l’idempotence
+  et la conservation des lignes récentes ou d’un autre tenant.
+- Détail et procédure : `v2/docs/fr-053-purges-rgpd.md` ;
+  commande : `npm run db:test-purges-rgpd`.
+- Aucune base de production n’a été accédée.
 
 ## FR-050 — escalade messagerie
 
@@ -80,5 +86,4 @@ Git priment sur les cases historiques de ce plan.
 
 - FR-054 à FR-058 : options futures dépendantes d’une décision produit
   (T-14) ; non implémentées à dessein.
-- Validation des purges RGPD sur une sauvegarde restaurée (la migration, elle,
-  est validée sur PostgreSQL jetable).
+- Aucun autre écart connu entre la spec 006, le code et les plans.

@@ -39,6 +39,7 @@
     "db:test-ics": "tsx --env-file-if-exists=.env.local scripts/test-sync-ics.ts",
     "db:test-migrations": "node scripts/test-migrations.mjs",
     "db:test-garde-fous-006": "node scripts/verifier-garde-fous-006.mjs",
+    "db:test-purges-rgpd": "node scripts/verifier-purges-rgpd.mjs",
     "preflight": "tsx scripts/preflight.ts",
     "smoke": "node scripts/smoke.mjs",
     "recette:publique": "node scripts/recette-publique.mjs",
