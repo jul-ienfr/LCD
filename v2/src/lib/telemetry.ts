@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { fetchAvecReessais } from "@/infrastructure/adapters/http-retry";
 import { env } from "./env";
 import { APP_VERSION } from "./version";
 
@@ -99,15 +100,21 @@ export async function envoyerEvenementSentry(
   if (!cible) return;
 
   try {
-    const reponse = await fetch(cible.endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Sentry-Auth": `Sentry sentry_version=7, sentry_key=${cible.clePublique}, sentry_client=lcd-v2/${APP_VERSION}`,
+    // FR-022 : réseau/timeout, 429 et 5xx sont rejoués avec backoff. Le corps
+    // est construit une seule fois et conserve son `event_id` : Sentry peut
+    // dédupliquer les reprises d'un même événement.
+    const reponse = await fetchAvecReessais(
+      cible.endpoint,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Sentry-Auth": `Sentry sentry_version=7, sentry_key=${cible.clePublique}, sentry_client=lcd-v2/${APP_VERSION}`,
+        },
+        body: JSON.stringify(evenement),
       },
-      body: JSON.stringify(evenement),
-      signal: AbortSignal.timeout(3_000),
-    });
+      { timeoutMs: 3_000 },
+    );
     if (!reponse.ok) {
       console.error(`[sentry] envoi refusé (${reponse.status})`);
     }
