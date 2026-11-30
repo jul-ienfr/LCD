@@ -12,6 +12,13 @@ export interface TraductionsConnexion {
   captchaResultat: string;
   seConnecter: string;
   oublie: string;
+  lienMagiqueTitre: string;
+  lienMagiqueIntro: string;
+  lienMagiqueEnvoyer: string;
+  lienMagiqueEnvoye: string;
+  lienMagiqueEmailInvalide: string;
+  lienMagiqueTrop: string;
+  lienMagiqueIndisponible: string;
   footer: string;
   succesReinitialise: string;
   erreurAcces: string;
@@ -30,6 +37,16 @@ const FR: TraductionsConnexion = {
   captchaResultat: "Résultat en chiffres",
   seConnecter: "Se connecter",
   oublie: "Mot de passe oublié ?",
+  lienMagiqueTitre: "Connexion sans mot de passe",
+  lienMagiqueIntro:
+    "Recevez un lien à usage unique, valable 15 minutes. Aucun mot de passe à retenir.",
+  lienMagiqueEnvoyer: "Recevoir un lien de connexion",
+  lienMagiqueEnvoye:
+    "Si un compte existe pour cette adresse, un lien de connexion vient d’être envoyé. Vérifiez votre boîte de réception.",
+  lienMagiqueEmailInvalide: "Adresse e-mail invalide.",
+  lienMagiqueTrop: "Trop de demandes. Réessayez dans une minute.",
+  lienMagiqueIndisponible:
+    "Envoi impossible pour le moment. Utilisez votre mot de passe.",
   footer: "Connexion sécurisée · 2FA disponible · Suivi soumis à votre consentement.",
   succesReinitialise:
     "Votre mot de passe a été modifié. Connectez-vous avec votre nouveau mot de passe.",
@@ -49,6 +66,16 @@ const EN: TraductionsConnexion = {
   captchaResultat: "Numeric answer",
   seConnecter: "Sign in",
   oublie: "Forgot your password?",
+  lienMagiqueTitre: "Passwordless sign-in",
+  lienMagiqueIntro:
+    "Receive a single-use link valid for 15 minutes. No password to remember.",
+  lienMagiqueEnvoyer: "Send me a sign-in link",
+  lienMagiqueEnvoye:
+    "If an account exists for this address, a sign-in link has just been sent. Check your inbox.",
+  lienMagiqueEmailInvalide: "Invalid email address.",
+  lienMagiqueTrop: "Too many requests. Try again in a minute.",
+  lienMagiqueIndisponible:
+    "Sending is unavailable right now. Use your password instead.",
   footer: "Secure login · 2FA available · Tracking requires your consent.",
   succesReinitialise:
     "Your password has been changed. Sign in with your new password.",
@@ -67,6 +94,16 @@ const ES: TraductionsConnexion = {
   captchaResultat: "Resultado numérico",
   seConnecter: "Iniciar sesión",
   oublie: "¿Ha olvidado su contraseña?",
+  lienMagiqueTitre: "Conexión sin contraseña",
+  lienMagiqueIntro:
+    "Reciba un enlace de un solo uso válido durante 15 minutos. Sin contraseña que recordar.",
+  lienMagiqueEnvoyer: "Recibir un enlace de conexión",
+  lienMagiqueEnvoye:
+    "Si existe una cuenta para esta dirección, se acaba de enviar un enlace de conexión. Revise su bandeja de entrada.",
+  lienMagiqueEmailInvalide: "Dirección de correo no válida.",
+  lienMagiqueTrop: "Demasiadas solicitudes. Inténtelo de nuevo en un minuto.",
+  lienMagiqueIndisponible:
+    "El envío no está disponible ahora. Utilice su contraseña.",
   footer: "Conexión segura · 2FA disponible · Seguimiento con su consentimiento.",
   succesReinitialise:
     "Su contraseña ha sido modificada. Inicie sesión con la nueva contraseña.",
@@ -85,6 +122,16 @@ const IT: TraductionsConnexion = {
   captchaResultat: "Risultato numerico",
   seConnecter: "Accedi",
   oublie: "Password dimenticata?",
+  lienMagiqueTitre: "Accesso senza password",
+  lienMagiqueIntro:
+    "Ricevi un link monouso valido per 15 minuti. Nessuna password da ricordare.",
+  lienMagiqueEnvoyer: "Ricevi un link di accesso",
+  lienMagiqueEnvoye:
+    "Se esiste un account per questo indirizzo, è stato inviato un link di accesso. Controlla la casella di posta.",
+  lienMagiqueEmailInvalide: "Indirizzo e-mail non valido.",
+  lienMagiqueTrop: "Troppe richieste. Riprova tra un minuto.",
+  lienMagiqueIndisponible:
+    "Invio non disponibile al momento. Usa la password.",
   footer: "Accesso sicuro · 2FA disponibile · Tracciamento soggetto al consenso.",
   succesReinitialise:
     "La password è stata modificata. Accedi con la nuova password.",
@@ -103,6 +150,16 @@ const DE: TraductionsConnexion = {
   captchaResultat: "Numerisches Ergebnis",
   seConnecter: "Anmelden",
   oublie: "Passwort vergessen?",
+  lienMagiqueTitre: "Anmeldung ohne Passwort",
+  lienMagiqueIntro:
+    "Erhalten Sie einen Einmal-Link, 15 Minuten gültig. Kein Passwort zum Merken.",
+  lienMagiqueEnvoyer: "Anmeldelink senden",
+  lienMagiqueEnvoye:
+    "Falls ein Konto für diese Adresse existiert, wurde soeben ein Anmeldelink gesendet. Prüfen Sie Ihren Posteingang.",
+  lienMagiqueEmailInvalide: "Ungültige E-Mail-Adresse.",
+  lienMagiqueTrop: "Zu viele Anfragen. Versuchen Sie es in einer Minute erneut.",
+  lienMagiqueIndisponible:
+    "Versand derzeit nicht möglich. Verwenden Sie Ihr Passwort.",
   footer: "Sichere Anmeldung · 2FA verfügbar · Tracking nur mit Einwilligung.",
   succesReinitialise:
     "Ihr Passwort wurde geändert. Melden Sie sich mit dem neuen Passwort an.",

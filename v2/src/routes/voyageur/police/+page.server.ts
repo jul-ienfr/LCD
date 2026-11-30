@@ -56,6 +56,8 @@ export const load: PageServerLoad = async ({ url }) => {
       nom: fiche.nom,
       prenoms: fiche.prenoms,
       createdAt: fiche.createdAt.toISOString().slice(0, 10),
+      verificationStatut: fiche.verificationStatut ?? "non_verifiee",
+      motifRefus: fiche.motifRefus ?? null,
     })),
     restantes: fichesRestantes(reservation.voyageurs, fiches.length),
     ref: crypto.randomUUID(),

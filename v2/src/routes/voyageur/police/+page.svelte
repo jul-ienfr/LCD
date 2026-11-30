@@ -49,13 +49,32 @@
       {#if data.fiches.length > 0}
         <ul class="mt-3 space-y-1 text-sm">
           {#each data.fiches as fiche (fiche.id)}
-            <li>{fiche.prenoms} {fiche.nom} — reçue le {fiche.createdAt}</li>
+            <li>
+              {fiche.prenoms} {fiche.nom} — reçue le {fiche.createdAt}
+              <span
+                class={fiche.verificationStatut === "verifiee"
+                  ? "ui-badge ui-badge--ok"
+                  : fiche.verificationStatut === "refusee"
+                    ? "ui-badge ui-badge--danger"
+                    : "ui-badge"}
+              >
+                {fiche.verificationStatut === "verifiee"
+                  ? "Identité vérifiée"
+                  : fiche.verificationStatut === "refusee"
+                    ? "Identité refusée"
+                    : "Contrôle à l’arrivée"}
+              </span>
+              {#if fiche.motifRefus}
+                <span class="block text-xs text-encre-faine">{fiche.motifRefus}</span>
+              {/if}
+            </li>
           {/each}
         </ul>
       {/if}
       <p class="mt-3 text-xs text-encre-faine">
-        Données conservées 6 mois puis supprimées automatiquement. Aucune copie
-        de passeport ou de carte d’identité n’est demandée ni stockée.
+        Données conservées 6 mois puis supprimées automatiquement. Votre pièce
+        d’identité sera contrôlée à l’arrivée ; aucune copie de passeport ou de
+        carte d’identité n’est demandée ni stockée.
       </p>
     </section>
 

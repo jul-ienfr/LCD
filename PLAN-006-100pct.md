@@ -7,7 +7,11 @@
 - FR-048→FR-053 implémentés, testés, commités et poussés sur `v2`
 - FR-057 (calendrier multi-biens + déplacement d’un séjour) implémenté et testé
 - FR-056 (tournée staff) implémenté et testé
-- FR-054, FR-055 et FR-058 déferrés à la décision produit T-14
+- FR-058 (prévisions de revenus + rendement des upsells) implémenté et testé ;
+  multi-entités documenté, consolidation de groupe hors périmètre
+- FR-054 (lien magique) et FR-055 (vérification d'identité) implémentés et
+  testés ; migration `0120_verification_identite.sql` validée sur PostgreSQL
+  jetable (121 migrations, 109 tables)
 
 ---
 
@@ -32,7 +36,8 @@
 | **FR-053** | 1/1 couvert | Registre RGPD, minimisation auteur, migration `0117_rgpd_operations.sql`, purges planifiées bornées | ✅ Terminé ; migration et purges validées sur sauvegarde restaurée (PostgreSQL 18 jetable) |
 | **FR-057** | 1/1 couvert | `domain/planning-vue.ts`, `application/use-cases/deplacer-reservation.ts`, vue `?vue=multi`, action `?/deplacer`, tests dédiés | ✅ Terminé (durée conservée, anti-chevauchement, blocages, isolation tenant) |
 | **FR-056** | 1/1 couvert | `domain/tournee.ts`, route `/hote/missions/tournee`, i18n dédiée, tests | ✅ Terminé (zones, adresses, rendez-vous fixes, retards) |
-| **FR-054, FR-055 et FR-058** | Déferrés | T-14 : "à décider" (magic link, vérification d'identité, upsells) | 🔵 Déferrés — décision produit |
+| **FR-058** | 1/1 couvert | `domain/previsions-revenus.ts`, route `/hote/previsions`, `i18n-previsions.ts`, `RapportsRepository.listerUpsellsParReservation`, tests | ✅ Terminé (prorata, ADR/RevPAR, potentiel, upsells projetés, hypothèses) ; multi-entités documenté, consolidation hors périmètre |
+| **FR-054 et FR-055** | 2/2 couverts | Plugin Better Auth `magicLink`, `server/magic-link.ts`, route `/login/retour` ; domaine `verification-identite.ts`, use case `ExaminerVerificationIdentite`, route `/hote/verifications-identite`, migration `0120_verification_identite.sql` | ✅ Terminé (lien 15 min, anti-énumération ; décision staff sans copie de pièce) |
 
 **Succès criteria (SC) :**
 - SC-001 à SC-017 : plupart couverts par les commits FR correspondants
@@ -77,7 +82,8 @@
 ### Phase D — Décisions T-11 → T-14 (produit)
 | Tâche | Décideur | Délai |
 |------|----------|-------|
-| T-11 à T-14 (FR-054 à FR-058) : optimisation itinéraire staff, glisser-déposer calendrier, upsells prévisions revenus, multi-entités | Équipe produit | Avant go-live 005, à définir dans registre `a-trancher.md` |
+| T-14 : soldé le 2026-11-30 — FR-054 (lien magique) et FR-055 (vérification d'identité) implémentés ; plus aucune option ouverte | Équipe produit | Soldé |
+| T-14 déjà tranchés : FR-052 (FEC), FR-056 (itinéraire staff), FR-057 (DnD calendrier), FR-058 (prévisions/upsells, multi-entités documenté) | Équipe produit | Soldés le 2026-11-30 |
 
 ---
 
@@ -89,7 +95,7 @@
 | **Tests** | Corriger seuils CI (FR-030), ajouter tests e2e quotidiens (FR-030), valider tests domaine (FR-048/051/052) | Couverture CI ≥ 80 %, e2e quotidiens |
 | **RGPD** | FR-053 implémenté : registre, minimisation, rétention par tenant et purges planifiées ; migrations 0117–0119 validées par `db:test-migrations` + `db:test-garde-fous-006`, purges rejouées sur sauvegarde restaurée par `db:test-purges-rgpd` (PostgreSQL 18 jetable) | ✅ 2 292 tests, types et build OK ; 30 contrôles de purge sur copie restaurée |
 | **Supervision** | S'assurer FR-012 (supervision critique visible) et FR-014 (seuils alerte) sont operatifs en production | Alertes actives, pas de silencieux |
-| **Product** | Règler T-11 → T-14 (FR-054 → FR-058) dans registre `a-trancher.md` | Décisions enregistrées |
+| **Product** | T-11 → T-14 réglés dans le registre `a-trancher.md` ; aucune option produit ouverte | Décisions enregistrées |
 
 ---
 
@@ -99,7 +105,7 @@
 |--------|--------|-----------|
 | Ce plan a été audité le 30 nov. : les statuts sont alignés sur le code et Git. | Réimplémenter un FR déjà livré ou manquer un vrai écart | Faire primer la spec 006, le code et Git ; tracer les preuves de chaque audit |
 | Tests e2e quotidiens (FR-030) non configurés | Non-respect CI seuil | Ajouter workflow `.github/workflows/v2-recette-quotidienne.yml` |
-| Décisions T-11→T-14 bloquent FR-054→FR-058 | Production bloquée | Consigner décisions dans registre product, même si "à décider" |
+| Réouverture d'une décision T-11→T-14 après coup | Périmètre non figé | Toute nouvelle option repasse par le registre `a-trancher.md` et une revue produit |
 | Couverture tests CI sous seuil 80 % | Échec déploiement | Ajuster seuils ou ajouter/tests manquants |
 
 ---
@@ -109,7 +115,7 @@
 1. **Purges RGPD** : ✅ rejouées sur une sauvegarde restaurée (base jetable,
    `npm run db:test-purges-rgpd`) ; à refaire sur une sauvegarde réelle avant
    bascule, jamais sur la production
-2. **Consigner décisions T-11 → T-14** — dans registre `a-trancher.md`
+2. **T-11 → T-14** — ✅ consignés dans le registre `a-trancher.md` (aucune option ouverte)
 3. **Vérifier en CI** le seuil de couverture et la recette quotidienne (`v2-ci.yml`, `v2-recette-quotidienne.yml`)
 4. **Relire le diff V2** avant commit — les FR-048 à FR-053 sont implémentés, testés et poussés
 

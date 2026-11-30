@@ -102,8 +102,40 @@ Git priment sur les cases historiques de ce plan.
 - Détail : `v2/docs/fr-056-tournee-staff.md`.
 - Tests : `tests/domain/tournee.test.ts` (9 cas).
 
+## FR-058 — upsells, prévisions de revenus, multi-entités
+
+- `/hote/previsions` : prévisions mois par mois sur un horizon de 3, 6 ou 12
+  mois, filtrables par zone, en lecture pure.
+- Domaine `previsions-revenus.ts` : CA d'un séjour réparti au prorata des
+  nuits, nuits futures seules vendables, ADR/RevPAR, potentiel au tarif moyen,
+  projection des upsells au rendement observé, hypothèses affichées.
+- Upsells lus dans `commandes_extras` (statuts confirmée/livrée) via
+  `RapportsRepository.listerUpsellsParReservation`, sous RLS.
+- Multi-entités : isolation stricte par tenant conservée ; consolidation de
+  groupe explicitement hors périmètre et documentée (décision T-14).
+- Détail : `v2/docs/fr-058-previsions-upsells.md`.
+- Tests : `tests/domain/previsions-revenus.test.ts` (19 cas).
+
+## FR-054 — connexion par lien magique
+
+- Plugin Better Auth `magicLink` : lien à usage unique, valable 15 minutes,
+  création de compte désactivée, 5 demandes / 60 s par e-mail et par IP.
+- Anti-énumération : réponse identique pour un e-mail connu ou inconnu.
+- `/login?/magic` et section « Connexion sans mot de passe » ; retour par
+  `/login/retour`, qui redirige selon le rôle.
+- Détail : `v2/docs/fr-054-magic-link.md`.
+
+## FR-055 — vérification d’identité
+
+- Décision staff sur la fiche de police : `verifiee` ou `refusee` (motif de
+  3 à 240 caractères), auteur et horodatage ; aucune copie de pièce stockée.
+- Migration `0120_verification_identite.sql` : colonnes, contraintes de
+  cohérence, index et FK `users` ; purge 6 mois conservée.
+- Écran `/hote/verifications-identite` (admin, hôte, opérateur) et statut
+  visible côté voyageur sur `/voyageur/police`.
+- Détail : `v2/docs/fr-055-verification-identite.md`.
+
 ## Reste à faire
 
-- FR-054, FR-055 et FR-058 : options futures dépendantes d’une décision
-  produit (T-14) ; non implémentées à dessein.
+- Aucun FR ouvert : FR-001 → FR-058 sont implémentés et testés.
 - Aucun autre écart connu entre la spec 006, le code et les plans.

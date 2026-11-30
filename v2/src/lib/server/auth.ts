@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { sveltekitCookies } from "better-auth/svelte-kit";
-import { twoFactor } from "better-auth/plugins";
+import { magicLink, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { getRequestEvent } from "$app/server";import { db } from "@/infrastructure/db/client";
 import {
@@ -16,6 +16,7 @@ import { creerEmailSmtp } from "@/infrastructure/adapters/email-smtp";
 import { env } from "@/lib/env";
 import { marque } from "@/lib/branding";
 import { logErreur } from "@/lib/logger";
+import { envoyerLienMagique } from "@/lib/server/magic-link";
 
 const limiteConnexion = /localhost|127\.0\.0\.1/u.test(env.BETTER_AUTH_URL)
   ? 1_000
@@ -134,10 +135,22 @@ export const auth = betterAuth({
     max: 500,
     customRules: {
       "/sign-in/email": { window: 60, max: limiteConnexion },
+      "/sign-in/magic-link": { window: 60, max: 5 },
       "/two-factor/*": { window: 60, max: limiteConnexion },
       "/request-password-reset": { window: 60, max: 5 },
       "/reset-password": { window: 60, max: 10 },
     },
   },
-  plugins: [twoFactor(), sveltekitCookies(getRequestEvent)],
+  plugins: [
+    twoFactor(),
+    // FR-054 : connexion sans mot de passe, réservée aux comptes existants
+    // et actifs (le hook de session refuse un compte désactivé).
+    magicLink({
+      expiresIn: 60 * 15,
+      disableSignUp: true,
+      rateLimit: { window: 60, max: 5 },
+      sendMagicLink: ({ email, url }) => envoyerLienMagique({ email, url }),
+    }),
+    sveltekitCookies(getRequestEvent),
+  ],
 });

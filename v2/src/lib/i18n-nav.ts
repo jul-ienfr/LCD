@@ -30,6 +30,7 @@ export interface TraductionsNavigation {
   depenses: string;
   zones: string;
   rapports: string;
+  previsions: string;
   messages: string;
   filsVoyageurs: string;
   automatisations: string;
@@ -62,6 +63,7 @@ export interface TraductionsNavigation {
   onboarding: string;
   formation: string;
   police: string;
+  verificationsIdentite: string;
   rgpd: string;
   recherche: string;
   acces: string;
@@ -104,6 +106,7 @@ const FR: TraductionsNavigation = {
   depenses: "Dépenses",
   zones: "Zones",
   rapports: "Rapports",
+  previsions: "Prévisions",
   messages: "Messages",
   filsVoyageurs: "Fils voyageurs",
   automatisations: "Automatisations",
@@ -136,6 +139,7 @@ const FR: TraductionsNavigation = {
   onboarding: "Onboarding",
   formation: "Formation",
   police: "Police",
+  verificationsIdentite: "Vérifications d’identité",
   rgpd: "RGPD",
   recherche: "Recherche",
   acces: "Accès",
@@ -182,6 +186,7 @@ const EN: TraductionsNavigation = {
   depenses: "Expenses",
   zones: "Zones",
   rapports: "Reports",
+  previsions: "Forecast",
   messages: "Messages",
   filsVoyageurs: "Guest threads",
   automatisations: "Automations",
@@ -214,6 +219,7 @@ const EN: TraductionsNavigation = {
   onboarding: "Onboarding",
   formation: "Training",
   police: "Police",
+  verificationsIdentite: "ID checks",
   rgpd: "GDPR",
   recherche: "Search",
   acces: "Access",
@@ -260,6 +266,7 @@ const ES: TraductionsNavigation = {
   depenses: "Gastos",
   zones: "Zonas",
   rapports: "Informes",
+  previsions: "Previsiones",
   messages: "Mensajes",
   filsVoyageurs: "Hilos de huéspedes",
   automatisations: "Automatizaciones",
@@ -292,6 +299,7 @@ const ES: TraductionsNavigation = {
   onboarding: "Incorporación",
   formation: "Formación",
   police: "Policía",
+  verificationsIdentite: "Verificaciones de identidad",
   rgpd: "RGPD",
   recherche: "Búsqueda",
   acces: "Accesos",
@@ -338,6 +346,7 @@ const IT: TraductionsNavigation = {
   depenses: "Spese",
   zones: "Zone",
   rapports: "Report",
+  previsions: "Previsioni",
   messages: "Messaggi",
   filsVoyageurs: "Conversazioni ospiti",
   automatisations: "Automazioni",
@@ -370,6 +379,7 @@ const IT: TraductionsNavigation = {
   onboarding: "Onboarding",
   formation: "Formazione",
   police: "Polizia",
+  verificationsIdentite: "Verifiche d’identità",
   rgpd: "GDPR",
   recherche: "Ricerca",
   acces: "Accessi",
@@ -416,6 +426,7 @@ const DE: TraductionsNavigation = {
   depenses: "Ausgaben",
   zones: "Zonen",
   rapports: "Berichte",
+  previsions: "Prognose",
   messages: "Nachrichten",
   filsVoyageurs: "Gästeverläufe",
   automatisations: "Automatisierungen",
@@ -448,6 +459,7 @@ const DE: TraductionsNavigation = {
   onboarding: "Onboarding",
   formation: "Schulung",
   police: "Polizei",
+  verificationsIdentite: "Identitätsprüfungen",
   rgpd: "DSGVO",
   recherche: "Suche",
   acces: "Zugriff",

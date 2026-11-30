@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { twoFactor } from "better-auth/plugins";
+import { magicLink, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import {
@@ -16,6 +16,7 @@ import { creerEmailSmtp } from "@/infrastructure/adapters/email-smtp";
 import { env } from "@/lib/env";
 import { marque } from "@/lib/branding";
 import { logErreur } from "@/lib/logger";
+import { envoyerLienMagique } from "@/lib/server/magic-link";
 
 // La batterie E2E se connecte des dizaines de fois depuis la même IP locale.
 // En production, le plafond anti-brute-force reste à 100/min/IP.
@@ -141,10 +142,20 @@ export const auth = betterAuth({
     // réel (100/min/IP en production) ; l'edge Caddy/Netlify peut durcir.
     customRules: {
       "/sign-in/email": { window: 60, max: limiteConnexion },
+      "/sign-in/magic-link": { window: 60, max: 5 },
       "/two-factor/*": { window: 60, max: limiteConnexion },
       "/request-password-reset": { window: 60, max: 5 },
       "/reset-password": { window: 60, max: 10 },
     },
   },
-  plugins: [twoFactor(), nextCookies()],
+  plugins: [
+    twoFactor(),
+    magicLink({
+      expiresIn: 60 * 15,
+      disableSignUp: true,
+      rateLimit: { window: 60, max: 5 },
+      sendMagicLink: ({ email, url }) => envoyerLienMagique({ email, url }),
+    }),
+    nextCookies(),
+  ],
 });
