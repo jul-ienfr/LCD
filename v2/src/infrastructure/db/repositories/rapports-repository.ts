@@ -6,15 +6,17 @@
  * Les requêtes restent de simples projections : aucun calcul métier n'est
  * fait ici (il vit dans `src/domain/releve-proprietaire.ts`).
  */
-import { and, eq, gt, gte, lt, lte } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lt, lte } from "drizzle-orm";
 import type {
   DepensePeriodeRapport,
   LogementAvecMandat,
   RapportsRepository,
   ReservationPeriodeRapport,
+  UpsellPeriodeRapport,
 } from "@/application/ports/rapports-repository";
 import { withTenant } from "../client";
 import {
+  commandesExtras,
   depenses,
   logementProprietaires,
   logements,
@@ -32,6 +34,7 @@ export class DrizzleRapportsRepository implements RapportsRepository {
     return withTenant(tenantId, async (tx) => {
       const rows = await tx
         .select({
+          id: reservations.id,
           logementId: reservations.logementId,
           debut: reservations.debut,
           fin: reservations.fin,
@@ -56,6 +59,7 @@ export class DrizzleRapportsRepository implements RapportsRepository {
           ),
         );
       return rows.map((row) => ({
+        id: row.id,
         logementId: row.logementId,
         debut: row.debut,
         fin: row.fin,
@@ -146,6 +150,30 @@ export class DrizzleRapportsRepository implements RapportsRepository {
         montantCentimes: row.montantCentimes,
         dateDepense: row.dateDepense,
       }));
+    });
+  }
+
+  /** FR-058 : upsells confirmés ou livrés, pour le rendement par séjour. */
+  async listerUpsellsParReservation(
+    tenantId: string,
+    reservationIds: readonly string[],
+  ): Promise<UpsellPeriodeRapport[]> {
+    if (reservationIds.length === 0) return [];
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select({
+          reservationId: commandesExtras.reservationId,
+          montantCentimes: commandesExtras.totalCentimes,
+        })
+        .from(commandesExtras)
+        .where(
+          and(
+            eq(commandesExtras.tenantId, tenantId),
+            inArray(commandesExtras.reservationId, [...reservationIds]),
+            inArray(commandesExtras.statut, ["confirmee", "livree"]),
+          ),
+        );
+      return rows;
     });
   }
 }

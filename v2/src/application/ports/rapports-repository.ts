@@ -12,6 +12,8 @@
 
 /** Réservation projetée pour les agrégats de reporting. */
 export interface ReservationPeriodeRapport {
+  /** Identifiant de la réservation (absent des fakes historiques). */
+  id?: string;
   logementId: string;
   /** Début du séjour AAAA-MM-JJ. */
   debut: string;
@@ -71,6 +73,23 @@ export interface RapportsRepository {
     premierJour: string,
     dernierJour: string,
   ): Promise<DepensePeriodeRapport[]>;
+
+  /**
+   * FR-058 — commandes d'upsells confirmées ou livrées rattachées aux
+   * réservations fournies. Sert au rendement moyen par séjour des
+   * prévisions de revenus. Méthode facultative : sans elle, la projection
+   * d'upsells reste nulle.
+   */
+  listerUpsellsParReservation?(
+    tenantId: string,
+    reservationIds: readonly string[],
+  ): Promise<UpsellPeriodeRapport[]>;
+}
+
+/** Commande d'upsell projetée pour les prévisions. */
+export interface UpsellPeriodeRapport {
+  reservationId: string;
+  montantCentimes: number;
 }
 
 /** Dépense projetée pour l'imputation au relevé propriétaire. */

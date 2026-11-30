@@ -2714,6 +2714,14 @@ export const fichesPolice = pgTable(
     domicile: text("domicile").notNull(),
     telephone: text("telephone").notNull(),
     email: text("email"),
+    verificationStatut: text("verification_statut")
+      .notNull()
+      .default("non_verifiee"),
+    verifieLe: timestamp("verifie_le", { withTimezone: true }),
+    verifiePar: text("verifie_par").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    motifRefus: text("motif_refus"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -2727,6 +2735,10 @@ export const fichesPolice = pgTable(
     index("fiches_police_tenant_reservation_idx").on(
       table.tenantId,
       table.reservationId,
+    ),
+    index("fiches_police_tenant_verification_idx").on(
+      table.tenantId,
+      table.verificationStatut,
     ),
     index("fiches_police_purge_idx").on(table.purgeAt),
   ],

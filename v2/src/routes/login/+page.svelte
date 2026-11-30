@@ -71,5 +71,50 @@
     <a class="ui-lien-action inline-flex min-h-11 w-full items-center justify-center text-center text-sm" href="/mot-de-passe-oublie">{data.t.oublie}</a>
   </form>
 
+  <section class="space-y-3 border-t border-bordure pt-6">
+    <h2 class="text-lg font-semibold">{data.t.lienMagiqueTitre}</h2>
+    <p class="text-sm text-encre-douce">{data.t.lienMagiqueIntro}</p>
+    {#if (form as { magicOk?: boolean } | null)?.magicOk}
+      <p class="ui-alerte ui-alerte--ok" role="status">{data.t.lienMagiqueEnvoye}</p>
+    {/if}
+    {#if (form as { magicErreur?: string } | null)?.magicErreur}
+      <p class="ui-alerte ui-alerte--danger" role="alert">
+        {(form as { magicErreur?: string }).magicErreur === "email"
+          ? data.t.lienMagiqueEmailInvalide
+          : (form as { magicErreur?: string }).magicErreur === "captcha"
+            ? data.t.erreurCaptcha
+            : (form as { magicErreur?: string }).magicErreur === "trop"
+              ? data.t.lienMagiqueTrop
+              : data.t.lienMagiqueIndisponible}
+      </p>
+    {/if}
+    <form class="ui-carte space-y-4" method="POST" action="?/magic">
+      <label class="ui-champ-groupe">
+        <span class="ui-label">{data.t.email}</span>
+        <input class="ui-champ" name="email" type="email" autocomplete="email" defaultValue={(form as { email?: string } | null)?.email ?? ""} required />
+      </label>
+      {#if data.captcha}
+        <div class="ui-champ-groupe rounded-xl border border-bordure bg-surface-2 p-3">
+          <p class="ui-label">{data.t.captchaTitre}</p>
+          <p class="text-sm text-encre-douce">{data.captcha.question}</p>
+          <input type="hidden" name="captchaToken" value={data.captcha.token} />
+          <label class="mt-2 block">
+            <span class="ui-label">{data.t.captchaResultat}</span>
+            <input
+              class="ui-champ"
+              name="captchaReponse"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]+"
+              autocomplete="off"
+              required
+            />
+          </label>
+        </div>
+      {/if}
+      <button class="ui-bouton ui-bouton--secondaire w-full" type="submit">{data.t.lienMagiqueEnvoyer}</button>
+    </form>
+  </section>
+
   <p class="text-center text-xs text-encre-faine">{data.t.footer}</p>
 </main>

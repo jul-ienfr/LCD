@@ -16,6 +16,7 @@ import {
   LANGUES_STAFF,
   traductionsConnexion,
 } from "@/lib/i18n-staff";
+import { logErreur } from "@/lib/logger";
 import { destinationRole } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -165,5 +166,68 @@ export const actions = {
     await effacerTentatives(cle);
     event.cookies.delete(COOKIE_CAPTCHA, { path: "/" });
     redirect(303, destinationRole(roleConnecte));
+  },
+
+  /**
+   * FR-054 — envoi d'un lien de connexion à usage unique.
+   *
+   * La réponse est volontairement identique que l'adresse corresponde ou non
+   * à un compte : elle ne permet pas d'énumérer les utilisateurs.
+   */
+  magic: async (event) => {
+    const donnees = await event.request.formData();
+    const email = String(donnees.get("email") ?? "").trim().toLowerCase();
+    const ip = ipRequete(event);
+    const cle = cleTentative(ip);
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return fail(400, { magicErreur: "email", email });
+    }
+
+    if (captchaActif()) {
+      const etat = await etatTentatives(cle);
+      if (captchaRequis(etat)) {
+        const reponse = String(donnees.get("captchaReponse") ?? "");
+        const token = String(donnees.get("captchaToken") ?? "");
+        const nonce = event.cookies.get(COOKIE_CAPTCHA) ?? "";
+        event.cookies.delete(COOKIE_CAPTCHA, { path: "/" });
+        if (
+          !verifierChallengeCaptcha({
+            secret: env.BETTER_AUTH_SECRET,
+            token,
+            nonce,
+            reponse,
+          })
+        ) {
+          await enregistrerEchecTentative(cle);
+          return fail(400, { magicErreur: "captcha", email });
+        }
+      }
+    }
+
+    try {
+      await auth.api.signInMagicLink({
+        body: { email, callbackURL: "/login/retour" },
+        headers: event.request.headers,
+      });
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (error instanceof APIError) {
+        if (error.status === "TOO_MANY_REQUESTS") {
+          await enregistrerEchecTentative(cle);
+          return fail(429, { magicErreur: "trop", email });
+        }
+        if (error.status === "BAD_REQUEST") {
+          await effacerTentatives(cle);
+          return { magicOk: true, email };
+        }
+      }
+      logErreur("auth.magicLink", error, { email });
+      return fail(500, { magicErreur: "indisponible", email });
+    }
+
+    await effacerTentatives(cle);
+    event.cookies.delete(COOKIE_CAPTCHA, { path: "/" });
+    return { magicOk: true, email };
   },
 } satisfies Actions;

@@ -4,6 +4,8 @@
  * copie de pièce d'identité. Conservation 6 mois puis purge automatique.
  */
 
+import type { StatutVerificationIdentite } from "./verification-identite";
+
 export type FichePolice = {
   id: string;
   tenantId: string;
@@ -18,6 +20,11 @@ export type FichePolice = {
   domicile: string;
   telephone: string;
   email: string | null;
+  /** FR-055 : état du contrôle de la pièce d'identité. */
+  verificationStatut?: StatutVerificationIdentite;
+  verifieLe?: Date | null;
+  verifiePar?: string | null;
+  motifRefus?: string | null;
   createdAt: Date;
   purgeAt: Date;
 };

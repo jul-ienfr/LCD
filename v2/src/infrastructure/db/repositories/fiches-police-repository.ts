@@ -19,6 +19,11 @@ function versDomaine(row: typeof fichesPolice.$inferSelect): FichePolice {
     domicile: row.domicile,
     telephone: row.telephone,
     email: row.email,
+    verificationStatut:
+      row.verificationStatut as FichePolice["verificationStatut"],
+    verifieLe: row.verifieLe,
+    verifiePar: row.verifiePar,
+    motifRefus: row.motifRefus,
     createdAt: row.createdAt,
     purgeAt: row.purgeAt,
   };

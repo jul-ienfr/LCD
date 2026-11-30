@@ -841,6 +841,13 @@
       "when": 1796721600000,
       "tag": "0119_prestataires",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796808000000,
+      "tag": "0120_verification_identite",
+      "breakpoints": true
     }
   ]
 }
