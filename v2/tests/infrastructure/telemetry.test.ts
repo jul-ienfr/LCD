@@ -7,6 +7,8 @@ import {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("télémétrie Sentry", () => {
@@ -65,13 +67,70 @@ describe("télémétrie Sentry", () => {
     );
   });
 
+  it("rejoue un 503 avec backoff et conserve l’identifiant d’événement", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 503 }))
+      .mockResolvedValueOnce(new Response("", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const evenement = { event_id: "a".repeat(32), message: "test" };
+
+    const envoi = envoyerEvenementSentry(
+      "https://abc123@o42.ingest.sentry.io/456789",
+      evenement,
+    );
+    await vi.runAllTimersAsync();
+    await envoi;
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [, options] of fetchMock.mock.calls as [string, RequestInit][]) {
+      expect(JSON.parse(String(options.body))).toEqual(evenement);
+    }
+  });
+
+  it("rejoue une erreur réseau avant de réussir", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("ECONNRESET"))
+      .mockResolvedValueOnce(new Response("", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const envoi = envoyerEvenementSentry(
+      "https://abc123@o42.ingest.sentry.io/456789",
+      { event_id: "b".repeat(32) },
+    );
+    await vi.runAllTimersAsync();
+    await envoi;
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("ne rejoue pas un refus métier 4xx", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("", { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await envoyerEvenementSentry(
+      "https://abc123@o42.ingest.sentry.io/456789",
+      { event_id: "c".repeat(32) },
+    );
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("ne lève pas si Sentry est indisponible", async () => {
+    vi.useFakeTimers();
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("réseau")));
-    await expect(
-      envoyerEvenementSentry(
-        "https://abc123@o42.ingest.sentry.io/456789",
-        { event_id: "1" },
-      ),
-    ).resolves.toBeUndefined();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const envoi = envoyerEvenementSentry(
+      "https://abc123@o42.ingest.sentry.io/456789",
+      { event_id: "1" },
+    );
+    await vi.runAllTimersAsync();
+    await expect(envoi).resolves.toBeUndefined();
   });
 });
