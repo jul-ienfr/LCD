@@ -42,7 +42,7 @@
     </Alerte>
   {/if}
 
-  {#if data.prestataires.length === 0}
+  {#if data.annuaire === 0}
     <Alerte ton="alerte">{t.aucunPrestataire}</Alerte>
   {/if}
 
@@ -123,28 +123,36 @@
                 </td>
                 <td>
                   {#if mission.dispatchable && !mission.active}
-                    <form class="space-y-2" method="POST" action="?/proposer">
-                      <input name="missionId" type="hidden" value={mission.id} />
-                      <input name="ref" type="hidden" value={mission.refOffre} />
-                      <select
-                        aria-label={t.prestatairePour(mission.ref)}
-                        class="ui-champ text-xs"
-                        name="prestataireId"
-                        required
-                      >
-                        <option value="">{t.choisir}</option>
-                        {#each data.prestataires as prestataire (prestataire.id)}
-                          <option value={prestataire.id}>{prestataire.name}</option>
-                        {/each}
-                      </select>
-                      <input
-                        aria-label={t.messagePour(mission.ref)}
-                        class="ui-champ text-xs"
-                        name="message"
-                        placeholder={t.messagePlaceholder}
-                      />
-                      <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">{t.proposer}</button>
-                    </form>
+                    {#if mission.candidats.length === 0}
+                      <p class="max-w-56 text-xs text-encre-faine">{t.aucunCandidat}</p>
+                    {:else}
+                      <form class="space-y-2" method="POST" action="?/proposer">
+                        <input name="missionId" type="hidden" value={mission.id} />
+                        <input name="ref" type="hidden" value={mission.refOffre} />
+                        <select
+                          aria-label={t.prestatairePour(mission.ref)}
+                          class="ui-champ text-xs"
+                          name="prestataireId"
+                          required
+                        >
+                          <option value="">{t.choisir}</option>
+                          {#each mission.candidats as prestataire (prestataire.id)}
+                            <option value={prestataire.id}>
+                              {prestataire.nom}{prestataire.tarifHoraireCentimes !== null
+                                ? ` · ${t.tarifHoraire(prestataire.tarifHoraireCentimes)}`
+                                : ""}
+                            </option>
+                          {/each}
+                        </select>
+                        <input
+                          aria-label={t.messagePour(mission.ref)}
+                          class="ui-champ text-xs"
+                          name="message"
+                          placeholder={t.messagePlaceholder}
+                        />
+                        <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">{t.proposer}</button>
+                      </form>
+                    {/if}
                   {:else}
                     <span class="text-xs text-encre-faine">
                       {mission.dispatchable ? t.enCours : t.nonDispatchable}

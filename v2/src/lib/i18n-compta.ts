@@ -9,6 +9,7 @@ export interface TraductionsCompta {
   precedent: string;
   courant: string;
   suivant: string;
+  filtrer: string;
   factures: string;
   rapprochement: string;
   parametresFiscaux: string;
@@ -124,7 +125,7 @@ const FR: TraductionsCompta = {
   titrePage: "Comptabilité — Espace hôte", espace: "Espace hôte",
   titre: (mois) => `Comptabilité — ${mois}`,
   description: "Réservations, factures, TVA et taxe de séjour.",
-  precedent: "← Mois précédent", courant: "Mois courant", suivant: "Mois suivant →",
+  precedent: "← Mois précédent", courant: "Mois courant", suivant: "Mois suivant →", filtrer: "Filtrer",
   factures: "Factures", rapprochement: "Rapprochement", parametresFiscaux: "Paramètres fiscaux",
   simulateur: "Simulateur micro / réel", sorties: "Sorties d’argent", planning: "Planning",
   exports: (mois) => `Exports ${mois} :`, resasCsv: "Réservations CSV",
@@ -203,7 +204,7 @@ const EN: TraductionsCompta = {
   titrePage: "Accounting — Staff area", espace: "Staff area",
   titre: (mois) => `Accounting — ${mois}`,
   description: "Bookings, invoices, VAT and tourist tax.",
-  precedent: "← Previous month", courant: "Current month", suivant: "Next month →",
+  precedent: "← Previous month", courant: "Current month", suivant: "Next month →", filtrer: "Filter",
   factures: "Invoices", rapprochement: "Reconciliation", parametresFiscaux: "Tax settings",
   simulateur: "Micro / standard simulator", sorties: "Money out", planning: "Planning",
   exports: (mois) => `Exports for ${mois}:`, resasCsv: "Bookings CSV",
@@ -282,7 +283,7 @@ const ES: TraductionsCompta = {
   titrePage: "Contabilidad — Área profesional", espace: "Área profesional",
   titre: (mois) => `Contabilidad — ${mois}`,
   description: "Reservas, facturas, IVA y tasa turística.",
-  precedent: "← Mes anterior", courant: "Mes actual", suivant: "Mes siguiente →",
+  precedent: "← Mes anterior", courant: "Mes actual", suivant: "Mes siguiente →", filtrer: "Filtrar",
   factures: "Facturas", rapprochement: "Conciliación", parametresFiscaux: "Parámetros fiscales",
   simulateur: "Simulador micro / real", sorties: "Salidas de dinero", planning: "Planificación",
   exports: (mois) => `Exportaciones ${mois}:`, resasCsv: "Reservas CSV",
@@ -361,7 +362,7 @@ const IT: TraductionsCompta = {
   titrePage: "Contabilità — Area professionale", espace: "Area professionale",
   titre: (mois) => `Contabilità — ${mois}`,
   description: "Prenotazioni, fatture, IVA e tassa di soggiorno.",
-  precedent: "← Mese precedente", courant: "Mese corrente", suivant: "Mese successivo →",
+  precedent: "← Mese precedente", courant: "Mese corrente", suivant: "Mese successivo →", filtrer: "Filtra",
   factures: "Fatture", rapprochement: "Riconciliazione", parametresFiscaux: "Parametri fiscali",
   simulateur: "Simulatore micro / ordinario", sorties: "Uscite di denaro", planning: "Pianificazione",
   exports: (mois) => `Esportazioni ${mois}:`, resasCsv: "Prenotazioni CSV",
@@ -440,7 +441,7 @@ const DE: TraductionsCompta = {
   titrePage: "Buchhaltung — Profibereich", espace: "Profibereich",
   titre: (mois) => `Buchhaltung — ${mois}`,
   description: "Buchungen, Rechnungen, MwSt. und Kurtaxe.",
-  precedent: "← Vorheriger Monat", courant: "Aktueller Monat", suivant: "Nächster Monat →",
+  precedent: "← Vorheriger Monat", courant: "Aktueller Monat", suivant: "Nächster Monat →", filtrer: "Filtern",
   factures: "Rechnungen", rapprochement: "Abgleich", parametresFiscaux: "Steuereinstellungen",
   simulateur: "Micro-/Standard-Simulator", sorties: "Geldausgänge", planning: "Planung",
   exports: (mois) => `Exporte ${mois}:`, resasCsv: "Buchungen CSV",

@@ -136,6 +136,155 @@
     {/if}
   </section>
 
+  <section class="space-y-4">
+    <div class="space-y-2">
+      <h2 class="text-lg font-semibold">{t.annuaireTitre}</h2>
+      <p class="text-sm text-encre-douce">{t.annuaireDescription}</p>
+    </div>
+
+    {#if data.ok === "profil"}
+      <p class="ui-alerte ui-alerte--ok" role="status">{t.okProfil}</p>
+    {/if}
+    {#if data.erreur}
+      <p class="ui-alerte ui-alerte--danger" role="alert">
+        {data.erreur === "inattendu" ? t.erreurProfil : data.erreur}
+      </p>
+    {/if}
+
+    <form class="ui-carte flex flex-wrap items-end gap-3" method="GET">
+      <input type="hidden" name="du" value={data.du} />
+      <input type="hidden" name="au" value={data.au} />
+      <label class="space-y-2">
+        <span class="ui-label">{t.filtreSpecialite}</span>
+        <select class="ui-champ" name="specialite">
+          <option value="" selected={data.specialite === ""}>
+            {t.toutesSpecialites}
+          </option>
+          {#each data.specialites as specialite (specialite.valeur)}
+            <option
+              value={specialite.valeur}
+              selected={specialite.valeur === data.specialite}
+            >
+              {specialite.libelle}
+            </option>
+          {/each}
+        </select>
+      </label>
+      <label class="space-y-2">
+        <span class="ui-label">{t.filtreZone}</span>
+        <select class="ui-champ" name="zone">
+          <option value="" selected={data.zone === ""}>
+            {t.toutesZonesFiltre}
+          </option>
+          {#each data.zones as zone (zone.id)}
+            <option value={zone.id} selected={zone.id === data.zone}>
+              {zone.nom}
+            </option>
+          {/each}
+        </select>
+      </label>
+      <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">
+        {t.appliquer}
+      </button>
+    </form>
+
+    {#if data.annuaire.length === 0}
+      <p class="rounded-2xl border border-dashed border-bordure p-6 text-encre-douce">
+        {t.aucunAnnuaire}
+      </p>
+    {:else}
+      <div class="grid gap-4 lg:grid-cols-2">
+        {#each data.annuaire as profil (profil.id)}
+          <form
+            class="ui-carte space-y-4"
+            method="POST"
+            action="?/profil"
+          >
+            <input type="hidden" name="userId" value={profil.id} />
+            <div>
+              <h3 class="font-semibold">{profil.nom}</h3>
+              <p class="text-xs text-encre-faine">{profil.email}</p>
+              <p class="text-xs text-encre-faine">
+                {t.colRc} :
+                {profil.rcExpireLe ?? t.tarifNonRenseigne}
+                {profil.rcExpireLe && profil.rcExpireLe < data.aujourdHui
+                  ? ` · ${t.rcExpiree}`
+                  : ""}
+              </p>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="ui-champ-groupe">
+                <span class="ui-label">{t.champTelephone}</span>
+                <input
+                  class="ui-champ"
+                  name="telephone"
+                  type="tel"
+                  maxlength="30"
+                  value={profil.telephone ?? ""}
+                />
+              </label>
+              <label class="ui-champ-groupe">
+                <span class="ui-label">{t.champTarif}</span>
+                <input
+                  class="ui-champ"
+                  name="tarif"
+                  inputmode="decimal"
+                  placeholder="0,00"
+                  value={profil.tarifCentimes === null
+                    ? ""
+                    : (profil.tarifCentimes / 100).toFixed(2).replace(".", ",")}
+                />
+              </label>
+            </div>
+
+            <fieldset class="space-y-2">
+              <legend class="ui-label">{t.champSpecialites}</legend>
+              <div class="flex flex-wrap gap-3 text-sm">
+                {#each data.specialites as specialite (specialite.valeur)}
+                  <label class="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      name="specialites"
+                      value={specialite.valeur}
+                      checked={profil.specialitesValeurs.includes(specialite.valeur)}
+                    />
+                    {specialite.libelle}
+                  </label>
+                {/each}
+              </div>
+            </fieldset>
+
+            <fieldset class="space-y-2">
+              <legend class="ui-label">{t.champZones}</legend>
+              {#if data.zones.length === 0}
+                <p class="text-xs text-encre-faine">{t.toutesZones}</p>
+              {:else}
+                <div class="flex flex-wrap gap-3 text-sm">
+                  {#each data.zones as zone (zone.id)}
+                    <label class="inline-flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        name="zones"
+                        value={zone.id}
+                        checked={profil.zoneIds.includes(zone.id)}
+                      />
+                      {zone.nom}
+                    </label>
+                  {/each}
+                </div>
+              {/if}
+            </fieldset>
+
+            <button class="ui-bouton ui-bouton--primaire ui-bouton--petit" type="submit">
+              {t.enregistrerProfil}
+            </button>
+          </form>
+        {/each}
+      </div>
+    {/if}
+  </section>
+
   <section class="ui-carte space-y-2">
     <h2 class="text-lg font-semibold">{t.aideTitre}</h2>
     <p class="text-sm text-encre-douce">{t.aide}</p>

@@ -1,10 +1,11 @@
 # Plan d'implémentation 006 — Autonomie d'exploitation, fiabilité et finitions produit
 
-**État actuel (au 2026-11-25, branche v2) :**
+**État actuel (au 2026-11-30, branche v2) :**
 - Spécification : `specs/006-autonomie-et-finitions/spec.md` (331 lignes, statut DRAFT)
 - FR-001 → FR-058 sur 6 User Stories + SC-001→SC-017 + indicateurs T-11→T-14
 - 454 commits sur la branche, FR-004→FR-047 couverts par des commits git
-- 19 fichiers inédits (WIP) + fichiers modifiés en cours dans `v2/`
+- FR-048→FR-053 implémentés et testés, en attente de revue/commit
+- FR-054→FR-058 déferrés à la décision produit T-14
 
 ---
 
@@ -12,21 +13,21 @@
 
 | Groupe FR | Couverture | Source | Statut |
 |-----------|------------|--------|--------|
-| **FR-001 à FR-003** | 1/3 fully covered | Commits `e89eafd` + `alertes-exploitation.ts` (journal tâches, registre) | ⚠️ Partiellement couvert — besoin validation schema/env |
+| **FR-001 à FR-003** | 3/3 couverts | `registre-taches.ts` (référentiel unique), `journal-execution.ts`, `verifierAbsencesTaches()` (contrôle 2× cadence), cron `/api/cron/verifier-taches`, test `registre-taches.test.ts` | ✅ Terminé |
 | **FR-004 à FR-011** | 8/8 couverts | Sujets commits (`fiabilite`, `ops`, `terrain`) | ✅ Terminé |
-| **FR-012 à FR-014** | 2/3 couverts | FR-012 dans `alertes-exploitation.ts` ; FR-013/014 manquants en code | ⚠️ À finaliser (seuils alertes, switch env) |
-| **FR-015 à FR-021** | 5/7 couverts | Commit `0ff1ee9` (Stripe/rejet), `a8891fb` (retry) | ⚠️ FR-016/017/021 besoin vérification |
-| **FR-022 à FR-024** | 2/3 couverts | Retry/batch (a8891fb), Stripe événement (0ff1ee9) | ⚠️ FR-023/024 à valider |
+| **FR-012 à FR-014** | 3/3 couverts | `alertes-exploitation.ts` (supervision visible/alertante), schéma `env.ts` + `/secrets`, `seuils-alerte.ts` (défauts env, override `parametres_site`, TTL 60 s) et formulaire `/supervision` | ✅ Terminé |
+| **FR-015 à FR-021** | 7/7 couverts | Purges planifiées, `/supervision/journaux`, `maintenance.ts` + `/supervision/maintenance`, `CreerEspace`, métriques, `handleError`, propagation `requestId` (`hooks.server.ts`) | ✅ Terminé |
+| **FR-022 à FR-024** | 3/3 couverts | Retry idempotent, disjoncteur fournisseur (`fournisseur-sync.ts`, `/supervision/fournisseurs`), `evenements-stripe.ts` avec rejeu | ✅ Terminé |
 | **FR-025 à FR-029** | 5/5 couverts | Commits `verifier-taches`, `cache SSR`, `N+1`, `RevPar` | ✅ Terminé |
-| **FR-030** | Couverture CI mesurée | Workflow `v2-ci.yml` seuil 80 % | ⚠️ Vérifier seuil e2e quotidiens |
-| **FR-031 à FR-039** | 7/9 couverts | Commits terrain (pointage, checklist, photos) | ⚠️ Vérifier e2e quotidien + RTO/RPO |
+| **FR-030** | Couverture CI mesurée + e2e quotidiens | `v2-ci.yml` (seuil 80 %), `v2-recette-quotidienne.yml` | ✅ Terminé |
+| **FR-031 à FR-039** | 7/9 couverts | Commits terrain (pointage, checklist, photos) | 🟡 Couvert par tests ; RTO/RPO à prouver par restauration réelle |
 | **FR-040 à FR-047** | 8/8 couverts | Derniers commits terrain (langues, alertes, UI) | ✅ Terminé |
-| **FR-048** | 1/1 en cours | Domain `depense.ts`, route `/depenses`, test `depense.test.ts`, migration `0116_depenses_zones.sql` | 🟡 En cours (WIP) |
-| **FR-049** | 1/1 en cours | Domain/routes en préparation (prestataires, tarifs, zones) | 🟡 En cours |
-| **FR-050** | Non commencé | Pas de code visible — règles escalade messagerie | ❌ À démarrer |
-| **FR-051** | 1/1 en cours | Domain `zone.ts`, route `/zones`, test `zone.test.ts`, migration DB | 🟡 En cours (WIP) |
-| **FR-052** | 1/1 en cours | Domain `fec.ts`, route `/api/exports/fec/+server.ts`, test `fec.test.ts` | 🟡 En cours (WIP) |
-| **FR-053** | Non commencé | "Noms de domaine ... optimisation" — besoin clarification | ❌ À démarrer |
+| **FR-048** | 1/1 couvert | Domain `depense.ts`, route `/depenses`, calcul du relevé direct et relevés archivés, migration `0116_depenses_zones.sql`, test `calculer-releve-direct.test.ts` | ✅ Terminé (allocation propriétaire une seule fois) |
+| **FR-049** | 1/1 couvert | Annuaire prestataires (`domain/prestataire.ts`, repository, use case), migration `0119_prestataires.sql`, intégration intervenants/dispatch/entretien, export tenant | ✅ Terminé, migration et garde-fous validés sur PostgreSQL jetable |
+| **FR-050** | 1/1 couvert | Domaine `escalade-messagerie.ts`, câblage serveur, cron HTTP unique, alertes persistées et notifiées, tests dédiés | ✅ Terminé |
+| **FR-051** | 1/1 couvert | Domain `zone.ts`, route `/zones`, filtres rapports/exports, trigger `0118_zone_tenant.sql`, tests de zone | ✅ Terminé, trigger validé sur PostgreSQL jetable |
+| **FR-052** | 1/1 couvert | Domain `fec.ts`, route `/api/exports/fec/+server.ts`, filtre zone, test `fec.test.ts` | ✅ Terminé |
+| **FR-053** | Implémenté | Registre RGPD, minimisation auteur, migration `0117_rgpd_operations.sql`, purges planifiées bornées | 🟡 Migration validée sur PostgreSQL jetable ; purges à rejouer sur sauvegarde restaurée avant bascule |
 | **FR-054 à FR-058** | Déferrés | T-14 : "à décider" (optimisation itinéraire, glisser-déposer, upsells) | 🔵 Déferrés — décision produit |
 
 **Succès criteria (SC) :**
@@ -37,7 +38,7 @@
 
 ## 2. PLAN PRIORITAISE POUR ATTEINDRE 100%
 
-### Phase A — Fondation (FR-001 → FR-003 + FR-012 → FR-014)
+### Phase A — Fondation (FR-001 → FR-003 + FR-012 → FR-014) — Terminé ✅
 | Tâche | Dépendances | Acceptation |
 |------|-------------|-------------|
 | Valider `FR-001` : référence unique des tâches + journal exécution | Repos `executions_taches`, `alertes_exploitation`, `tenants.flags` | `registre-taches.ts` exposé + journal consultable |
@@ -47,7 +48,7 @@
 | Finaliser `FR-013` : interrupteur env dans schema + /secrets | Variables d'environnement | `seuils-alerte.ts` utilise env déclarés |
 | Finaliser `FR-014` : seuils alerte (disque, TLS, heartbeat) | `seuils-alerte.ts` partiellement implémenté | Valeurs par défaut env + override base |
 
-### Phase B — Fiabilité & performance (FR-015 → FR-024, FR-030)
+### Phase B — Fiabilité & performance (FR-015 → FR-024, FR-030) — Terminé ✅
 | Tâche | Dépendances | Acceptation |
 |------|-------------|-------------|
 | Valider `FR-015` : échecs jobs pas purge auto 180j | Scripts de purge, âge échecs | Pas de purge automatique ; ménage manuel |
@@ -58,17 +59,16 @@
 | Finaliser `FR-024` : chaque événement Stripe reçu trace/rejet | Code Stripe événement partiel | Traçabilité événement, rejeu possible |
 | Corriger `FR-030` : couverture tests seuil CI + e2e quotidiens | Workflow CI, suite e2e | Couverture ≥ 80 % CI ; tests e2e au moins/jour sur main |
 
-### Phase C — Modules métier (FR-048 → FR-053) — Work in progress ⚠️
-> **Ces tâches s'appuient sur les fichiers inédits du working tree. Il faut les reviewer/commiter avant de continuer.**
+### Phase C — Modules métier (FR-048 → FR-053) — Terminé ✅
 
-| Tâche | Fichiers WIP | Acceptation |
-|------|--------------|-------------|
-| **FR-048** : saisie dépenses avec justificatif, catégorie, imputation bien/propriétaire, récapitulé propriétaire | `v2/src/domain/depense.ts`, `v2/tests/domain/depense.test.ts`, `v2/drizzle/0116_depenses_zones.sql`, routes `/depenses/+page.*` | Formulaire complète, justificatif attaché, imputation bien/propriétaire OK, récapitulé dans relevé |
-| **FR-049** : annuaire prestataires (spécialités, tarifs, zones, contact) alimentant dispatch & entretiens | À vérifier dans `v2/src` | Liste prestataires, filtres spécialité/zone, lien dispatch/entretien |
-| **FR-050** : règles escalade messagerie (délai première réponse, mot-clé urgence), alerter & tracer | ❌ Aucun code — à démarrer | Règles configurables, alerte envoyée, traçabilité |
-| **FR-051** : zones opérationnelles = référentiel (logements affectés) utilisé par planning/dispatch/rapports | `v2/src/domain/zone.ts`, `v2/tests/domain/zone.test.ts`, routes `/zones/+page.*` | Liste zones, affectation logements, utilisé planning/dispatch |
-| **FR-052** : export FEC à la demande d'un expert-comptable | `v2/src/domain/fec.ts`, `v2/tests/domain/fec.test.ts`, route `/api/exports/fec/+server.ts` | Export FEC générable, format comptable, déclenchable manuellement |
-| **FR-053** : optimisation affichage noms de domaine... | ❌ Besoin clarification spec | À clarifier avec produit |
+| Tâche | Fichiers | Acceptation |
+|------|----------|-------------|
+| **FR-048** : saisie dépenses avec justificatif, catégorie, imputation bien/propriétaire, récapitulé propriétaire | `v2/src/domain/depense.ts`, `v2/tests/domain/depense.test.ts`, `v2/drizzle/0116_depenses_zones.sql`, routes `/depenses/+page.*` | Formulaire complète, justificatif attaché, imputation bien/propriétaire OK, récapitulé dans relevé ; allocation propriétaire unique et partage déterministe |
+| **FR-049** : annuaire prestataires (spécialités, tarifs, zones, contact) alimentant dispatch & entretiens | `v2/src/domain/prestataire.ts`, repository et use case, `v2/drizzle/0119_prestataires.sql`, routes `/intervenants`, `/dispatch`, `/entretien` | Liste prestataires, filtres spécialité/zone, candidats compatibles, lien dispatch/entretien, export tenant |
+| **FR-050** : règles escalade messagerie (délai première réponse, mot-clé urgence), alerter & tracer | `v2/src/domain/escalade-messagerie.ts`, `v2/src/lib/server/escalade-messagerie.ts`, cron HTTP, tests dédiés | Règles configurables, alerte persistée/notifiée, traçabilité, déclencheur unique |
+| **FR-051** : zones opérationnelles = référentiel (logements affectés) utilisé par planning/dispatch/rapports | `v2/src/domain/zone.ts`, `v2/tests/domain/zone.test.ts`, routes `/zones/+page.*`, `v2/drizzle/0118_zone_tenant.sql` | Liste zones, affectation logements, filtres planning/dispatch/rapports/exports, garde-fou SQL inter-tenant |
+| **FR-052** : export FEC à la demande d'un expert-comptable | `v2/src/domain/fec.ts`, `v2/tests/domain/fec.test.ts`, route `/api/exports/fec/+server.ts` | Export FEC générable, format comptable, déclenchable manuellement, filtre zone |
+| **FR-053** : dépenses, pointages et validations conformes RGPD (base légale, minimisation, rétention, purge) | `v2/src/domain/rgpd.ts`, `v2/src/lib/server/retention.ts`, `v2/drizzle/0117_rgpd_operations.sql` | Registre 10 traitements ; durées par tenant 1–120 mois ; fichier avant ligne ; lots bornés ; preuves/score préservés |
 
 ### Phase D — Décisions T-11 → T-14 (produit)
 | Tâche | Décideur | Délai |
@@ -83,7 +83,7 @@
 |-----------|----------------|--------------|
 | **Code** | Passer en revue les 19 fichiers WIP, valider chaque FR, commiter proprement | `git status` propre, tous les FR coverts |
 | **Tests** | Corriger seuils CI (FR-030), ajouter tests e2e quotidiens (FR-030), valider tests domaine (FR-048/051/052) | Couverture CI ≥ 80 %, e2e quotidiens |
-| **RGPD** | Vérifier que dépenses/pointage/validation respectent base légale, minimisation, rétention, purge (FR-053 partie) | Preuve RGPD dans code |
+| **RGPD** | FR-053 implémenté : registre, minimisation, rétention par tenant et purges planifiées ; migrations 0117–0119 validées par `db:test-migrations` + `db:test-garde-fous-006` sur PostgreSQL 18 jetable | ✅ 2 292 tests, types et build OK ; purges à rejouer sur sauvegarde restaurée |
 | **Supervision** | S'assurer FR-012 (supervision critique visible) et FR-014 (seuils alerte) sont operatifs en production | Alertes actives, pas de silencieux |
 | **Product** | Règler T-11 → T-14 (FR-054 → FR-058) dans registre `a-trancher.md` | Décisions enregistrées |
 
@@ -93,7 +93,7 @@
 
 | Risque | Impact | Mitigation |
 |--------|--------|-----------|
-| Les fichiers WIP du working tree ne représentent pas la totalité des FR (ex: FR-050, FR-053 manquants) | Retard si on suppose faux | Inventorier ce qui manque avant de commencer |
+| Ce plan a été audité le 30 nov. : les statuts sont alignés sur le code et Git. | Réimplémenter un FR déjà livré ou manquer un vrai écart | Faire primer la spec 006, le code et Git ; tracer les preuves de chaque audit |
 | Tests e2e quotidiens (FR-030) non configurés | Non-respect CI seuil | Ajouter workflow `.github/workflows/v2-recette-quotidienne.yml` |
 | Décisions T-11→T-14 bloquent FR-054→FR-058 | Production bloquée | Consigner décisions dans registre product, même si "à décider" |
 | Couverture tests CI sous seuil 80 % | Échec déploiement | Ajuster seuils ou ajouter/tests manquants |
@@ -102,11 +102,10 @@
 
 ## 5. PROCHAINES ÉTAPES IMMÉDIATES (Week 1)
 
-1. **Reviewer les 19 fichiers WIP** — lister ce qui manque vs spec
-2. **Finaliser FR-012 et FR-014** — seuils alerte + schema env
-3. **Valider FR-030 seuils CI** — ajuster workflows si besoin
-4. **Démarrer FR-050** — spécifier règles escalade messagerie avec produit
-5. **Consigner décisions T-11 → T-14** — dans registre `a-trancher.md`
+1. **Rejouer les purges RGPD** sur une sauvegarde restaurée (jamais la production)
+2. **Consigner décisions T-11 → T-14** — dans registre `a-trancher.md`
+3. **Vérifier en CI** le seuil de couverture et la recette quotidienne (`v2-ci.yml`, `v2-recette-quotidienne.yml`)
+4. **Relire le diff V2** avant commit — les FR-048 à FR-053 sont implémentés et testés
 
 ---
 

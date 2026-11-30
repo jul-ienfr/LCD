@@ -10,6 +10,8 @@ export interface TraductionsDispatch {
   okPropose: string;
   erreurInattendue: string;
   aucunPrestataire: string;
+  aucunCandidat: string;
+  tarifHoraire: (centimes: number) => string;
   missionsAVenir: (n: number) => string;
   aucuneMission: string;
   mission: string;
@@ -46,6 +48,9 @@ const FR: TraductionsDispatch = {
   erreurInattendue: "Erreur inattendue. Réessayez.",
   aucunPrestataire:
     "Aucun prestataire actif. Créez un utilisateur de rôle presta avant de dispatcher.",
+  aucunCandidat:
+    "Aucun prestataire ne couvre la spécialité et la zone de cette mission.",
+  tarifHoraire: (centimes) => `${(centimes / 100).toFixed(2).replace(".", ",")} €/h`,
   missionsAVenir: (n) => `Missions à venir (${n})`,
   aucuneMission:
     "Aucune mission sur les 90 prochains jours. Créez-en une depuis « Missions ».",
@@ -98,6 +103,9 @@ const EN: TraductionsDispatch = {
   erreurInattendue: "Unexpected error. Try again.",
   aucunPrestataire:
     "No active provider. Create a user with the presta role before dispatching.",
+  aucunCandidat:
+    "No provider covers this mission’s specialty and area.",
+  tarifHoraire: (centimes) => `${(centimes / 100).toFixed(2)} €/h`,
   missionsAVenir: (n) => `Upcoming missions (${n})`,
   aucuneMission:
     "No mission in the next 90 days. Create one from “Missions”.",
@@ -150,6 +158,9 @@ const ES: TraductionsDispatch = {
   erreurInattendue: "Error inesperado. Inténtelo de nuevo.",
   aucunPrestataire:
     "Ningún proveedor activo. Cree un usuario con el rol presta antes de hacer dispatch.",
+  aucunCandidat:
+    "Ningún proveedor cubre la especialidad y la zona de esta misión.",
+  tarifHoraire: (centimes) => `${(centimes / 100).toFixed(2).replace(".", ",")} €/h`,
   missionsAVenir: (n) => `Misiones próximas (${n})`,
   aucuneMission:
     "Ninguna misión en los próximos 90 días. Cree una desde «Misiones».",
@@ -202,6 +213,9 @@ const IT: TraductionsDispatch = {
   erreurInattendue: "Errore imprevisto. Riprovare.",
   aucunPrestataire:
     "Nessun fornitore attivo. Creare un utente con ruolo presta prima del dispatch.",
+  aucunCandidat:
+    "Nessun fornitore copre la specialità e la zona di questa missione.",
+  tarifHoraire: (centimes) => `${(centimes / 100).toFixed(2).replace(".", ",")} €/h`,
   missionsAVenir: (n) => `Missioni in arrivo (${n})`,
   aucuneMission:
     "Nessuna missione nei prossimi 90 giorni. Crearne una da «Missioni».",
@@ -254,6 +268,9 @@ const DE: TraductionsDispatch = {
   erreurInattendue: "Unerwarteter Fehler. Versuchen Sie es erneut.",
   aucunPrestataire:
     "Kein aktiver Dienstleister. Legen Sie einen Benutzer mit der Rolle presta an, bevor Sie dispatchen.",
+  aucunCandidat:
+    "Kein Dienstleister deckt Fachgebiet und Gebiet dieser Mission ab.",
+  tarifHoraire: (centimes) => `${(centimes / 100).toFixed(2).replace(".", ",")} €/h`,
   missionsAVenir: (n) => `Kommende Missionen (${n})`,
   aucuneMission:
     "Keine Mission in den nächsten 90 Tagen. Legen Sie eine unter „Missionen“ an.",

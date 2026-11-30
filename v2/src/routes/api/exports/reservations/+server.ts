@@ -3,6 +3,7 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { celluleCsv } from "@/lib/csv";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
+import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
 
 function euros(centimes: number): string {
@@ -24,12 +25,17 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   }
 
   const tenantId = tenantIdDeSession(session!);
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const { zoneId } = await resoudreFiltreZone(url, tenantId);
+  const logements = await new DrizzleLogementRepository().listerParTenant(
+    tenantId,
+    zoneId,
+  );
   const parId = new Map(logements.map((logement) => [logement.id, logement]));
   const reservations = await new DrizzleReservationRepository().listerParMois(
     tenantId,
     premier,
     ajouterJours(dernier, 1),
+    zoneId,
   );
 
   const lignes = [

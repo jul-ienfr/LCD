@@ -2,6 +2,7 @@ import { joursDuMois, moisCourant, moisValide } from "@/domain/calendrier";
 import { DrizzleFactureRepository } from "@/infrastructure/db/repositories/facture-repository";
 import { celluleCsv } from "@/lib/csv";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
+import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
 
 function euros(centimes: number): string {
@@ -23,7 +24,13 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   }
 
   const tenantId = tenantIdDeSession(session!);
-  const factures = await new DrizzleFactureRepository().listerParMois(tenantId, premier, dernier);
+  const { zoneId } = await resoudreFiltreZone(url, tenantId);
+  const factures = await new DrizzleFactureRepository().listerParMois(
+    tenantId,
+    premier,
+    dernier,
+    zoneId,
+  );
   const lignes = [
     ["numero", "date_emission", "client", "email", "ht_eur", "tva_eur", "taxe_sejour_eur", "ttc_eur", "statut"],
     ...factures.map((f) => [

@@ -85,7 +85,8 @@ export type CodeErreurMetier =
   | "SERRURE_INDISPONIBLE"
   | "DEMANDE_EXTRA_INVALIDE"
   | "DEPENSE_INVALIDE"
-  | "ZONE_INVALIDE";
+  | "ZONE_INVALIDE"
+  | "PRESTATAIRE_INVALIDE";
 
 /**
  * Erreur métier : porte un code stable, indépendant du framework HTTP.

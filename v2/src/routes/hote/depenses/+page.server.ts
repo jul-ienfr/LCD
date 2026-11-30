@@ -154,7 +154,9 @@ export const actions = {
         dateDepense: texte(donnees, "dateDepense"),
         justificatif,
         note: texte(donnees, "note") || null,
-        creePar: session.user.email,
+        // Minimisation FR-053 : l'identifiant interne suffit ; l'e-mail de
+        // l'acteur reste dans le journal d'audit, soumis à sa propre rétention.
+        creePar: session.user.id,
       };
       validerDepense(input);
       const depense = await new DrizzleDepenseRepository().creer(input);

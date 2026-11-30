@@ -10,9 +10,12 @@ import {
 import { ErreurMetier } from "@/domain/erreurs";
 
 describe("domaine registre RGPD", () => {
-  it("catalogue sept traitements documentés", () => {
-    expect(TRAITEMENTS_RGPD).toHaveLength(7);
-    expect(new Set(TRAITEMENTS_RGPD.map((t) => t.code)).size).toBe(7);
+  it("catalogue dix traitements documentés, dont les données FR-053", () => {
+    expect(TRAITEMENTS_RGPD).toHaveLength(10);
+    expect(new Set(TRAITEMENTS_RGPD.map((t) => t.code)).size).toBe(10);
+    expect(TRAITEMENTS_RGPD.map((t) => t.code)).toEqual(
+      expect.arrayContaining(["depenses", "pointages", "validations"]),
+    );
     for (const traitement of TRAITEMENTS_RGPD) {
       expect(traitement.finalite.length).toBeGreaterThan(10);
       expect(traitement.baseLegale.length).toBeGreaterThan(2);
@@ -20,7 +23,22 @@ describe("domaine registre RGPD", () => {
       expect(traitement.dureeMoisParDefaut).toBeGreaterThan(0);
     }
     const defauts = entreesParDefaut();
-    expect(Object.keys(defauts)).toHaveLength(7);
+    expect(Object.keys(defauts)).toHaveLength(10);
+    expect(defauts.depenses).toEqual({
+      actif: true,
+      dureeMois: 120,
+      notes: "",
+    });
+    expect(defauts.pointages).toEqual({
+      actif: true,
+      dureeMois: 60,
+      notes: "",
+    });
+    expect(defauts.validations).toEqual({
+      actif: true,
+      dureeMois: 36,
+      notes: "",
+    });
     expect(defauts.reservations).toEqual({
       actif: true,
       dureeMois: 36,
@@ -90,8 +108,8 @@ describe("domaine registre RGPD", () => {
       entrees,
     });
     expect(complet).toMatchObject({
-      actifs: 7,
-      documentes: 7,
+      actifs: 10,
+      documentes: 10,
       pourcentage: 100,
       complet: true,
     });
@@ -112,9 +130,9 @@ describe("domaine registre RGPD", () => {
         support: { actif: false, dureeMois: 36, notes: "" },
       },
     });
-    expect(partiel.actifs).toBe(6);
-    expect(partiel.documentes).toBe(5);
-    expect(partiel.pourcentage).toBe(83);
+    expect(partiel.actifs).toBe(9);
+    expect(partiel.documentes).toBe(8);
+    expect(partiel.pourcentage).toBe(89);
     expect(partiel.manquants.map((t) => t.code)).toEqual(["avis"]);
 
     const aucun = completudeRegistre({

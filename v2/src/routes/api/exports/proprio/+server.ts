@@ -1,9 +1,15 @@
+import {
+  calculerReleveDirect,
+  type AssignationReleveDirect,
+} from "@/application/calculer-releve-direct";
 import { ajouterJours, joursDuMois, moisCourant, moisValide } from "@/domain/calendrier";
-import { montantCommission } from "@/domain/commission";
+import { imputationDepenseValide } from "@/domain/depense";
 import { DrizzleLogementProprietaireRepository } from "@/infrastructure/db/repositories/logement-proprietaire-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
+import { DrizzleRapportsRepository } from "@/infrastructure/db/repositories/rapports-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
+import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
 
 function nombre(centimes: number): string {
@@ -17,36 +23,38 @@ function champ(valeur: string): string {
 export const GET: RequestHandler = async (event) => {
   const session = requireRole(event, ["proprietaire", "admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
+  const { zoneId } = await resoudreFiltreZone(event.url, tenantId);
   const demande = event.url.searchParams.get("mois");
   const mois = demande && moisValide(demande) ? demande : moisCourant();
   const estProprietaire = session.user.role === "proprietaire";
+  const logementProprietaireRepository =
+    new DrizzleLogementProprietaireRepository();
 
   const logements = estProprietaire
-    ? await new DrizzleLogementProprietaireRepository().listerLogements(
+    ? await logementProprietaireRepository.listerLogements(
         tenantId,
         session.user.id,
+        zoneId,
       )
-    : await new DrizzleLogementRepository().listerParTenant(tenantId);
+    : await new DrizzleLogementRepository().listerParTenant(tenantId, zoneId);
   const ids = new Set(logements.map((logement) => logement.id));
-  const assignations = estProprietaire
-    ? (
-        await new DrizzleLogementProprietaireRepository().listerAssignations(
-          tenantId,
-        )
-      ).filter((assignation) => assignation.userId === session.user.id)
-    : [];
-  const commissionParLogement = new Map(
-    assignations.map((assignation) => [
-      assignation.logementId,
-      assignation.commissionBp,
-    ]),
-  );
-  const chargesParLogement = new Map(
-    assignations.map((assignation) => [
-      assignation.logementId,
-      assignation.chargesMensuellesCentimes,
-    ]),
-  );
+  const assignations = (
+    await logementProprietaireRepository.listerAssignations(tenantId)
+  )
+    .filter(
+      (assignation) =>
+        ids.has(assignation.logementId) &&
+        (!estProprietaire || assignation.userId === session.user.id),
+    )
+    .map<AssignationReleveDirect>((assignation) => ({
+      logementId: assignation.logementId,
+      userId: assignation.userId,
+      // La vue staff historique ne déduit pas de commission ni de mandat.
+      commissionBp: estProprietaire ? assignation.commissionBp : 0,
+      chargesMensuellesCentimes: estProprietaire
+        ? assignation.chargesMensuellesCentimes
+        : 0,
+    }));
 
   const jours = joursDuMois(mois);
   const premier = jours[0];
@@ -60,41 +68,39 @@ export const GET: RequestHandler = async (event) => {
       tenantId,
       premier,
       ajouterJours(dernier, 1),
+      zoneId,
     )
   ).filter((reservation) => ids.has(reservation.logementId));
-
-  let totalCaCentimes = 0;
-  let totalCommissionCentimes = 0;
-  let totalChargesCentimes = 0;
-  let totalNetCentimes = 0;
-  const lignes = logements.map((logement) => {
-    const resas = reservations.filter(
-      (reservation) => reservation.logementId === logement.id,
-    );
-    const caCentimes = resas
-      .filter((reservation) => reservation.statut !== "annulee")
-      .reduce((total, reservation) => total + reservation.montantCentimes, 0);
-    const commissionBp = estProprietaire
-      ? (commissionParLogement.get(logement.id) ?? 0)
-      : 0;
-    const commissionCentimes = montantCommission(caCentimes, commissionBp);
-    const chargesCentimes = estProprietaire
-      ? (chargesParLogement.get(logement.id) ?? 0)
-      : 0;
-    const netCentimes = caCentimes - commissionCentimes - chargesCentimes;
-    totalCaCentimes += caCentimes;
-    totalCommissionCentimes += commissionCentimes;
-    totalChargesCentimes += chargesCentimes;
-    totalNetCentimes += netCentimes;
-    return [
-      champ(logement.nom),
-      String(resas.length),
-      nombre(caCentimes),
-      nombre(commissionCentimes),
-      nombre(chargesCentimes),
-      nombre(netCentimes),
-    ].join(";");
+  const depenses = (
+    await new DrizzleRapportsRepository().listerDepensesPeriode(
+      tenantId,
+      premier,
+      dernier,
+    )
+  ).flatMap((depense) =>
+    imputationDepenseValide(depense.imputation)
+      ? [{ ...depense, imputation: depense.imputation }]
+      : [],
+  );
+  const resultat = calculerReleveDirect({
+    logements,
+    reservations,
+    assignations,
+    depenses,
+    premierJour: premier,
+    dernierJour: dernier,
   });
+
+  const lignes = resultat.lignes.map((ligne) =>
+    [
+      champ(ligne.logement),
+      String(ligne.sejours),
+      nombre(ligne.caCentimes),
+      nombre(ligne.commissionCentimes),
+      nombre(ligne.chargesCentimes),
+      nombre(ligne.netCentimes),
+    ].join(";"),
+  );
 
   const contenu = [
     "Logement;Séjours;CA;Commission;Charges;Net",
@@ -102,14 +108,14 @@ export const GET: RequestHandler = async (event) => {
     [
       champ("TOTAL"),
       String(reservations.length),
-      nombre(totalCaCentimes),
-      nombre(totalCommissionCentimes),
-      nombre(totalChargesCentimes),
-      nombre(totalNetCentimes),
+      nombre(resultat.totalCaCentimes),
+      nombre(resultat.totalCommissionCentimes),
+      nombre(resultat.totalChargesCentimes),
+      nombre(resultat.totalNetCentimes),
     ].join(";"),
   ].join("\r\n");
 
-  return new Response(`\uFEFF${contenu}\r\n`, {
+  return new Response(`﻿${contenu}\r\n`, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": `attachment; filename="releve-${mois}.csv"`,

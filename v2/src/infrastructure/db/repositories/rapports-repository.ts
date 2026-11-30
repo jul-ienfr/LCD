@@ -27,6 +27,7 @@ export class DrizzleRapportsRepository implements RapportsRepository {
     tenantId: string,
     premierJour: string,
     dernierJourExclu: string,
+    zoneId?: string,
   ): Promise<ReservationPeriodeRapport[]> {
     return withTenant(tenantId, async (tx) => {
       const rows = await tx
@@ -39,6 +40,14 @@ export class DrizzleRapportsRepository implements RapportsRepository {
           source: reservations.source,
         })
         .from(reservations)
+        .innerJoin(
+          logements,
+          and(
+            eq(logements.id, reservations.logementId),
+            eq(logements.tenantId, tenantId),
+            zoneId ? eq(logements.zoneId, zoneId) : undefined,
+          ),
+        )
         .where(
           and(
             eq(reservations.tenantId, tenantId),
@@ -59,6 +68,7 @@ export class DrizzleRapportsRepository implements RapportsRepository {
 
   async listerLogementsAvecMandat(
     tenantId: string,
+    zoneId?: string,
   ): Promise<LogementAvecMandat[]> {
     return withTenant(tenantId, async (tx) => {
       const rows = await tx
@@ -91,6 +101,7 @@ export class DrizzleRapportsRepository implements RapportsRepository {
           and(
             eq(logementProprietaires.tenantId, tenantId),
             eq(logementProprietaires.statut, "actif"),
+            zoneId ? eq(logements.zoneId, zoneId) : undefined,
           ),
         );
       return rows.map((row) => ({

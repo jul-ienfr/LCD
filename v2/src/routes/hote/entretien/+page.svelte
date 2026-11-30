@@ -115,7 +115,16 @@
           </label>
           <label class="ui-champ-groupe">
             <span class="ui-label">{t.ePrestataire}</span>
-            <input class="ui-champ" name="prestataire" placeholder={t.eOptionnel} />
+            <select class="ui-champ" name="prestataireId">
+              <option value="">{t.eOptionnel}</option>
+              {#each data.prestataires as prestataire (prestataire.id)}
+                <option value={prestataire.id}>
+                  {prestataire.nom}{prestataire.specialites.length > 0
+                    ? ` · ${prestataire.specialites.join(", ")}`
+                    : ""}
+                </option>
+              {/each}
+            </select>
           </label>
           <label class="ui-champ-groupe">
             <span class="ui-label">{t.eCout}</span>

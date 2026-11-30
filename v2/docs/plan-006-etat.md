@@ -1,0 +1,84 @@
+# Plan 006 — état d’implémentation
+
+Ce document récapitule l’état réel de la V2 au regard de la spec
+`specs/006-autonomie-et-finitions/spec.md`. La spec, le code et l’historique
+Git priment sur les cases historiques de ce plan.
+
+## FR-048 — dépenses propriétaire
+
+- Une dépense imputée à un propriétaire est allouée **une seule fois** par
+  propriétaire, puis répartie à parts égales entre ses logements ; le reste en
+  centimes est distribué de façon déterministe.
+- Les relevés archivés et le calculateur direct partagent la même règle.
+- Tests : `tests/application/calculer-releve-direct.test.ts`.
+
+## FR-049 — annuaire des prestataires
+
+- Profil sur `users` : téléphone, spécialités, tarif horaire indicatif.
+- `prestataire_zones` : rattachement aux zones, liste vide = toutes les zones.
+- Migration `drizzle/0119_prestataires.sql` : contraintes, RLS, clé composite,
+  trigger `SECURITY DEFINER` de même tenant.
+- `/hote/intervenants` : annuaire filtrable et édition du profil (audit
+  `prestataire.profil`).
+- `/hote/dispatch` : candidats compatibles (spécialité + zone + RC), triés par
+  tarif ; la proposition et l’acceptation revérifient la compatibilité.
+- `/hote/entretien` : prestataire choisi dans l’annuaire.
+- Export tenant : champs de profil et `prestataire_zones` inclus.
+- Détail : `v2/docs/fr-049-annuaire-prestataires.md`.
+- Tests : `tests/domain/prestataire.test.ts`,
+  `tests/application/prestataire.test.ts`,
+  `tests/application/dispatch.test.ts`, `tests/rls/prestataires.test.ts`.
+- Migration validée sur PostgreSQL 18 jetable : `npm run db:test-migrations`
+  (120 migrations) puis `npm run db:test-garde-fous-006` (isolation
+  inter-tenant, rôle `presta`, contraintes de profil, RLS applicative).
+  Jamais exécutée sur la production.
+
+## FR-051 — zones opérationnelles
+
+- Validation applicative : une zone soumise doit appartenir au tenant courant
+  (`resoudreFiltreZone`, `400` sinon).
+- Défense en profondeur : trigger `logements_zone_meme_tenant`
+  (`SECURITY DEFINER`) dans `drizzle/0118_zone_tenant.sql`.
+- Filtre `?zone=` sur les rapports, la comptabilité, les exports staff
+  (réservations, factures, paiements, comptable, FEC, Factur-X) et les relevés
+  / exports propriétaire.
+- Priorité de zone d’un paiement : facture, puis réservation uniquement si
+  `paiements.facture_id IS NULL` ; les paiements non rattachés sont exclus des
+  vues par zone.
+- Tests : `tests/lib/server/filtre-zone.test.ts`,
+  `tests/rls/zone-filtres.test.ts`, tests d’affectation de zone.
+- Trigger `logements_zone_meme_tenant` validé sur PostgreSQL 18 jetable :
+  zone d’un autre tenant refusée en `23514`, zone absente acceptée.
+
+## FR-053 — registre RGPD et rétention
+
+- Registre des opérations, minimisation et rétention par tenant.
+- Purges bornées et idempotentes.
+- Migration 0117 validée sur PostgreSQL 18 jetable (colonnes de minimisation,
+  fonction `duree_retention_rgpd`, contraintes de preuve). Les purges restent
+  à valider sur une sauvegarde restaurée avant bascule ; aucune base de
+  production n’a été accédée.
+
+## FR-050 — escalade messagerie
+
+- Domaine `escalade-messagerie.ts` : délai de première réponse et mots-clés
+  d'urgence, comparaison insensible à la casse et aux accents.
+- Câblage serveur : alertes persistées dans `alertes_exploitation`
+  (idempotentes par clé), résolution quand la condition disparaît,
+  notification par le canal configuré.
+- Déclencheur unique : cron HTTP `/api/cron/escalade-messagerie`, enregistré
+  dans le référentiel des tâches ; aucun ordonnanceur en processus parallèle.
+- Tests : `tests/domain/escalade-messagerie.test.ts`.
+
+## FR-052 — export FEC
+
+- Génération à la demande depuis `/api/exports/fec`, filtrée par zone comme
+  les autres exports comptables.
+- Tests : `tests/domain/fec.test.ts` et tests d'export.
+
+## Reste à faire
+
+- FR-054 à FR-058 : options futures dépendantes d’une décision produit
+  (T-14) ; non implémentées à dessein.
+- Validation des purges RGPD sur une sauvegarde restaurée (la migration, elle,
+  est validée sur PostgreSQL jetable).

@@ -31,5 +31,6 @@ export interface PaiementRepository {
     tenantId: string,
     debut: string,
     fin: string,
+    zoneId?: string,
   ): Promise<Paiement[]>;
 }

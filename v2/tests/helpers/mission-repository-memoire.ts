@@ -33,6 +33,7 @@ export class MissionRepositoryMemoire implements MissionRepository {
       preuveSoumiseLe: null,
       preuveValideeLe: null,
       preuveValideePar: null,
+      preuveRgpdPurgeeLe: null,
       createdAt: maintenant,
       updatedAt: maintenant,
     };

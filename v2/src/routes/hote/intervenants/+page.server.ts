@@ -1,8 +1,22 @@
+import { isRedirect, redirect } from "@sveltejs/kit";
 import {
   decalerMois,
   joursDuMois,
   moisCourant,
 } from "@/domain/calendrier";
+import {
+  LIBELLES_SPECIALITE_PRESTATAIRE,
+  profilCorrespondAuFiltre,
+  SPECIALITES_PRESTATAIRE,
+  trierPrestataires,
+} from "@/domain/prestataire";
+import { ErreurMetier } from "@/domain/erreurs";
+import { EnregistrerProfilPrestataire } from "@/application/use-cases/enregistrer-profil-prestataire";
+import { DrizzlePrestataireRepository } from "@/infrastructure/db/repositories/prestataire-repository";
+import { DrizzleZoneRepository } from "@/infrastructure/db/repositories/zone-repository";
+import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
+import { logErreur } from "@/lib/logger";
+import { logAudit } from "@/lib/server/audit";
 import {
   analyserPlage,
   formaterEcartMoyen,
@@ -16,7 +30,7 @@ import { DrizzleScoreIntervenantRepository } from "@/infrastructure/db/repositor
 import { DrizzleUserRepository } from "@/infrastructure/db/repositories/user-repository";
 import { traductionsIntervenants } from "@/lib/i18n-intervenants";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
-import type { PageServerLoad } from "./$types";
+import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
 
 const SANS_MESURE = "—";
@@ -43,16 +57,38 @@ export const load: PageServerLoad = async (event) => {
     defauts,
   );
 
-  const [scores, prestataires] = await Promise.all([
+  const [scores, prestataires, annuaire, zones] = await Promise.all([
     new CalculerScoresIntervenants(
       new DrizzleScoreIntervenantRepository(),
     ).executer({ tenantId, du: plage.du, au: plage.au }),
     new DrizzleUserRepository().listerParRole(tenantId, "presta"),
+    new DrizzlePrestataireRepository().lister(tenantId),
+    new DrizzleZoneRepository().lister(tenantId),
   ]);
 
   const langue = langueRequete(event);
   const t = traductionsIntervenants(langue);
   const noms = new Map(prestataires.map((user) => [user.id, user]));
+
+  const specialiteDemandee =
+    event.url.searchParams.get("specialite")?.trim() ?? "";
+  const specialite = (SPECIALITES_PRESTATAIRE as readonly string[]).includes(
+    specialiteDemandee,
+  )
+    ? specialiteDemandee
+    : "";
+  const zoneDemandee = event.url.searchParams.get("zone")?.trim() ?? "";
+  const zone = zones.some((entree) => entree.id === zoneDemandee)
+    ? zoneDemandee
+    : "";
+  const annuaireFiltre = trierPrestataires(
+    annuaire.filter((profil) =>
+      profilCorrespondAuFiltre(profil, {
+        specialite: specialite || undefined,
+        zoneId: zone || undefined,
+      }),
+    ),
+  );
 
   const formaterRetard = (minutes: number | null) =>
     formaterEcartMoyen(minutes) ?? SANS_MESURE;
@@ -120,6 +156,7 @@ export const load: PageServerLoad = async (event) => {
     langue,
     du: plage.du,
     au: plage.au,
+    aujourdHui: new Date().toISOString().slice(0, 10),
     periodeInvalide: erreur,
     periodeAffichee: t.periodeAffichee(plage.du, plage.au),
     raccourcis: {
@@ -136,5 +173,89 @@ export const load: PageServerLoad = async (event) => {
       ponctualite: TOLERANCE_PONCTUALITE_MINUTES,
       ecart: TOLERANCE_ECART_DUREE_MINUTES,
     },
+    annuaire: annuaireFiltre.map((profil) => ({
+      id: profil.userId,
+      nom: profil.nom,
+      email: profil.email,
+      telephone: profil.telephone,
+      specialites: profil.specialites.map(
+        (valeur) => LIBELLES_SPECIALITE_PRESTATAIRE[valeur],
+      ),
+      specialitesValeurs: profil.specialites,
+      zones: profil.zones,
+      zoneIds: profil.zones.map((entree) => entree.id),
+      tarifCentimes: profil.tarifHoraireCentimes,
+      tarif: profil.tarifHoraireCentimes === null
+        ? null
+        : formaterEuros(profil.tarifHoraireCentimes),
+      rcExpireLe: profil.rcExpireLe,
+    })),
+    annuaireTotal: annuaire.length,
+    specialites: SPECIALITES_PRESTATAIRE.map((valeur) => ({
+      valeur,
+      libelle: LIBELLES_SPECIALITE_PRESTATAIRE[valeur],
+    })),
+    zones: zones.map((entree) => ({ id: entree.id, nom: entree.nom })),
+    specialite,
+    zone,
+    ok: event.url.searchParams.get("ok"),
+    erreur: event.url.searchParams.get("erreur"),
   };
 };
+
+function texte(donnees: FormData, nom: string): string {
+  return String(donnees.get(nom) ?? "").trim();
+}
+
+export const actions = {
+  profil: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const userId = texte(donnees, "userId");
+
+    const tarifBrut = texte(donnees, "tarif");
+    const tarifCentimes =
+      tarifBrut === "" ? null : centimesDepuisSaisie(tarifBrut);
+
+    try {
+      if (tarifBrut !== "" && tarifCentimes === null) {
+        throw new ErreurMetier(
+          "PRESTATAIRE_INVALIDE",
+          "Le tarif horaire est invalide.",
+        );
+      }
+      const profil = await new EnregistrerProfilPrestataire(
+        new DrizzlePrestataireRepository(),
+      ).executer({
+        tenantId,
+        userId,
+        telephone: texte(donnees, "telephone") || null,
+        specialites: donnees.getAll("specialites").map(String),
+        tarifHoraireCentimes: tarifCentimes,
+        zoneIds: donnees.getAll("zones").map(String),
+      });
+      await logAudit(event, {
+        action: "prestataire.profil",
+        cible: profil.userId,
+        payload: {
+          specialites: profil.specialites,
+          zones: profil.zones.map((zone) => zone.id),
+          tarifHoraireCentimes: profil.tarifHoraireCentimes,
+        },
+      });
+    } catch (erreur) {
+      if (isRedirect(erreur)) throw erreur;
+      if (erreur instanceof ErreurMetier) {
+        redirect(
+          303,
+          `/hote/intervenants?erreur=${encodeURIComponent(erreur.message)}`,
+        );
+      }
+      logErreur("intervenants.profil", erreur, { tenantId, userId });
+      redirect(303, "/hote/intervenants?erreur=inattendu");
+    }
+
+    redirect(303, "/hote/intervenants?ok=profil");
+  },
+} satisfies Actions;

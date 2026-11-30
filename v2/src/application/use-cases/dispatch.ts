@@ -1,4 +1,5 @@
 import { ErreurMetier } from "@/domain/erreurs";
+import { prestataireCompatible } from "@/domain/prestataire";
 import { assuranceRcValide } from "@/domain/utilisateur";
 import {
   refDispatchValide,
@@ -8,7 +9,9 @@ import {
   type DecisionDispatch,
 } from "@/domain/dispatch";
 import type { DispatchRepository } from "../ports/dispatch-repository";
+import type { LogementRepository } from "../ports/logement-repository";
 import type { MissionRepository } from "../ports/mission-repository";
+import type { PrestataireRepository } from "../ports/prestataire-repository";
 import type { UserRepository } from "../ports/user-repository";
 
 function aujourdHui(): string {
@@ -36,6 +39,42 @@ async function verifierPrestataire(
   }
 }
 
+/**
+ * FR-049 — vérifie que le prestataire couvre le type et la zone de la mission.
+ * Sans annuaire injecté, le comportement historique est conservé (tests et
+ * appels sans répertoire).
+ */
+async function verifierCompatibilite(
+  prestataires: PrestataireRepository | undefined,
+  logements: Pick<LogementRepository, "trouverParId"> | undefined,
+  tenantId: string,
+  prestataireId: string,
+  mission: { type: string; logementId: string },
+): Promise<void> {
+  if (!prestataires) return;
+  const profil = await prestataires.trouver(tenantId, prestataireId);
+  if (!profil) {
+    throw new ErreurMetier(
+      "DISPATCH_INVALIDE",
+      "Prestataire introuvable ou inactif.",
+    );
+  }
+  const logement = logements
+    ? await logements.trouverParId(tenantId, mission.logementId)
+    : null;
+  const compatible = prestataireCompatible(profil, {
+    type: mission.type,
+    zoneId: logement?.zoneId ?? null,
+    aujourdHui: aujourdHui(),
+  });
+  if (!compatible) {
+    throw new ErreurMetier(
+      "DISPATCH_INVALIDE",
+      "Ce prestataire ne couvre pas la spécialité ou la zone de cette mission.",
+    );
+  }
+}
+
 export interface ProposerDispatchInput {
   tenantId: string;
   missionId: string;
@@ -49,6 +88,8 @@ export class ProposerDispatch {
     private readonly dispatches: DispatchRepository,
     private readonly missions: MissionRepository,
     private readonly utilisateurs?: UserRepository,
+    private readonly prestataires?: PrestataireRepository,
+    private readonly logements?: Pick<LogementRepository, "trouverParId">,
   ) {}
 
   async executer(input: ProposerDispatchInput) {
@@ -79,6 +120,13 @@ export class ProposerDispatch {
         "Cette mission n’est plus dispatchable.",
       );
     }
+    await verifierCompatibilite(
+      this.prestataires,
+      this.logements,
+      input.tenantId,
+      input.prestataireId,
+      mission,
+    );
 
     const existant = await this.dispatches.trouverParRef(
       input.tenantId,
@@ -118,6 +166,8 @@ export class RepondreDispatch {
     private readonly dispatches: DispatchRepository,
     private readonly missions: MissionRepository,
     private readonly utilisateurs?: UserRepository,
+    private readonly prestataires?: PrestataireRepository,
+    private readonly logements?: Pick<LogementRepository, "trouverParId">,
   ) {}
 
   async executer(input: RepondreDispatchInput) {
@@ -136,14 +186,25 @@ export class RepondreDispatch {
         input.tenantId,
         dispatch.prestataireId,
       );
-      const mission = await this.missions.assigner(
+      const mission = await this.missions.trouverParId(
         input.tenantId,
         dispatch.missionId,
-        dispatch.prestataireId,
       );
       if (!mission) {
         throw new ErreurMetier("DISPATCH_INVALIDE", "La mission est introuvable.");
       }
+      await verifierCompatibilite(
+        this.prestataires,
+        this.logements,
+        input.tenantId,
+        dispatch.prestataireId,
+        mission,
+      );
+      await this.missions.assigner(
+        input.tenantId,
+        dispatch.missionId,
+        dispatch.prestataireId,
+      );
     }
 
     return this.dispatches.mettreAJourStatut(

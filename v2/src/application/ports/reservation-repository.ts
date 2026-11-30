@@ -42,6 +42,7 @@ export interface ReservationRepository {
     tenantId: string,
     debut: string,
     fin: string,
+    zoneId?: string,
   ): Promise<Reservation[]>;
   /** Liste paginée côté SQL : aucun écran ne charge tout le tenant. */
   listerPage(

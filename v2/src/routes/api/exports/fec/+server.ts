@@ -16,6 +16,7 @@ import { DrizzleFactureRepository } from "@/infrastructure/db/repositories/factu
 import { DrizzlePaiementRepository } from "@/infrastructure/db/repositories/paiement-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
+import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async ({ locals, url }) => {
@@ -33,9 +34,20 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   }
 
   const tenantId = tenantIdDeSession(session!);
+  const { zoneId } = await resoudreFiltreZone(url, tenantId);
   const [factures, paiements, tenant] = await Promise.all([
-    new DrizzleFactureRepository().listerParMois(tenantId, premier, dernier),
-    new DrizzlePaiementRepository().listerParMois(tenantId, premier, dernier),
+    new DrizzleFactureRepository().listerParMois(
+      tenantId,
+      premier,
+      dernier,
+      zoneId,
+    ),
+    new DrizzlePaiementRepository().listerParMois(
+      tenantId,
+      premier,
+      dernier,
+      zoneId,
+    ),
     new DrizzleTenantRepository().trouver(tenantId),
   ]);
 

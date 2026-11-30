@@ -12,6 +12,7 @@ export interface TraductionsRapports {
   precedent: string;
   courant: string;
   suivant: string;
+  filtrer: string;
   // KPIs
   kpiCa: string;
   kpiOccupation: string;
@@ -56,6 +57,7 @@ const FR: TraductionsRapports = {
   precedent: "Précédent",
   courant: "Mois courant",
   suivant: "Suivant",
+  filtrer: "Filtrer",
   kpiCa: "Chiffre d'affaires",
   kpiOccupation: "Taux d'occupation",
   kpiAdr: "ADR",
@@ -94,6 +96,7 @@ const EN: TraductionsRapports = {
   precedent: "Previous",
   courant: "Current month",
   suivant: "Next",
+  filtrer: "Filter",
   kpiCa: "Revenue",
   kpiOccupation: "Occupancy rate",
   kpiAdr: "ADR",
@@ -132,6 +135,7 @@ const ES: TraductionsRapports = {
   precedent: "Anterior",
   courant: "Mes actual",
   suivant: "Siguiente",
+  filtrer: "Filtrar",
   kpiCa: "Ingresos",
   kpiOccupation: "Tasa de ocupación",
   kpiAdr: "ADR",
@@ -170,6 +174,7 @@ const IT: TraductionsRapports = {
   precedent: "Precedente",
   courant: "Mese corrente",
   suivant: "Successivo",
+  filtrer: "Filtra",
   kpiCa: "Fatturato",
   kpiOccupation: "Tasso di occupazione",
   kpiAdr: "ADR",
@@ -208,6 +213,7 @@ const DE: TraductionsRapports = {
   precedent: "Zurück",
   courant: "Aktueller Monat",
   suivant: "Weiter",
+  filtrer: "Filtern",
   kpiCa: "Umsatz",
   kpiOccupation: "Belegungsrate",
   kpiAdr: "ADR",

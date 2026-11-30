@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, exists, gte, isNull, lte, or } from "drizzle-orm";
 import type {
   CreerPaiementData,
   PaiementRepository,
@@ -6,7 +6,7 @@ import type {
 } from "@/application/ports/paiement-repository";
 import type { Paiement } from "@/domain/paiement";
 import { withTenant } from "../client";
-import { paiements } from "../schema";
+import { factures, logements, paiements, reservations } from "../schema";
 
 function versDomaine(row: typeof paiements.$inferSelect): Paiement {
   return {
@@ -120,6 +120,7 @@ export class DrizzlePaiementRepository implements PaiementRepository {
     tenantId: string,
     debut: string,
     fin: string,
+    zoneId?: string,
   ): Promise<Paiement[]> {
     return withTenant(tenantId, async (tx) => {
       const rows = await tx
@@ -130,6 +131,40 @@ export class DrizzlePaiementRepository implements PaiementRepository {
             eq(paiements.tenantId, tenantId),
             gte(paiements.datePaiement, debut),
             lte(paiements.datePaiement, fin),
+            zoneId
+              ? exists(
+                  tx
+                    .select({ id: logements.id })
+                    .from(logements)
+                    .leftJoin(
+                      factures,
+                      and(
+                        eq(factures.id, paiements.factureId),
+                        eq(factures.tenantId, tenantId),
+                      ),
+                    )
+                    .leftJoin(
+                      reservations,
+                      and(
+                        eq(reservations.id, paiements.reservationId),
+                        eq(reservations.tenantId, tenantId),
+                      ),
+                    )
+                    .where(
+                      and(
+                        eq(logements.tenantId, tenantId),
+                        eq(logements.zoneId, zoneId),
+                        or(
+                          eq(logements.id, factures.logementId),
+                          and(
+                            isNull(paiements.factureId),
+                            eq(logements.id, reservations.logementId),
+                          ),
+                        ),
+                      ),
+                    ),
+                )
+              : undefined,
           ),
         )
         .orderBy(asc(paiements.datePaiement), asc(paiements.createdAt));

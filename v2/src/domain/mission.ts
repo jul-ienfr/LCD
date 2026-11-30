@@ -39,6 +39,8 @@ export interface Mission {
   preuveSoumiseLe: Date | null;
   preuveValideeLe: Date | null;
   preuveValideePar: string | null;
+  /** Détails personnels effacés après rétention, statut opérationnel conservé. */
+  preuveRgpdPurgeeLe: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

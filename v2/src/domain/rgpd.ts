@@ -1,4 +1,9 @@
 import { ErreurMetier } from "./erreurs";
+import {
+  RETENTION_DEPENSES_MOIS,
+  RETENTION_POINTAGES_MOIS,
+  RETENTION_VALIDATIONS_MOIS,
+} from "./retention";
 
 export interface TraitementRgpd {
   code: string;
@@ -65,6 +70,30 @@ export const TRAITEMENTS_RGPD: readonly TraitementRgpd[] = [
     donnees: ["mesures en dB", "dates", "notes"],
     destinataires: "Syndic, autorités si requis",
     dureeMoisParDefaut: 12,
+  },
+  {
+    code: "depenses",
+    finalite: "Justifier les dépenses et les imputer aux biens ou propriétaires",
+    baseLegale: "Obligation légale",
+    donnees: ["montant", "imputation", "justificatif", "identifiant auteur"],
+    destinataires: "Équipe hôte, propriétaire concerné, comptable",
+    dureeMoisParDefaut: RETENTION_DEPENSES_MOIS,
+  },
+  {
+    code: "pointages",
+    finalite: "Contrôler les interventions et justifier les temps de travail",
+    baseLegale: "Exécution du contrat et obligation légale",
+    donnees: ["identifiant intervenant", "horodatages", "durée", "mission"],
+    destinataires: "Équipe hôte, intervenant concerné, administration si requis",
+    dureeMoisParDefaut: RETENTION_POINTAGES_MOIS,
+  },
+  {
+    code: "validations",
+    finalite: "Contrôler la conformité des interventions et gérer les litiges",
+    baseLegale: "Intérêt légitime",
+    donnees: ["identifiant validateur", "décision", "motif", "historique"],
+    destinataires: "Équipe hôte, propriétaire concerné",
+    dureeMoisParDefaut: RETENTION_VALIDATIONS_MOIS,
   },
 ];
 

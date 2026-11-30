@@ -1,11 +1,9 @@
 /**
- * Rétention bornée des tables de trace (spec 006, FR-015).
+ * Rétentions bornées (spec 006, FR-015 et FR-053).
  *
- * Chaque famille de données nommée par la spec a une rétention explicite,
- * appliquée par une purge planifiée (migration `0108_retention_bornee`).
- * L'audit garde sa rétention configurable (`AUDIT_RETENTION_JOURS`, plancher
- * 365 jours) ; les autres familles ont des durées fixes, alignées sur l'usage
- * réel : traces d'intégration, file de livraison, compteurs anti-abus.
+ * Les traces techniques ont des durées fixes appliquées par la migration
+ * `0108_retention_bornee`. Les nouvelles données métier RGPD ont une durée
+ * par défaut, que chaque tenant peut ajuster dans son registre (1 à 120 mois).
  */
 
 /** Événements canal (webhooks entrants) : 180 jours, échecs conservés. */
@@ -26,3 +24,12 @@ export const RETENTION_JOURNAUX_APPLICATIFS_JOURS = 30;
 
 /** Jobs de la file durable (FR-025/FR-026) : 30 jours d'historique terminal. */
 export const RETENTION_JOBS_OUTBOX_JOURS = 30;
+
+/** Dépenses et justificatifs (FR-053) : 10 ans, durée comptable par défaut. */
+export const RETENTION_DEPENSES_MOIS = 120;
+
+/** Pointages terrain (FR-053) : 5 ans par défaut, réglable par tenant. */
+export const RETENTION_POINTAGES_MOIS = 60;
+
+/** Preuves et historique de validation (FR-053) : 3 ans par défaut. */
+export const RETENTION_VALIDATIONS_MOIS = 36;

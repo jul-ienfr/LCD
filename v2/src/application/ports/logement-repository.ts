@@ -31,7 +31,7 @@ export interface GuideLogementData {
 
 export interface LogementRepository {
   creer(data: CreerLogementData): Promise<Logement>;
-  listerParTenant(tenantId: TenantId): Promise<Logement[]>;
+  listerParTenant(tenantId: TenantId, zoneId?: string): Promise<Logement[]>;
   trouverParCode(tenantId: TenantId, code: string): Promise<Logement | null>;
   trouverParId(tenantId: TenantId, id: string): Promise<Logement | null>;
   mettreAJourGuide(

@@ -33,6 +33,7 @@ function versDomaine(row: typeof missions.$inferSelect): Mission {
     preuveSoumiseLe: row.preuveSoumiseLe,
     preuveValideeLe: row.preuveValideeLe,
     preuveValideePar: row.preuveValideePar,
+    preuveRgpdPurgeeLe: row.preuveRgpdPurgeeLe,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -216,8 +217,10 @@ export class DrizzleMissionRepository implements MissionRepository {
         .set({
           preuveStatut: "soumise",
           preuveSoumiseLe: soumission.le,
-          // La resoumission après refus efface le motif précédent.
+          // La resoumission après refus efface le motif précédent et relance
+          // la rétention FR-053 si les détails avaient déjà été purgés.
           preuveMotifRefus: null,
+          preuveRgpdPurgeeLe: null,
           updatedAt: new Date(),
         })
         .where(and(eq(missions.tenantId, tenantId), eq(missions.id, id)));
@@ -238,6 +241,7 @@ export class DrizzleMissionRepository implements MissionRepository {
           preuveValideeLe: validation.le,
           preuveValideePar: validation.par,
           preuveMotifRefus: null,
+          preuveRgpdPurgeeLe: null,
           updatedAt: new Date(),
         })
         .where(and(eq(missions.tenantId, tenantId), eq(missions.id, id)));
@@ -256,6 +260,9 @@ export class DrizzleMissionRepository implements MissionRepository {
         .set({
           preuveStatut: "refusee",
           preuveMotifRefus: refus.motif,
+          // Agrégat non personnel : survit à la purge RGPD de l'historique.
+          preuveRefusHistorique: true,
+          preuveRgpdPurgeeLe: null,
           updatedAt: new Date(),
         })
         .where(and(eq(missions.tenantId, tenantId), eq(missions.id, id)));

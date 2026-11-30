@@ -134,6 +134,10 @@ export const actions = {
         payload: { zoneId },
       });
     } catch (erreur) {
+      if (isRedirect(erreur)) throw erreur;
+      if (erreur instanceof ErreurMetier) {
+        return { statut: 400, erreur: erreur.message };
+      }
       logErreur("zones.assigner", erreur, { tenantId, logementId });
       retour("erreur=inattendu");
     }
