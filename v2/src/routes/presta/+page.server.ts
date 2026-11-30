@@ -22,6 +22,7 @@ import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleDispatchRepository } from "@/infrastructure/db/repositories/dispatch-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleMissionRepository } from "@/infrastructure/db/repositories/mission-repository";
+import { DrizzlePrestataireRepository } from "@/infrastructure/db/repositories/prestataire-repository";
 import { DrizzlePreuveInterventionRepository } from "@/infrastructure/db/repositories/preuve-intervention-repository";
 import { DrizzleUserRepository } from "@/infrastructure/db/repositories/user-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
@@ -385,6 +386,8 @@ export const actions = {
         new DrizzleDispatchRepository(),
         new DrizzleMissionRepository(),
         new DrizzleUserRepository(),
+        new DrizzlePrestataireRepository(),
+        new DrizzleLogementRepository(),
       ).executer({ tenantId, id, decision });
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({

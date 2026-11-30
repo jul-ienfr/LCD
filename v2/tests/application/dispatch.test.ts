@@ -9,6 +9,8 @@ import {
   RetirerDispatch,
 } from "@/application/use-cases/dispatch";
 import { dispatchActif, type Dispatch, type StatutDispatch } from "@/domain/dispatch";
+import type { Logement } from "@/domain/logement";
+import type { ProfilPrestataire } from "@/domain/prestataire";
 import { MissionRepositoryMemoire } from "../helpers/mission-repository-memoire";
 
 class MemoireDispatchs implements DispatchRepository {
@@ -182,5 +184,78 @@ describe("cas d'usage dispatch", () => {
     await expect(
       repondre.executer({ tenantId: "t1", id: "inconnu", decision: "accepter" }),
     ).rejects.toMatchObject({ code: "DISPATCH_INVALIDE" });
+  });
+});
+
+describe("dispatch et annuaire (FR-049)", () => {
+  const profil = (surcharge: Partial<ProfilPrestataire> = {}) =>
+    ({
+      userId: "u-presta",
+      tenantId: "t1",
+      nom: "Ada",
+      email: "ada@example.test",
+      telephone: null,
+      specialites: ["menage"],
+      tarifHoraireCentimes: null,
+      zones: [{ id: "zone-a", nom: "Centre" }],
+      rcExpireLe: "2099-01-01",
+      actif: true,
+      ...surcharge,
+    }) satisfies ProfilPrestataire;
+
+  const annuaire = (fiche: ProfilPrestataire) => ({
+    async lister() {
+      return [fiche];
+    },
+    async trouver(tenantId: string, userId: string) {
+      return tenantId === fiche.tenantId && userId === fiche.userId
+        ? fiche
+        : null;
+    },
+    async enregistrer() {
+      return fiche;
+    },
+  });
+
+  const logements = {
+    async trouverParId() {
+      return { id: "l1", zoneId: "zone-a" } as unknown as Logement;
+    },
+  };
+
+  it("propose un prestataire compatible avec le type et la zone", async () => {
+    const { mission, dispatches, missions } = await preparer();
+    const proposer = new ProposerDispatch(
+      dispatches,
+      missions,
+      undefined,
+      annuaire(profil()),
+      logements,
+    );
+    const dispatch = await proposer.executer({
+      ...base,
+      missionId: mission.id,
+    });
+    expect(dispatch.statut).toBe("proposee");
+  });
+
+  it("refuse une zone ou une spécialité non couverte", async () => {
+    const { mission, dispatches, missions } = await preparer();
+    for (const fiche of [
+      profil({ zones: [{ id: "zone-b", nom: "Nord" }] }),
+      profil({ specialites: ["maintenance"] }),
+    ]) {
+      const proposer = new ProposerDispatch(
+        dispatches,
+        missions,
+        undefined,
+        annuaire(fiche),
+        logements,
+      );
+      await expect(
+        proposer.executer({ ...base, missionId: mission.id }),
+      ).rejects.toMatchObject({ code: "DISPATCH_INVALIDE" });
+    }
+    expect(dispatches.items).toHaveLength(0);
   });
 });

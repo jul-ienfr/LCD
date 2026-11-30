@@ -3,10 +3,16 @@ import { ProposerDispatch, RetirerDispatch } from "@/application/use-cases/dispa
 import { ajouterJours } from "@/domain/calendrier";
 import { dispatchActif } from "@/domain/dispatch";
 import { ErreurMetier } from "@/domain/erreurs";
+import {
+  prestataireCompatible,
+  trierPrestataires,
+  type ProfilPrestataire,
+} from "@/domain/prestataire";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleDispatchRepository } from "@/infrastructure/db/repositories/dispatch-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleMissionRepository } from "@/infrastructure/db/repositories/mission-repository";
+import { DrizzlePrestataireRepository } from "@/infrastructure/db/repositories/prestataire-repository";
 import { DrizzleUserRepository } from "@/infrastructure/db/repositories/user-repository";
 import { DrizzleZoneRepository } from "@/infrastructure/db/repositories/zone-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
@@ -27,15 +33,23 @@ export const load: PageServerLoad = async (event) => {
   const debut = new Date().toISOString().slice(0, 10);
   const fin = ajouterJours(debut, 90);
 
-  const [missionsBrutes, logements, prestataires, dispatches, zones, affectations] =
-    await Promise.all([
-      new DrizzleMissionRepository().listerParMois(tenantId, debut, fin),
-      new DrizzleLogementRepository().listerParTenant(tenantId),
-      new DrizzleUserRepository().listerParRole(tenantId, "presta"),
-      new DrizzleDispatchRepository().listerParTenant(tenantId),
-      new DrizzleZoneRepository().lister(tenantId),
-      new DrizzleLogementRepository().listerZones(tenantId),
-    ]);
+  const [
+    missionsBrutes,
+    logements,
+    prestataires,
+    annuaire,
+    dispatches,
+    zones,
+    affectations,
+  ] = await Promise.all([
+    new DrizzleMissionRepository().listerParMois(tenantId, debut, fin),
+    new DrizzleLogementRepository().listerParTenant(tenantId),
+    new DrizzleUserRepository().listerParRole(tenantId, "presta"),
+    new DrizzlePrestataireRepository().lister(tenantId),
+    new DrizzleDispatchRepository().listerParTenant(tenantId),
+    new DrizzleZoneRepository().lister(tenantId),
+    new DrizzleLogementRepository().listerZones(tenantId),
+  ]);
 
   // FR-051 : le dispatch se filtre par zone opérationnelle.
   const zoneDemandee = event.url.searchParams.get("zone") ?? "";
@@ -59,6 +73,23 @@ export const load: PageServerLoad = async (event) => {
     if (dispatchActif(dispatch.statut)) actives.set(dispatch.missionId, dispatch);
   }
   const langue = langueRequete(event);
+  const aujourdHui = new Date().toISOString().slice(0, 10);
+  const zoneParLogement = new Map(
+    affectations.map((affectation) => [affectation.id, affectation.zoneId]),
+  );
+  const candidatsPour = (mission: {
+    type: string;
+    logementId: string;
+  }): ProfilPrestataire[] =>
+    trierPrestataires(
+      annuaire.filter((profil) =>
+        prestataireCompatible(profil, {
+          type: mission.type,
+          zoneId: zoneParLogement.get(mission.logementId) ?? null,
+          aujourdHui,
+        }),
+      ),
+    );
 
   return {
     langue,
@@ -68,6 +99,7 @@ export const load: PageServerLoad = async (event) => {
       id: utilisateur.id,
       name: utilisateur.name,
     })),
+    annuaire: annuaire.length,
     missions: missions.map((mission) => {
       const active = actives.get(mission.id);
       return {
@@ -87,6 +119,12 @@ export const load: PageServerLoad = async (event) => {
               prestataire: parUser.get(active.prestataireId)?.name ?? active.prestataireId,
             }
           : null,
+        candidats: candidatsPour(mission).map((profil) => ({
+          id: profil.userId,
+          nom: profil.nom,
+          specialites: profil.specialites,
+          tarifHoraireCentimes: profil.tarifHoraireCentimes,
+        })),
         refOffre: `DSP-${crypto.randomUUID()}`,
       };
     }),
@@ -114,6 +152,8 @@ export const actions = {
         new DrizzleDispatchRepository(),
         new DrizzleMissionRepository(),
         new DrizzleUserRepository(),
+        new DrizzlePrestataireRepository(),
+        new DrizzleLogementRepository(),
       ).executer({
         tenantId,
         missionId: texte(donnees, "missionId"),

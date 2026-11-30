@@ -5,6 +5,7 @@ import { DrizzleFactureRepository } from "@/infrastructure/db/repositories/factu
 import { DrizzlePaiementRepository } from "@/infrastructure/db/repositories/paiement-repository";
 import { celluleCsv } from "@/lib/csv";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
+import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
 
 function euros(centimes: number): string {
@@ -26,7 +27,13 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   }
 
   const tenantId = tenantIdDeSession(session!);
-  const paiements = await new DrizzlePaiementRepository().listerParMois(tenantId, premier, dernier);
+  const { zoneId } = await resoudreFiltreZone(url, tenantId);
+  const paiements = await new DrizzlePaiementRepository().listerParMois(
+    tenantId,
+    premier,
+    dernier,
+    zoneId,
+  );
   const factures = new Map(
     (
       await Promise.all(

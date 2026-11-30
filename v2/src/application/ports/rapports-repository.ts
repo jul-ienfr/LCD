@@ -49,13 +49,17 @@ export interface RapportsRepository {
     tenantId: string,
     premierJour: string,
     dernierJourExclu: string,
+    zoneId?: string,
   ): Promise<ReservationPeriodeRapport[]>;
 
   /**
    * Tous les logements du tenant rattachés à un propriétaire par un mandat
    * actif, avec le nom du propriétaire et les termes financiers du mandat.
    */
-  listerLogementsAvecMandat(tenantId: string): Promise<LogementAvecMandat[]>;
+  listerLogementsAvecMandat(
+    tenantId: string,
+    zoneId?: string,
+  ): Promise<LogementAvecMandat[]>;
 
   /**
    * FR-048 — dépenses dont la date tombe dans `[premierJour, dernierJour]`,

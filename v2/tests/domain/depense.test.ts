@@ -3,6 +3,8 @@ import { ErreurMetier } from "@/domain/erreurs";
 import {
   CATEGORIES_DEPENSE,
   depensesPourLogement,
+  depensesPourProprietaire,
+  repartirDepensesProprietaire,
   totalDepenses,
   validerDepense,
   type Depense,
@@ -102,7 +104,7 @@ describe("totaux et imputation", () => {
     ).toBe(2000);
   });
 
-  it("ne compte qu'un bien du logement et les dépenses de son propriétaire", () => {
+  it("ne compte que les dépenses imputées au bien demandé", () => {
     const depenses: Depense[] = [
       depense({ montantCentimes: 1000, logementId: "log-1" }),
       depense({ montantCentimes: 2000, logementId: "log-2" }),
@@ -122,11 +124,47 @@ describe("totaux et imputation", () => {
       depensesPourLogement(
         depenses,
         "log-1",
+        "2026-03-01",
+        "2026-03-31",
+      ),
+    ).toBe(1000);
+    expect(
+      depensesPourProprietaire(
+        depenses,
         "prop-1",
         "2026-03-01",
         "2026-03-31",
       ),
-    ).toBe(4000);
+    ).toBe(3000);
+  });
+
+  it("répartit une charge propriétaire une seule fois et au centime près", () => {
+    const depenses: Depense[] = [
+      depense({
+        montantCentimes: 3001,
+        imputation: "proprietaire",
+        proprietaireId: "prop-1",
+      }),
+      depense({
+        montantCentimes: 9000,
+        imputation: "proprietaire",
+        proprietaireId: "prop-1",
+        dateDepense: "2026-04-01",
+      }),
+    ];
+    const parts = repartirDepensesProprietaire(
+      depenses,
+      ["log-1", "log-2", "log-1"],
+      "prop-1",
+      "2026-03-01",
+      "2026-03-31",
+    );
+
+    expect(parts.get("log-1")).toBe(1501);
+    expect(parts.get("log-2")).toBe(1500);
+    expect([...parts.values()].reduce((total, montant) => total + montant, 0)).toBe(
+      3001,
+    );
   });
 
   it("ignore les dépenses hors période", () => {
@@ -151,7 +189,6 @@ describe("totaux et imputation", () => {
       depensesPourLogement(
         depenses,
         "log-1",
-        null,
         "2026-03-01",
         "2026-03-31",
       ),

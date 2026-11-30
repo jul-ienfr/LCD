@@ -3,9 +3,11 @@
   import Kpi from "@/lib/components/ui/kpi.svelte";
   import type { PageData } from "./$types";
   import { traductionsNavigation } from "@/lib/i18n-nav";
+  import { traductionsZones } from "@/lib/i18n-zones";
 
   let { data }: { data: PageData } = $props();
-  const t = $derived(traductionsCompta((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(traductionsCompta(data.langue));
+  const tz = $derived(traductionsZones(data.langue));
   const tNav = $derived(traductionsNavigation(data.langue));
 </script>
 
@@ -34,13 +36,31 @@
     <a class="ui-lien-action text-sm" href="/hote/planning">{t.planning}</a>
   </div>
 
+  {#if data.zones.length > 0}
+    <form class="flex flex-wrap items-end gap-2" method="GET" action="/hote/compta">
+      <input type="hidden" name="mois" value={data.mois} />
+      <label class="space-y-1">
+        <span class="ui-label">{tz.colZone}</span>
+        <select class="ui-champ py-2" name="zone">
+          <option value="" selected={data.zone === ""}>—</option>
+          {#each data.zones as zone (zone.id)}
+            <option value={zone.id} selected={zone.id === data.zone}>{zone.nom}</option>
+          {/each}
+        </select>
+      </label>
+      <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">
+        {t.filtrer}
+      </button>
+    </form>
+  {/if}
+
   <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-bordure bg-surface p-3 text-sm">
     <span class="font-medium">{t.exports(data.moisLibelle)}</span>
-    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/reservations?mois=${data.mois}`}>{t.resasCsv}</a>
-    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/factures?mois=${data.mois}`}>{t.facturesCsv}</a>
-    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/paiements?mois=${data.mois}`}>{t.paiementsCsv}</a>
-    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/factur-x?mois=${data.mois}`}>{t.facturX}</a>
-    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/fec?mois=${data.mois}`}>{t.fec}</a>
+    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/reservations?mois=${data.mois}${data.suffixeZone}`}>{t.resasCsv}</a>
+    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/factures?mois=${data.mois}${data.suffixeZone}`}>{t.facturesCsv}</a>
+    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/paiements?mois=${data.mois}${data.suffixeZone}`}>{t.paiementsCsv}</a>
+    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/factur-x?mois=${data.mois}${data.suffixeZone}`}>{t.facturX}</a>
+    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/fec?mois=${data.mois}${data.suffixeZone}`}>{t.fec}</a>
     <a class="ui-lien-action" href="/api/exports/modele-rapprochement">{t.modele}</a>
     {#if data.role === "admin"}
       <a class="ui-lien-action" href="/api/exports/audit">{t.auditCsv}</a>

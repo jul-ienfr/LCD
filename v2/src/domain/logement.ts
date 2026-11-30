@@ -30,6 +30,8 @@ export interface Logement {
   strategiePrix: StrategiePrix;
   publication: PublicationLogement;
   statut: StatutLogement;
+  /** Zone opérationnelle (FR-051), facultative. */
+  zoneId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

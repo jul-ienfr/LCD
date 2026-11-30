@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, lt, lte } from "drizzle-orm";
 import type {
   CreerFactureData,
   FactureRepository,
 } from "@/application/ports/facture-repository";
 import type { Facture, FactureLigne } from "@/domain/facture";
 import { withTenant } from "../client";
-import { factureLignes, factures } from "../schema";
+import { factureLignes, factures, logements } from "../schema";
 
 function versLigne(row: typeof factureLignes.$inferSelect): FactureLigne {
   return {
@@ -91,6 +91,7 @@ export class DrizzleFactureRepository implements FactureRepository {
     tenantId: string,
     debut: string,
     fin: string,
+    zoneId?: string,
   ): Promise<Facture[]> {
     return withTenant(tenantId, async (tx) => {
       const rows = await tx
@@ -101,6 +102,20 @@ export class DrizzleFactureRepository implements FactureRepository {
             eq(factures.tenantId, tenantId),
             gte(factures.dateEmission, debut),
             lte(factures.dateEmission, fin),
+            zoneId
+              ? exists(
+                  tx
+                    .select({ id: logements.id })
+                    .from(logements)
+                    .where(
+                      and(
+                        eq(logements.id, factures.logementId),
+                        eq(logements.tenantId, tenantId),
+                        eq(logements.zoneId, zoneId),
+                      ),
+                    ),
+                )
+              : undefined,
           ),
         )
         .orderBy(desc(factures.dateEmission), desc(factures.createdAt));

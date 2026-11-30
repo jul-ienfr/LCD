@@ -73,6 +73,11 @@ export const users = pgTable(
     role: text("role").notNull().default("operateur"),
     actif: boolean("actif").notNull().default(true),
     rcExpireLe: date("rc_expire_le", { mode: "string" }),
+    // FR-049 — profil prestataire. Les listes vides valent « polyvalent » et
+    // « toutes les zones » pour les comptes historiques.
+    telephone: text("telephone"),
+    specialites: text("specialites").array().notNull().default(sql`'{}'::text[]`),
+    tarifHoraireCentimes: integer("tarif_horaire_centimes"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -106,6 +111,31 @@ export const zonesOperationnelles = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [uniqueIndex("zones_operationnelles_tenant_nom_uq").on(t.tenantId, t.nom)],
+);
+
+// FR-049 — rattachement d'un prestataire à ses zones. Aucune ligne signifie
+// « toutes les zones » ; le trigger PostgreSQL vérifie l'appartenance au
+// même tenant que le prestataire et la zone.
+export const prestataireZones = pgTable(
+  "prestataire_zones",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    prestataireId: text("prestataire_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    zoneId: uuid("zone_id")
+      .notNull()
+      .references(() => zonesOperationnelles.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.prestataireId, t.zoneId] }),
+    index("prestataire_zones_tenant_zone_idx").on(t.tenantId, t.zoneId),
+  ],
 );
 
 export const logements = pgTable(
@@ -988,6 +1018,14 @@ export const missions = pgTable(
     preuveSoumiseLe: timestamp("preuve_soumise_le", { withTimezone: true }),
     preuveValideeLe: timestamp("preuve_validee_le", { withTimezone: true }),
     preuveValideePar: text("preuve_validee_par"),
+    // FR-053 : les détails personnels ont été purgés, le statut final reste.
+    preuveRgpdPurgeeLe: timestamp("preuve_rgpd_purgee_le", {
+      withTimezone: true,
+    }),
+    // Agrégat conservé pour que la purge de l'historique ne fausse pas les scores.
+    preuveRefusHistorique: boolean("preuve_refus_historique")
+      .notNull()
+      .default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -3644,6 +3682,11 @@ export const depenses = pgTable(
     montantCentimes: integer("montant_centimes").notNull(),
     dateDepense: date("date_depense", { mode: "string" }).notNull(),
     justificatifCle: text("justificatif_cle"),
+    // FR-053 : priorise les autres dépenses si ce fichier échoue à la purge.
+    justificatifRgpdDernierEchecLe: timestamp(
+      "justificatif_rgpd_dernier_echec_le",
+      { withTimezone: true },
+    ),
     justificatifNom: text("justificatif_nom"),
     justificatifType: text("justificatif_type"),
     justificatifTaille: integer("justificatif_taille"),

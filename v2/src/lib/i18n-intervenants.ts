@@ -37,6 +37,30 @@ export interface TraductionsIntervenants {
   aide: string;
   tolerances: (ponctualite: number, ecart: number) => string;
   espaceMissions: string;
+  annuaireTitre: string;
+  annuaireDescription: string;
+  aucunAnnuaire: string;
+  colTelephone: string;
+  colSpecialites: string;
+  colZones: string;
+  colTarif: string;
+  colRc: string;
+  polyvalent: string;
+  toutesZones: string;
+  tarifNonRenseigne: string;
+  filtreSpecialite: string;
+  filtreZone: string;
+  toutesSpecialites: string;
+  toutesZonesFiltre: string;
+  appliquer: string;
+  enregistrerProfil: string;
+  okProfil: string;
+  erreurProfil: string;
+  champTelephone: string;
+  champTarif: string;
+  champSpecialites: string;
+  champZones: string;
+  rcExpiree: string;
 }
 
 const COMMUNS_FR = {
@@ -68,6 +92,32 @@ const COMMUNS_FR = {
   tolerances: (ponctualite: number, ecart: number) =>
     `Tolérances : début jusqu’à ${ponctualite} min après l’heure prévue, durée réelle à ±${ecart} min de la durée prévue.`,
   espaceMissions: "Missions",
+  annuaireTitre: "Annuaire des prestataires",
+  annuaireDescription:
+    "Renseignez le contact, les spécialités, les zones et le tarif horaire indicatif. Le dispatch ne propose que les prestataires compatibles avec la mission.",
+  aucunAnnuaire:
+    "Aucun prestataire actif. Créez un utilisateur de rôle presta pour alimenter l’annuaire.",
+  colTelephone: "Téléphone",
+  colSpecialites: "Spécialités",
+  colZones: "Zones",
+  colTarif: "Tarif horaire",
+  colRc: "RC professionnelle",
+  polyvalent: "Polyvalent",
+  toutesZones: "Toutes les zones",
+  tarifNonRenseigne: "Non renseigné",
+  filtreSpecialite: "Spécialité",
+  filtreZone: "Zone",
+  toutesSpecialites: "Toutes les spécialités",
+  toutesZonesFiltre: "Toutes les zones",
+  appliquer: "Filtrer",
+  enregistrerProfil: "Enregistrer le profil",
+  okProfil: "Profil prestataire enregistré.",
+  erreurProfil: "Profil non enregistré.",
+  champTelephone: "Téléphone",
+  champTarif: "Tarif horaire (€)",
+  champSpecialites: "Spécialités",
+  champZones: "Zones couvertes (aucune = toutes)",
+  rcExpiree: "Expirée",
 };
 
 const COMMUNS_EN = {
@@ -99,6 +149,32 @@ const COMMUNS_EN = {
   tolerances: (ponctualite: number, ecart: number) =>
     `Tolerances: start up to ${ponctualite} min after the planned time, actual duration within ±${ecart} min of the planned one.`,
   espaceMissions: "Tasks",
+  annuaireTitre: "Provider directory",
+  annuaireDescription:
+    "Fill in contact details, specialties, areas and indicative hourly rate. Dispatch only offers providers compatible with the mission.",
+  aucunAnnuaire:
+    "No active provider. Create a user with the presta role to populate the directory.",
+  colTelephone: "Phone",
+  colSpecialites: "Specialties",
+  colZones: "Areas",
+  colTarif: "Hourly rate",
+  colRc: "Liability insurance",
+  polyvalent: "All-round",
+  toutesZones: "All areas",
+  tarifNonRenseigne: "Not set",
+  filtreSpecialite: "Specialty",
+  filtreZone: "Area",
+  toutesSpecialites: "All specialties",
+  toutesZonesFiltre: "All areas",
+  appliquer: "Filter",
+  enregistrerProfil: "Save profile",
+  okProfil: "Provider profile saved.",
+  erreurProfil: "Profile not saved.",
+  champTelephone: "Phone",
+  champTarif: "Hourly rate (€)",
+  champSpecialites: "Specialties",
+  champZones: "Covered areas (none = all)",
+  rcExpiree: "Expired",
 };
 
 const COMMUNS_ES = {
@@ -130,6 +206,32 @@ const COMMUNS_ES = {
   tolerances: (ponctualite: number, ecart: number) =>
     `Tolerancias: inicio hasta ${ponctualite} min después de la hora prevista, duración real a ±${ecart} min de la prevista.`,
   espaceMissions: "Misiones",
+  annuaireTitre: "Directorio de prestadores",
+  annuaireDescription:
+    "Complete el contacto, las especialidades, las zonas y la tarifa horaria indicativa. El dispatch solo propone prestadores compatibles con la misión.",
+  aucunAnnuaire:
+    "Ningún prestador activo. Cree un usuario con el rol presta para llenar el directorio.",
+  colTelephone: "Teléfono",
+  colSpecialites: "Especialidades",
+  colZones: "Zonas",
+  colTarif: "Tarifa horaria",
+  colRc: "Seguro de responsabilidad",
+  polyvalent: "Polivalente",
+  toutesZones: "Todas las zonas",
+  tarifNonRenseigne: "Sin indicar",
+  filtreSpecialite: "Especialidad",
+  filtreZone: "Zona",
+  toutesSpecialites: "Todas las especialidades",
+  toutesZonesFiltre: "Todas las zonas",
+  appliquer: "Filtrar",
+  enregistrerProfil: "Guardar el perfil",
+  okProfil: "Perfil del prestador guardado.",
+  erreurProfil: "Perfil no guardado.",
+  champTelephone: "Teléfono",
+  champTarif: "Tarifa horaria (€)",
+  champSpecialites: "Especialidades",
+  champZones: "Zonas cubiertas (ninguna = todas)",
+  rcExpiree: "Caducado",
 };
 
 const COMMUNS_IT = {
@@ -161,6 +263,32 @@ const COMMUNS_IT = {
   tolerances: (ponctualite: number, ecart: number) =>
     `Tolleranze: inizio fino a ${ponctualite} min dopo l’ora prevista, durata reale a ±${ecart} min da quella prevista.`,
   espaceMissions: "Incarichi",
+  annuaireTitre: "Elenco dei fornitori",
+  annuaireDescription:
+    "Inserite contatto, specialità, zone e tariffa oraria indicativa. Il dispatch propone solo fornitori compatibili con la missione.",
+  aucunAnnuaire:
+    "Nessun fornitore attivo. Create un utente con ruolo presta per popolare l’elenco.",
+  colTelephone: "Telefono",
+  colSpecialites: "Specialità",
+  colZones: "Zone",
+  colTarif: "Tariffa oraria",
+  colRc: "RC professionale",
+  polyvalent: "Polivalente",
+  toutesZones: "Tutte le zone",
+  tarifNonRenseigne: "Non indicata",
+  filtreSpecialite: "Specialità",
+  filtreZone: "Zona",
+  toutesSpecialites: "Tutte le specialità",
+  toutesZonesFiltre: "Tutte le zone",
+  appliquer: "Filtra",
+  enregistrerProfil: "Salva il profilo",
+  okProfil: "Profilo del fornitore salvato.",
+  erreurProfil: "Profilo non salvato.",
+  champTelephone: "Telefono",
+  champTarif: "Tariffa oraria (€)",
+  champSpecialites: "Specialità",
+  champZones: "Zone coperte (nessuna = tutte)",
+  rcExpiree: "Scaduta",
 };
 
 const COMMUNS_DE = {
@@ -192,6 +320,32 @@ const COMMUNS_DE = {
   tolerances: (ponctualite: number, ecart: number) =>
     `Toleranzen: Beginn bis ${ponctualite} min nach der geplanten Zeit, Ist-Dauer ±${ecart} min um die geplante.`,
   espaceMissions: "Aufträge",
+  annuaireTitre: "Dienstleisterverzeichnis",
+  annuaireDescription:
+    "Hinterlegen Sie Kontakt, Fachgebiete, Gebiete und den Richtstundensatz. Der Dispatch bietet nur passende Dienstleister an.",
+  aucunAnnuaire:
+    "Kein aktiver Dienstleister. Legen Sie einen Benutzer mit der Rolle presta an, um das Verzeichnis zu füllen.",
+  colTelephone: "Telefon",
+  colSpecialites: "Fachgebiete",
+  colZones: "Gebiete",
+  colTarif: "Stundensatz",
+  colRc: "Betriebshaftpflicht",
+  polyvalent: "Allrounder",
+  toutesZones: "Alle Gebiete",
+  tarifNonRenseigne: "Nicht angegeben",
+  filtreSpecialite: "Fachgebiet",
+  filtreZone: "Gebiet",
+  toutesSpecialites: "Alle Fachgebiete",
+  toutesZonesFiltre: "Alle Gebiete",
+  appliquer: "Filtern",
+  enregistrerProfil: "Profil speichern",
+  okProfil: "Dienstleisterprofil gespeichert.",
+  erreurProfil: "Profil nicht gespeichert.",
+  champTelephone: "Telefon",
+  champTarif: "Stundensatz (€)",
+  champSpecialites: "Fachgebiete",
+  champZones: "Abgedeckte Gebiete (keine = alle)",
+  rcExpiree: "Abgelaufen",
 };
 
 const FR: TraductionsIntervenants = {

@@ -3,9 +3,10 @@ import type {
   CreerLogementData,
   LogementRepository,
 } from "@/application/ports/logement-repository";
+import { ErreurMetier } from "@/domain/erreurs";
 import type { Logement } from "@/domain/logement";
 import { withTenant } from "../client";
-import { logements } from "../schema";
+import { logements, zonesOperationnelles } from "../schema";
 
 function versDomaine(row: typeof logements.$inferSelect): Logement {
   return {
@@ -31,6 +32,7 @@ function versDomaine(row: typeof logements.$inferSelect): Logement {
     strategiePrix: row.strategiePrix as Logement["strategiePrix"],
     publication: row.publication as Logement["publication"],
     statut: row.statut as Logement["statut"],
+    zoneId: row.zoneId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -54,12 +56,20 @@ export class DrizzleLogementRepository implements LogementRepository {
     });
   }
 
-  async listerParTenant(tenantId: string): Promise<Logement[]> {
+  async listerParTenant(
+    tenantId: string,
+    zoneId?: string,
+  ): Promise<Logement[]> {
     return withTenant(tenantId, async (tx) => {
       const rows = await tx
         .select()
         .from(logements)
-        .where(eq(logements.tenantId, tenantId));
+        .where(
+          and(
+            eq(logements.tenantId, tenantId),
+            zoneId ? eq(logements.zoneId, zoneId) : undefined,
+          ),
+        );
       return rows.map(versDomaine);
     });
   }
@@ -217,19 +227,45 @@ export class DrizzleLogementRepository implements LogementRepository {
     return this.trouverParId(tenantId, id);
   }
 
-  /** FR-051 : rattache (ou détache avec `null`) un logement à une zone. */
+  /** FR-051 : rattache (ou détache avec `null`) un logement à une zone du tenant. */
   async assignerZone(
     tenantId: string,
     logementId: string,
     zoneId: string | null,
   ): Promise<void> {
     await withTenant(tenantId, async (tx) => {
-      await tx
+      if (zoneId !== null) {
+        const [zone] = await tx
+          .select({ id: zonesOperationnelles.id })
+          .from(zonesOperationnelles)
+          .where(
+            and(
+              eq(zonesOperationnelles.tenantId, tenantId),
+              eq(zonesOperationnelles.id, zoneId),
+            ),
+          )
+          .limit(1);
+        if (!zone) {
+          throw new ErreurMetier(
+            "ZONE_INVALIDE",
+            "Zone introuvable pour ce tenant.",
+          );
+        }
+      }
+
+      const [misAJour] = await tx
         .update(logements)
         .set({ zoneId, updatedAt: new Date() })
         .where(
           and(eq(logements.tenantId, tenantId), eq(logements.id, logementId)),
+        )
+        .returning({ id: logements.id });
+      if (!misAJour) {
+        throw new ErreurMetier(
+          "LOGEMENT_INTROUVABLE",
+          "Logement introuvable pour ce tenant.",
         );
+      }
     });
   }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type {
+  DepensePeriodeRapport,
   LogementAvecMandat,
   RapportsRepository,
   ReservationPeriodeRapport,
@@ -18,6 +19,7 @@ class RapportsMemoire implements RapportsRepository {
   constructor(
     private readonly reservations: ReservationPeriodeRapport[],
     private readonly mandats: LogementAvecMandat[],
+    private readonly depenses: DepensePeriodeRapport[] = [],
   ) {}
 
   async listerReservationsPeriode(
@@ -34,6 +36,14 @@ class RapportsMemoire implements RapportsRepository {
     _tenantId: string,
   ): Promise<LogementAvecMandat[]> {
     return this.mandats;
+  }
+
+  async listerDepensesPeriode(
+    _tenantId: string,
+    _premierJour: string,
+    _dernierJour: string,
+  ): Promise<DepensePeriodeRapport[]> {
+    return this.depenses;
   }
 }
 
@@ -217,6 +227,53 @@ describe("GenererReleve", () => {
     expect(releve.totalCommissionCentimes).toBe(27_500);
     expect(releve.totalChargesCentimes).toBe(5_000);
     expect(releve.totalNetCentimes).toBe(117_500);
+  });
+
+  it("compte une dépense propriétaire une seule fois sur un relevé à deux biens", async () => {
+    const releves = new RelevesMemoire();
+    const useCase = new GenererReleve(
+      new RapportsMemoire(reservations, mandats, [
+        {
+          logementId: "log-1",
+          proprietaireId: null,
+          imputation: "bien",
+          montantCentimes: 1_000,
+          dateDepense: "2026-03-04",
+        },
+        {
+          logementId: "log-2",
+          proprietaireId: null,
+          imputation: "bien",
+          montantCentimes: 2_000,
+          dateDepense: "2026-03-04",
+        },
+        {
+          logementId: null,
+          proprietaireId: PROPRIO,
+          imputation: "proprietaire",
+          montantCentimes: 5_000,
+          dateDepense: "2026-03-04",
+        },
+      ]),
+      releves,
+    );
+
+    const { releve } = await useCase.executer({
+      tenantId: TENANT,
+      proprietaireId: PROPRIO,
+      proprietaireNom: "Jean Dupont",
+      moisDebut: "2026-03",
+      periode: "mensuel",
+    });
+
+    expect(releve.lignes.find((ligne) => ligne.logementId === "log-1")?.chargesCentimes).toBe(
+      8_500,
+    );
+    expect(releve.lignes.find((ligne) => ligne.logementId === "log-2")?.chargesCentimes).toBe(
+      4_500,
+    );
+    expect(releve.totalChargesCentimes).toBe(13_000);
+    expect(releve.totalNetCentimes).toBe(109_500);
   });
 
   it("un logement sans réservation a un CA nul mais des charges", async () => {

@@ -29,7 +29,11 @@ export interface MandatData {
 }
 
 export interface LogementProprietaireRepository {
-  listerLogements(tenantId: string, userId: string): Promise<Logement[]>;
+  listerLogements(
+    tenantId: string,
+    userId: string,
+    zoneId?: string,
+  ): Promise<Logement[]>;
   listerAssignations(tenantId: string): Promise<AssignationProprietaire[]>;
   assigner(
     tenantId: string,

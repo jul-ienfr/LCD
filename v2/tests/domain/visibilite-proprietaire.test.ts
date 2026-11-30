@@ -41,6 +41,7 @@ function mission(partiel: Partial<Mission> = {}): Mission {
     preuveSoumiseLe: new Date("2026-11-20T11:00:00Z"),
     preuveValideeLe: new Date("2026-11-20T12:00:00Z"),
     preuveValideePar: "admin-1",
+    preuveRgpdPurgeeLe: null,
     createdAt: new Date("2026-11-19T00:00:00Z"),
     updatedAt: new Date("2026-11-20T12:00:00Z"),
     ...partiel,

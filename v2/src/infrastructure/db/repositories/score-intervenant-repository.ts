@@ -7,7 +7,7 @@ import {
   type StatsIntervenant,
 } from "@/domain/score-intervenant";
 import { withTenant } from "../client";
-import { missions, preuvesInterventionTransitions } from "../schema";
+import { missions } from "../schema";
 
 interface LigneVolume {
   userId: string;
@@ -99,18 +99,15 @@ export class DrizzleScoreIntervenantRepository
       `)) as unknown as LigneVolume[];
 
       // Qualité : une preuve validée du premier coup n'a jamais été refusée.
-      // L'historique est append-only, donc un refus reste visible même après
-      // resoumission et validation.
+      // L'agrégat FR-053 reste sur la mission après purge de l'historique.
       const preuves = (await tx.execute(sql`
         with par_mission as (
           select
             ${missions.id} as mission_id,
             ${missions.assignedUserId} as user_id,
-            bool_or(${preuvesInterventionTransitions.vers} = 'refusee') as refuse,
-            bool_or(${preuvesInterventionTransitions.vers} = 'validee') as validee
+            ${missions.preuveRefusHistorique} as refuse,
+            ${missions.preuveStatut} = 'validee' as validee
           from ${missions}
-          join ${preuvesInterventionTransitions}
-            on ${preuvesInterventionTransitions.missionId} = ${missions.id}
           where ${missions.tenantId} = ${tenantId}
             and ${missions.date} >= ${du}
             and ${missions.date} <= ${au}

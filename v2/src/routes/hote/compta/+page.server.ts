@@ -15,6 +15,7 @@ import { formaterEuros } from "@/lib/format";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote", "comptable"]);
@@ -24,16 +25,29 @@ export const load: PageServerLoad = async (event) => {
   const jours = joursDuMois(mois);
   const premier = jours[0]!;
   const dernier = jours[jours.length - 1]!;
+  const { zones, zoneId } = await resoudreFiltreZone(event.url, tenantId);
+  const suffixeZone = zoneId ? `&zone=${encodeURIComponent(zoneId)}` : "";
 
   const [logements, reservations, factures, paiements] = await Promise.all([
-    new DrizzleLogementRepository().listerParTenant(tenantId),
+    new DrizzleLogementRepository().listerParTenant(tenantId, zoneId),
     new DrizzleReservationRepository().listerParMois(
       tenantId,
       premier,
       ajouterJours(dernier, 1),
+      zoneId,
     ),
-    new DrizzleFactureRepository().listerParMois(tenantId, premier, dernier),
-    new DrizzlePaiementRepository().listerParMois(tenantId, premier, dernier),
+    new DrizzleFactureRepository().listerParMois(
+      tenantId,
+      premier,
+      dernier,
+      zoneId,
+    ),
+    new DrizzlePaiementRepository().listerParMois(
+      tenantId,
+      premier,
+      dernier,
+      zoneId,
+    ),
   ]);
 
   const caReservations = reservations
@@ -55,12 +69,16 @@ export const load: PageServerLoad = async (event) => {
 
   return {
     t,
+    langue,
     mois,
+    zones,
+    zone: zoneId ?? "",
+    suffixeZone,
     role: session.user.role,
     moisLibelle,
-    precedent: `/hote/compta?mois=${decalerMois(mois, -1)}`,
-    suivant: `/hote/compta?mois=${decalerMois(mois, 1)}`,
-    courant: `/hote/compta?mois=${moisCourant()}`,
+    precedent: `/hote/compta?mois=${decalerMois(mois, -1)}${suffixeZone}`,
+    suivant: `/hote/compta?mois=${decalerMois(mois, 1)}${suffixeZone}`,
+    courant: `/hote/compta?mois=${moisCourant()}${suffixeZone}`,
     kpis: [
       { libelle: t.kpiCa, valeur: formaterEuros(caReservations), note: t.sejours(reservations.length) },
       { libelle: t.kpiHt, valeur: formaterEuros(ht), note: t.nbFactures(factures.length) },

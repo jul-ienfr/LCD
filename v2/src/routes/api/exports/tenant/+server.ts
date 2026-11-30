@@ -37,6 +37,7 @@ import {
   phrases,
   plansTarifaires,
   preferencesSejour,
+  prestataireZones,
   preuvesTranquillite,
   prospects,
   questionnaires,
@@ -79,6 +80,9 @@ export const GET: RequestHandler = async ({ locals }) => {
           email: users.email,
           role: users.role,
           actif: users.actif,
+          telephone: users.telephone,
+          specialites: users.specialites,
+          tarifHoraireCentimes: users.tarifHoraireCentimes,
           createdAt: users.createdAt,
           updatedAt: users.updatedAt,
         })
@@ -266,6 +270,10 @@ export const GET: RequestHandler = async ({ locals }) => {
         .select()
         .from(preferencesSejour)
         .where(eq(preferencesSejour.tenantId, tenantId));
+      const listePrestataireZones = await tx
+        .select()
+        .from(prestataireZones)
+        .where(eq(prestataireZones.tenantId, tenantId));
 
       // Les URLs et secrets d'intégration ne sortent jamais dans un export.
       const listeFlux = await tx
@@ -344,6 +352,7 @@ export const GET: RequestHandler = async ({ locals }) => {
         bienEvenements: listeBienEvenements,
         dispatches: listeDispatches,
         preferencesSejour: listePreferences,
+        prestataireZones: listePrestataireZones,
         logementProprietaires: listeAssignations,
         fluxIcs: listeFlux,
         webhooks: listeWebhooks,

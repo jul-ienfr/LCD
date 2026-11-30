@@ -129,11 +129,20 @@ export class DrizzleReservationRepository
     tenantId: string,
     debut: string,
     fin: string,
+    zoneId?: string,
   ): Promise<Reservation[]> {
     return withTenant(tenantId, async (tx) => {
       const rows = await tx
-        .select()
+        .select({ reservation: reservations })
         .from(reservations)
+        .innerJoin(
+          logements,
+          and(
+            eq(logements.id, reservations.logementId),
+            eq(logements.tenantId, tenantId),
+            zoneId ? eq(logements.zoneId, zoneId) : undefined,
+          ),
+        )
         .where(
           and(
             eq(reservations.tenantId, tenantId),
@@ -142,7 +151,7 @@ export class DrizzleReservationRepository
           ),
         )
         .orderBy(asc(reservations.debut));
-      return rows.map(versDomaine);
+      return rows.map((row) => versDomaine(row.reservation));
     });
   }
 

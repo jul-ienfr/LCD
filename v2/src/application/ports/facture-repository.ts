@@ -24,6 +24,7 @@ export interface FactureRepository {
     tenantId: string,
     debut: string,
     fin: string,
+    zoneId?: string,
   ): Promise<Facture[]>;
   listerAEcheance(tenantId: string, jour: string): Promise<Facture[]>;
   trouver(tenantId: string, id: string): Promise<Facture | null>;

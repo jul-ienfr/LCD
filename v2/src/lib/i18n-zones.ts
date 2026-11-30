@@ -34,7 +34,7 @@ const FR: TraductionsZones = {
   espace: "Exploitation",
   titre: "Zones opérationnelles",
   description:
-    "Regroupez vos logements par secteur. Le planning et le dispatch utilisent ces zones comme filtre.",
+    "Regroupez vos logements par secteur. Le planning, le dispatch, l’annuaire des prestataires et les rapports utilisent ces zones comme filtre.",
   formulaireTitre: "Nouvelle zone",
   nom: "Nom",
   couleur: "Couleur",
@@ -63,7 +63,7 @@ const EN: TraductionsZones = {
   espace: "Operations",
   titre: "Operational zones",
   description:
-    "Group your properties by area. Planning and dispatch use these zones as a filter.",
+    "Group your properties by area. Planning, dispatch, the provider directory and reports use these zones as a filter.",
   formulaireTitre: "New zone",
   nom: "Name",
   couleur: "Colour",
@@ -92,7 +92,7 @@ const ES: TraductionsZones = {
   espace: "Operaciones",
   titre: "Zonas operativas",
   description:
-    "Agrupe sus inmuebles por sector. La planificación y el reparto usan estas zonas como filtro.",
+    "Agrupe sus inmuebles por sector. La planificación, el reparto, el directorio de prestadores y los informes usan estas zonas como filtro.",
   formulaireTitre: "Nueva zona",
   nom: "Nombre",
   couleur: "Color",
@@ -121,7 +121,7 @@ const IT: TraductionsZones = {
   espace: "Operazioni",
   titre: "Zone operative",
   description:
-    "Raggruppa gli immobili per settore. Pianificazione e assegnazione usano queste zone come filtro.",
+    "Raggruppa gli immobili per settore. Pianificazione, assegnazione, elenco fornitori e rapporti usano queste zone come filtro.",
   formulaireTitre: "Nuova zona",
   nom: "Nome",
   couleur: "Colore",
@@ -150,7 +150,7 @@ const DE: TraductionsZones = {
   espace: "Betrieb",
   titre: "Betriebszonen",
   description:
-    "Gruppieren Sie Unterkünfte nach Gebiet. Planung und Disposition nutzen diese Zonen als Filter.",
+    "Gruppieren Sie Unterkünfte nach Gebiet. Planung, Disposition, Dienstleisterverzeichnis und Berichte nutzen diese Zonen als Filter.",
   formulaireTitre: "Neue Zone",
   nom: "Name",
   couleur: "Farbe",

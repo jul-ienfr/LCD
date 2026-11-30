@@ -8,9 +8,11 @@ import {
   totalEntretiens,
 } from "@/domain/entretien";
 import { ErreurMetier } from "@/domain/erreurs";
+import { LIBELLES_SPECIALITE_PRESTATAIRE } from "@/domain/prestataire";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleEntretiensRepository } from "@/infrastructure/db/repositories/entretiens-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
+import { DrizzlePrestataireRepository } from "@/infrastructure/db/repositories/prestataire-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { traductionsEntretienDomaine } from "@/lib/i18n-entretien-domaine";
@@ -29,7 +31,17 @@ function lien(logementId: string, params: Record<string, string> = {}): string {
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const [logements, annuaire] = await Promise.all([
+    new DrizzleLogementRepository().listerParTenant(tenantId),
+    new DrizzlePrestataireRepository().lister(tenantId),
+  ]);
+  const prestataires = annuaire.map((profil) => ({
+    id: profil.userId,
+    nom: profil.nom,
+    specialites: profil.specialites.map(
+      (specialite) => LIBELLES_SPECIALITE_PRESTATAIRE[specialite],
+    ),
+  }));
 
   if (logements.length === 0) {
     return {
@@ -37,6 +49,7 @@ export const load: PageServerLoad = async (event) => {
       vide: true,
       logements: [],
       logement: null,
+      prestataires,
       entretiens: [],
       total: formaterEuros(0),
       comptes: { entretien: 0, reparation: 0, controle: 0 },
@@ -66,6 +79,7 @@ export const load: PageServerLoad = async (event) => {
     vide: false,
     logements: logements.map((entree) => ({ id: entree.id, nom: entree.nom })),
     logement: { id: logement.id, nom: logement.nom, code: logement.code },
+    prestataires,
     entretiens: entretiens.map((entretien) => ({
       id: entretien.id,
       ref: entretien.ref,
@@ -101,12 +115,29 @@ export const actions = {
     const date = String(donnees.get("date") ?? "");
     const titre = String(donnees.get("titre") ?? "");
     const description = String(donnees.get("description") ?? "");
-    const prestataire = String(donnees.get("prestataire") ?? "");
+    const prestataireId = String(donnees.get("prestataireId") ?? "").trim();
     const coutBrut = String(donnees.get("cout") ?? "").trim();
 
     const coutCentimes = coutBrut === "" ? 0 : centimesDepuisSaisie(coutBrut);
     if (coutCentimes === null) {
       redirect(303, lien(logementId, { erreur: "Le coût est invalide." }));
+    }
+
+    let prestataire = "";
+    if (prestataireId) {
+      const profil = await new DrizzlePrestataireRepository().trouver(
+        tenantId,
+        prestataireId,
+      );
+      if (!profil) {
+        redirect(
+          303,
+          lien(logementId, {
+            erreur: "Prestataire introuvable ou inactif.",
+          }),
+        );
+      }
+      prestataire = profil.nom;
     }
 
     try {

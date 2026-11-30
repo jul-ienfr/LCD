@@ -16,6 +16,7 @@ import { ajouterJours, decalerMois, joursDuMois } from "@/domain/calendrier";
 import {
   depensesPourLogement,
   imputationDepenseValide,
+  repartirDepensesProprietaire,
   type DepenseImputable,
 } from "@/domain/depense";
 import {
@@ -117,6 +118,15 @@ export class GenererReleve {
       });
     }
 
+    const dernierJour = ajouterJours(dernierJourExclu, -1);
+    const chargesProprietaireParLogement = repartirDepensesProprietaire(
+      depenses,
+      mandats.map((mandat) => mandat.logementId),
+      input.proprietaireId,
+      premierJour,
+      dernierJour,
+    );
+
     const lignes: LigneReleve[] = mandats.map((mandat) =>
       calculerLigneReleve({
         logementId: mandat.logementId,
@@ -126,13 +136,13 @@ export class GenererReleve {
         ),
         commissionBp: mandat.commissionBp,
         chargesMensuellesCentimes: mandat.chargesMensuellesCentimes,
-        depensesCentimes: depensesPourLogement(
-          depenses,
-          mandat.logementId,
-          mandat.proprietaireId,
-          premierJour,
-          ajouterJours(dernierJourExclu, -1),
-        ),
+        depensesCentimes:
+          depensesPourLogement(
+            depenses,
+            mandat.logementId,
+            premierJour,
+            dernierJour,
+          ) + (chargesProprietaireParLogement.get(mandat.logementId) ?? 0),
         moisDebut: input.moisDebut,
         moisFin,
       }),

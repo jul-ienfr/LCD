@@ -42,7 +42,7 @@ describe("cas d'usage registre RGPD", () => {
       entrees: entreesParDefaut(),
     });
     expect(registre.dpoContact).toBe("dpo@exemple.fr");
-    expect(Object.keys(registre.entrees)).toHaveLength(7);
+    expect(Object.keys(registre.entrees)).toHaveLength(10);
     expect(registres.items).toHaveLength(1);
   });
 

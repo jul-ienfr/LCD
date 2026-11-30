@@ -146,24 +146,70 @@ export interface DepenseImputable {
 }
 
 /**
- * Montant des dépenses qui doivent entrer dans les charges d'un logement :
- * imputées au bien lui-même ou à son propriétaire, sur la période couverte.
+ * Montant des dépenses imputées au bien lui-même sur la période couverte.
+ * Les dépenses propriétaire sont traitées séparément : elles doivent entrer
+ * une seule fois dans le relevé, même si le propriétaire a plusieurs biens.
  */
 export function depensesPourLogement(
   depenses: readonly DepenseImputable[],
   logementId: string,
-  proprietaireId: string | null,
   du: string,
   au: string,
 ): number {
   return depenses
-    .filter((d) => d.dateDepense >= du && d.dateDepense <= au)
     .filter(
       (d) =>
-        (d.imputation === "bien" && d.logementId === logementId) ||
-        (d.imputation === "proprietaire" &&
-          proprietaireId !== null &&
-          d.proprietaireId === proprietaireId),
+        d.dateDepense >= du &&
+        d.dateDepense <= au &&
+        d.imputation === "bien" &&
+        d.logementId === logementId,
     )
     .reduce((total, d) => total + d.montantCentimes, 0);
+}
+
+/** Total des dépenses propriétaire de la période, indépendamment du bien. */
+export function depensesPourProprietaire(
+  depenses: readonly DepenseImputable[],
+  proprietaireId: string | null,
+  du: string,
+  au: string,
+): number {
+  if (proprietaireId === null) return 0;
+  return depenses
+    .filter(
+      (d) =>
+        d.dateDepense >= du &&
+        d.dateDepense <= au &&
+        d.imputation === "proprietaire" &&
+        d.proprietaireId === proprietaireId,
+    )
+    .reduce((total, d) => total + d.montantCentimes, 0);
+}
+
+/**
+ * Répartit les dépenses propriétaire une seule fois entre les biens du relevé.
+ * Le format historique persiste une ligne par logement : la charge commune
+ * est donc répartie au centime près, le reste allant aux premiers biens.
+ */
+export function repartirDepensesProprietaire(
+  depenses: readonly DepenseImputable[],
+  logementIds: readonly string[],
+  proprietaireId: string | null,
+  du: string,
+  au: string,
+): Map<string, number> {
+  const ids = [...new Set(logementIds)];
+  const total = depensesPourProprietaire(
+    depenses,
+    proprietaireId,
+    du,
+    au,
+  );
+  if (ids.length === 0) return new Map();
+
+  const part = Math.floor(total / ids.length);
+  const reste = total % ids.length;
+  return new Map(
+    ids.map((id, index) => [id, part + (index < reste ? 1 : 0)]),
+  );
 }

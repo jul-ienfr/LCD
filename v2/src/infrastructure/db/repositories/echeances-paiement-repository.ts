@@ -5,7 +5,7 @@ import type {
   EcheancesPaiementRepository,
 } from "@/application/ports/echeances-paiement-repository";
 import { withTenant } from "../client";
-import { echeancesPaiement } from "../schema";
+import { echeancesPaiement, logements, reservations } from "../schema";
 
 function versEcheance(
   row: typeof echeancesPaiement.$inferSelect,
@@ -85,11 +85,27 @@ export class DrizzleEcheancesPaiementRepository
   async listerEnRetard(
     tenantId: string,
     date: string,
+    zoneId?: string,
   ): Promise<EcheancePaiement[]> {
     return withTenant(tenantId, async (tx) => {
       const rows = await tx
-        .select()
+        .select({ echeance: echeancesPaiement })
         .from(echeancesPaiement)
+        .innerJoin(
+          reservations,
+          and(
+            eq(reservations.id, echeancesPaiement.reservationId),
+            eq(reservations.tenantId, tenantId),
+          ),
+        )
+        .innerJoin(
+          logements,
+          and(
+            eq(logements.id, reservations.logementId),
+            eq(logements.tenantId, tenantId),
+            zoneId ? eq(logements.zoneId, zoneId) : undefined,
+          ),
+        )
         .where(
           and(
             eq(echeancesPaiement.tenantId, tenantId),
@@ -99,7 +115,7 @@ export class DrizzleEcheancesPaiementRepository
         )
         .orderBy(asc(echeancesPaiement.exigibleLe))
         .limit(200);
-      return rows.map(versEcheance);
+      return rows.map((row) => versEcheance(row.echeance));
     });
   }
 

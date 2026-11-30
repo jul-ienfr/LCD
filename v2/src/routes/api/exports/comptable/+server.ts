@@ -19,6 +19,7 @@ import { DrizzleFactureRepository } from "@/infrastructure/db/repositories/factu
 import { DrizzlePaiementRepository } from "@/infrastructure/db/repositories/paiement-repository";
 import { celluleCsv } from "@/lib/csv";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
+import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async ({ locals, url }) => {
@@ -36,15 +37,18 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   }
 
   const tenantId = tenantIdDeSession(session!);
+  const { zoneId } = await resoudreFiltreZone(url, tenantId);
   const factures = await new DrizzleFactureRepository().listerParMois(
     tenantId,
     premier,
     dernier,
+    zoneId,
   );
   const paiements = await new DrizzlePaiementRepository().listerParMois(
     tenantId,
     premier,
     dernier,
+    zoneId,
   );
 
   const journal = construireJournalComptable({

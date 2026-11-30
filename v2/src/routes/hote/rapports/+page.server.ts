@@ -27,6 +27,7 @@ import { formaterEuros } from "@/lib/format";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 
 /**
  * Dérive le canal depuis la source de réservation.
@@ -53,13 +54,21 @@ export const load: PageServerLoad = async (event) => {
   const dernierExclu = ajouterJours(dernier, 1);
 
   const rapportsRepo = new DrizzleRapportsRepository();
+  const { zones, zoneId } = await resoudreFiltreZone(event.url, tenantId);
+  const suffixeZone = zoneId ? `&zone=${encodeURIComponent(zoneId)}` : "";
 
   const [reservationsPeriode, mandats, impayes] = await Promise.all([
-    rapportsRepo.listerReservationsPeriode(tenantId, premier, dernierExclu),
-    rapportsRepo.listerLogementsAvecMandat(tenantId),
+    rapportsRepo.listerReservationsPeriode(
+      tenantId,
+      premier,
+      dernierExclu,
+      zoneId,
+    ),
+    rapportsRepo.listerLogementsAvecMandat(tenantId, zoneId),
     new DrizzleEcheancesPaiementRepository().listerEnRetard(
       tenantId,
       dernierExclu,
+      zoneId,
     ),
   ]);
   // FR-026 : les alertes n'ont besoin que des réservations référencées par
@@ -152,11 +161,15 @@ export const load: PageServerLoad = async (event) => {
 
   return {
     t,
+    langue,
     mois,
     moisLibelle,
-    precedent: `/hote/rapports?mois=${decalerMois(mois, -1)}`,
-    suivant: `/hote/rapports?mois=${decalerMois(mois, 1)}`,
-    courant: `/hote/rapports?mois=${moisCourant()}`,
+    zones,
+    zone: zoneId ?? "",
+    suffixeZone,
+    precedent: `/hote/rapports?mois=${decalerMois(mois, -1)}${suffixeZone}`,
+    suivant: `/hote/rapports?mois=${decalerMois(mois, 1)}${suffixeZone}`,
+    courant: `/hote/rapports?mois=${moisCourant()}${suffixeZone}`,
     kpis: [
       {
         libelle: t.kpiCa,

@@ -42,6 +42,7 @@ export class DrizzleLogementProprietaireRepository
   async listerLogements(
     tenantId: string,
     userId: string,
+    zoneId?: string,
   ): Promise<Logement[]> {
     return withTenant(tenantId, async (tx) => {
       const rows = await tx
@@ -49,7 +50,11 @@ export class DrizzleLogementProprietaireRepository
         .from(logementProprietaires)
         .innerJoin(
           logements,
-          eq(logements.id, logementProprietaires.logementId),
+          and(
+            eq(logements.id, logementProprietaires.logementId),
+            eq(logements.tenantId, tenantId),
+            zoneId ? eq(logements.zoneId, zoneId) : undefined,
+          ),
         )
         .where(
           and(
