@@ -6,7 +6,8 @@
 - 454 commits sur la branche, FR-004→FR-047 couverts par des commits git
 - FR-048→FR-053 implémentés, testés, commités et poussés sur `v2`
 - FR-057 (calendrier multi-biens + déplacement d’un séjour) implémenté et testé
-- FR-054, FR-055, FR-056 et FR-058 déferrés à la décision produit T-14
+- FR-056 (tournée staff) implémenté et testé
+- FR-054, FR-055 et FR-058 déferrés à la décision produit T-14
 
 ---
 
@@ -30,7 +31,8 @@
 | **FR-052** | 1/1 couvert | Domain `fec.ts`, route `/api/exports/fec/+server.ts`, filtre zone, test `fec.test.ts` | ✅ Terminé |
 | **FR-053** | 1/1 couvert | Registre RGPD, minimisation auteur, migration `0117_rgpd_operations.sql`, purges planifiées bornées | ✅ Terminé ; migration et purges validées sur sauvegarde restaurée (PostgreSQL 18 jetable) |
 | **FR-057** | 1/1 couvert | `domain/planning-vue.ts`, `application/use-cases/deplacer-reservation.ts`, vue `?vue=multi`, action `?/deplacer`, tests dédiés | ✅ Terminé (durée conservée, anti-chevauchement, blocages, isolation tenant) |
-| **FR-054 à FR-056 et FR-058** | Déferrés | T-14 : "à décider" (magic link, vérification d'identité, itinéraires, upsells) | 🔵 Déferrés — décision produit |
+| **FR-056** | 1/1 couvert | `domain/tournee.ts`, route `/hote/missions/tournee`, i18n dédiée, tests | ✅ Terminé (zones, adresses, rendez-vous fixes, retards) |
+| **FR-054, FR-055 et FR-058** | Déferrés | T-14 : "à décider" (magic link, vérification d'identité, upsells) | 🔵 Déferrés — décision produit |
 
 **Succès criteria (SC) :**
 - SC-001 à SC-017 : plupart couverts par les commits FR correspondants

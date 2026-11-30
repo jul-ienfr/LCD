@@ -2,12 +2,14 @@
   import type { ActionData, PageData } from "./$types";
   import { traductionsMissions } from "@/lib/i18n-missions";
   import { traductionsStatuts } from "@/lib/i18n-statuts";
+  import { traductionsTournee } from "@/lib/i18n-tournee";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
 
   const t = $derived(traductionsMissions(data.langue));
+  const tt = $derived(traductionsTournee(data.langue));
   const statuts = $derived(traductionsStatuts(data.langue));
 </script>
 
@@ -30,6 +32,9 @@
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.precedent}>{t.precedent}</a>
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.courant}>{t.courant}</a>
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.suivant}>{t.suivant}</a>
+    <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href="/hote/missions/tournee">
+      {tt.titrePage}
+    </a>
     <a class="ui-lien-action ml-auto text-sm" href="/presta">{t.espacePresta}</a>
   </div>
 
