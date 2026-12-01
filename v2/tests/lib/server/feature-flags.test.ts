@@ -27,12 +27,10 @@ describe("flags tenant (T011)", () => {
     expect(flagActif(undefined, "api")).toBe(false);
   });
 
-  it("flagsParDefaut active tout en environnement de test", () => {
-    // vitest définit NODE_ENV=test : tous les modules sont actifs.
-    const flags = flagsParDefaut();
-    for (const flag of FLAGS_TENANT) {
-      expect(flags[flag]).toBe(true);
-    }
+  it("ne propose aucun flag par défaut (NULL = rien de fermé)", () => {
+    // Un espace sans flag écrit n'a aucun module fermé : la valeur par défaut
+    // de l'écran de réglages est donc `null`, pas un objet de `true`.
+    expect(flagsParDefaut()).toBeNull();
   });
 
   it("validerFlags ne garde que les clés connues et force le booléen", () => {

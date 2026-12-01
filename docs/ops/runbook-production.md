@@ -32,7 +32,11 @@ ou à laisser désactivé · **S** secret à générer.
 | `BETTER_AUTH_SECRET` | O/S | `openssl rand -hex 32`, rotation = invalidation de toutes les sessions et URLs ICS |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | F | autres origines de confiance, séparées par virgule |
 | `BODY_SIZE_LIMIT` | O | `12M` (photos 10 Mo + marge multipart) |
-| `STOCKAGE_LOCAL_DIR` | O | `/var/lib/lcd/photos` (volume persistant) |
+| `STOCKAGE_BACKEND` | F | `local` (défaut) ou `s3` ; `s3` sert les fichiers depuis un seau objet |
+| `STOCKAGE_LOCAL_DIR` | O si `local` | `/var/lib/lcd/photos` (volume persistant) |
+| `S3_ENDPOINT` | O si `s3` | endpoint distant, ex. `https://s3.fr-par.scw.cloud` |
+| `S3_REGION` | O si `s3` | `fr-par`, `auto` (R2), `us-east-1` (MinIO) |
+| `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | O/S si `s3` | seau et identifiants dédiés ; le seau est créé au premier usage |
 
 ### 1.2 Base de données
 

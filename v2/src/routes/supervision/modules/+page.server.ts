@@ -1,17 +1,21 @@
 /**
  * Spec 006 (T011/SC-011) — modules activables par tenant.
  *
- * Le super-admin active ou désactive chaque module d'un espace ; l'effet
- * est immédiat (les flags sont lus à chaque requête) et tracé dans l'audit.
- * Sans la colonne `flags` (tenant absent), la page le signale.
+ * Le super-admin active ou désactive chaque module d'un espace ; l'effet est
+ * celui du prochain chargement (cache de 30 s invalidé à l'enregistrement) et
+ * il est tracé dans l'audit. La fermeture réelle est appliquée par le hook via
+ * `@/domain/modules-tenant` : les routes du module répondent 403 (API) ou
+ * renvoient au tableau de bord avec un motif (pages). Aucun flag écrit =
+ * aucun module fermé.
  */
 import { fail } from "@sveltejs/kit";
 import {
   FLAGS_TENANT,
-  flagsParDefaut,
   type FlagTenant,
   validerFlags,
 } from "@/lib/server/feature-flags";
+import { viderCacheFlagsTenant } from "@/lib/server/modules-tenant";
+import { ROUTES_MODULES } from "@/domain/modules-tenant";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleSupervisionRepository } from "@/infrastructure/db/repositories/supervision-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
@@ -70,8 +74,11 @@ export const load: PageServerLoad = async (event) => {
       cle: flag,
       nom: LIBELLES[flag].nom,
       detail: LIBELLES[flag].detail,
+      /** Chemins réellement fermés par la désactivation de ce module. */
+      ferme: ROUTES_MODULES.filter((entree) => entree.module === flag).map(
+        (entree) => entree.prefixe,
+      ),
     })),
-    defauts: flagsParDefaut(),
   };
 };
 
@@ -93,6 +100,9 @@ export const actions = {
     }
     try {
       await new DrizzleTenantRepository().ecrireFlags(tenantId, valides);
+      // Le hook lit les flags avec un cache court : on l'invalide pour que la
+      // fermeture s'applique au prochain chargement, sans attendre 30 s.
+      viderCacheFlagsTenant();
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({
           tenantId,

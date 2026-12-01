@@ -3,9 +3,18 @@
   import type { BadgeAction } from "./+page.server";
   import ChampErreur from "@/lib/components/ui/champ-erreur.svelte";
   import { traductionsNavigation } from "@/lib/i18n-nav";
+  import { LIBELLES_MODULE, type FlagTenant } from "@/domain/modules-tenant";
 
   let { data }: { data: PageData } = $props();
   const tNav = $derived(traductionsNavigation(data.langue));
+
+  /* SC-011 : le module fermé par l'administrateur, nommé dans la langue du
+     produit plutôt qu'en code technique. */
+  const libelleModuleFerme = $derived(
+    data.moduleFerme
+      ? (LIBELLES_MODULE[data.moduleFerme as FlagTenant] ?? data.moduleFerme)
+      : null,
+  );
 
   const dateLongue = $derived(new Intl.DateTimeFormat(data.langue, {
     weekday: "long",
@@ -75,6 +84,14 @@
       <span class="font-mono text-xs">{data.tenantId}</span>
     </p>
   </header>
+
+  {#if libelleModuleFerme}
+    <p role="status" class="ui-alerte ui-alerte--alerte">
+      Le module « {libelleModuleFerme} » est désactivé pour cet espace. Les
+      autres écrans restent disponibles ; l’administrateur de la plateforme
+      peut le réactiver sans redéploiement.
+    </p>
+  {/if}
 
   {#if data.apercu}
     <p class="ui-alerte ui-alerte--alerte" role="status">

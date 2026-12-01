@@ -48,7 +48,10 @@ const schema = z.object({
   CAPTCHA_SEUIL: z.coerce.number().int().min(1).max(20).default(3),
   CAPTCHA_FENETRE_MINUTES: z.coerce.number().int().min(1).max(1_440).default(15),
 
-  // Stockage S3-compatible : R2, MinIO, OVH, Scaleway.
+  // Stockage des fichiers (photos de preuve, pièces jointes, relevés PDF).
+  // `local` = volume persistant du serveur (défaut) ; `s3` = service
+  // S3-compatible (R2, OVH, Scaleway, MinIO, S3), signé en SigV4 localement.
+  STOCKAGE_BACKEND: z.enum(["local", "s3"]).default("local"),
   STOCKAGE_LOCAL_DIR: z.string().default(".data/photos"),
   S3_ENDPOINT: z.string().default("http://127.0.0.1:9000"),
   S3_REGION: z.string().default("auto"),

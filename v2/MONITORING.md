@@ -161,6 +161,28 @@ docker compose --env-file .env.prod -f compose.prod.yml exec web \
 df -h /var/lib/docker
 ```
 
+## Tâches planifiées : cadences, journal et corrélation
+
+- **Cadences modifiables sans redéploiement** (FR-014) : `/supervision` →
+  formulaire « Cadences des tâches (minutes) », une valeur par tâche. Une
+  valeur vide rend la cadence du référentiel (`registre-taches.ts`) ; la borne
+  est 1 min – 30 j. La cadence effective pilote à la fois l'affichage et le
+  seuil d'absence (2×), avec un cache de 60 s.
+- **Journal d'exécution consultable** (FR-001) : `/supervision/taches/<nom>`
+  affiche les 50 dernières exécutions (début, durée, statut, déclencheur,
+  compteurs, erreur). Les tâches sans route HTTP (`sauvegarde`,
+  `restauration-controle`) y figurent via `/api/cron/journaliser-tache`.
+- **Identifiant de requête partout** (FR-021) : chaque requête serveur —
+  page staff, action de formulaire, cron, API — s'exécute dans un contexte
+  ambiant ; ses lignes de journal (`journaux_applicatifs`) et sa ligne
+  `executions_taches` portent le même `x-request-id`. La colonne « Requête » du
+  journal d'une tâche renvoie à `/supervision/journaux?requestId=…`. Les
+  planificateurs in-process produisent un identifiant par cycle
+  (`planif-<nom>-<horodatage>`).
+- **Canal d'alerte testable** (FR-003) : bouton de test dans `/supervision`
+  (`envoyerAlerteTest`) ; sans `ALERTE_EMAIL` ou avec `EMAIL_ENABLED=false`, il
+  répond « canal non configuré » au lieu de prétendre avoir envoyé.
+
 ## Checklist
 
 - [ ] `SENTRY_DSN` configuré et erreur de test visible ;

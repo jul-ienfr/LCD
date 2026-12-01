@@ -18,6 +18,11 @@ export interface ConfigSecrets {
   llmCleConfiguree: boolean;
   s3Endpoint: string;
   s3CleConfiguree: boolean;
+  /**
+   * Backend de stockage effectivement sélectionné (`local` ou `s3`).
+   * Absent = `local`, le défaut historique.
+   */
+  stockageBackend?: "local" | "s3";
   cronSecretConfigure: boolean;
   /** Ancien champ dédié : désormais couvert par `interrupteurs`. */
   relanceAutoActivee?: boolean;
@@ -155,20 +160,47 @@ export function etatSecrets(config: ConfigSecrets): ItemSecret[] {
       : "Assistant en mode local.",
   });
 
+  const backendStockage = config.stockageBackend ?? "local";
+  const endpointLocal =
+    config.s3Endpoint.includes("127.0.0.1") ||
+    config.s3Endpoint.includes("localhost");
+  items.push({
+    cle: "STOCKAGE_BACKEND",
+    etat:
+      backendStockage === "local"
+        ? "defaut_local"
+        : config.s3CleConfiguree
+          ? endpointLocal
+            ? "defaut_local"
+            : "configure"
+          : "alerte",
+    note:
+      backendStockage === "local"
+        ? "Volume local : fichiers conservés sur le serveur (sauvegarde hors-site requise)."
+        : !config.s3CleConfiguree
+          ? "Backend S3 sans identifiants : les écritures de fichiers échoueront."
+          : endpointLocal
+            ? "Bucket local : à basculer vers un S3 distant en prod."
+            : "Bucket distant configuré.",
+  });
   items.push({
     cle: "S3_ENDPOINT",
-    etat: !config.s3CleConfiguree
-      ? "absent"
-      : config.s3Endpoint.includes("127.0.0.1") ||
-          config.s3Endpoint.includes("localhost")
-        ? "defaut_local"
-        : "configure",
-    note: !config.s3CleConfiguree
-      ? "Fichiers non stockés."
-      : config.s3Endpoint.includes("127.0.0.1") ||
-          config.s3Endpoint.includes("localhost")
-        ? "Bucket local : à basculer vers un S3 distant en prod."
-        : "Bucket distant configuré.",
+    etat:
+      backendStockage !== "s3"
+        ? "absent"
+        : !config.s3CleConfiguree
+          ? "alerte"
+          : endpointLocal
+            ? "defaut_local"
+            : "configure",
+    note:
+      backendStockage !== "s3"
+        ? "Backend local actif : le seau S3 n'est pas utilisé."
+        : !config.s3CleConfiguree
+          ? "Identifiants S3 absents."
+          : endpointLocal
+            ? "Bucket local : à basculer vers un S3 distant en prod."
+            : "Bucket distant configuré.",
   });
 
   items.push({

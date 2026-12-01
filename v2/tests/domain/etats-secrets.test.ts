@@ -64,11 +64,38 @@ describe("état des secrets", () => {
     const items = etatSecrets(
       config({
         smtpUrl: "smtp://127.0.0.1:1025",
+        stockageBackend: "s3",
         s3Endpoint: "http://localhost:9000",
       }),
     );
     expect(etatDe(items, "SMTP_URL")).toBe("defaut_local");
     expect(etatDe(items, "S3_ENDPOINT")).toBe("defaut_local");
+    expect(etatDe(items, "STOCKAGE_BACKEND")).toBe("defaut_local");
+  });
+
+  it("nomme le backend de stockage réellement sélectionné", () => {
+    // Défaut historique : volume local, le seau S3 n'est pas utilisé.
+    const local = etatSecrets(config());
+    expect(etatDe(local, "STOCKAGE_BACKEND")).toBe("defaut_local");
+    expect(etatDe(local, "S3_ENDPOINT")).toBe("absent");
+
+    // S3 distant complet : configuré, jamais « alerte ».
+    const distant = etatSecrets(
+      config({ stockageBackend: "s3", s3Endpoint: "https://s3.fr-par.scw.cloud" }),
+    );
+    expect(etatDe(distant, "STOCKAGE_BACKEND")).toBe("configure");
+    expect(etatDe(distant, "S3_ENDPOINT")).toBe("configure");
+
+    // S3 sélectionné sans identifiants : l'écriture échouerait, donc alerte.
+    const sansCle = etatSecrets(
+      config({
+        stockageBackend: "s3",
+        s3Endpoint: "https://s3.fr-par.scw.cloud",
+        s3CleConfiguree: false,
+      }),
+    );
+    expect(etatDe(sansCle, "STOCKAGE_BACKEND")).toBe("alerte");
+    expect(etatDe(sansCle, "S3_ENDPOINT")).toBe("alerte");
   });
 
   it("ne divulgue jamais les valeurs et compte les états", () => {
