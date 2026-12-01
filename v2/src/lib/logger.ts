@@ -14,6 +14,20 @@ export type PersistanceJournal = (
 let persistance: PersistanceJournal | null = null;
 
 /**
+ * Contexte ambiant (FR-021) : `requestId`, chemin, tenant… branché par le
+ * serveur (`contexte-requete.ts`) et fusionné dans chaque ligne. Le logger
+ * reste isomorphe : il ne connaît pas `AsyncLocalStorage`, il lit ce que le
+ * serveur lui donne.
+ */
+export type LecteurContexte = () => Record<string, unknown> | undefined;
+
+let lecteurContexte: LecteurContexte | null = null;
+
+export function configurerContexteJournal(fn: LecteurContexte | null): void {
+  lecteurContexte = fn;
+}
+
+/**
  * Branche la persistance des lignes de journal (table `journaux_applicatifs`,
  * FR-016). Appelé par `hooks.server.ts` au démarrage : le logger lui-même
  * reste isomorphe (aucun import base de données, donc importable partout).
@@ -37,11 +51,23 @@ function ecrire(
   message: string,
   contexte: Contexte = {},
 ): void {
+  // FR-021 : l'identifiant de requête suit l'appel sans le répéter partout ;
+  // le contexte explicite de l'appelant reste prioritaire.
+  let ambiant: Record<string, unknown> = {};
+  if (lecteurContexte) {
+    try {
+      ambiant = lecteurContexte() ?? {};
+    } catch {
+      // Un lecteur défaillant ne casse jamais la journalisation.
+      ambiant = {};
+    }
+  }
+  const complet = { ...ambiant, ...contexte };
   const ligne = JSON.stringify({
     ts: new Date().toISOString(),
     niveau,
     message,
-    ...contexte,
+    ...complet,
   });
 
   if (niveau === "error") console.error(ligne);
@@ -51,7 +77,7 @@ function ecrire(
   // échouer l'appelant, et l'appelant n'attend pas (fire-and-forget).
   if (persistance) {
     try {
-      persistance(niveau, message, contexte);
+      persistance(niveau, message, complet);
     } catch {
       // Silencieux par construction : journaliser l'échec du journal serait
       // récursif ; stdout reste la trace brute.

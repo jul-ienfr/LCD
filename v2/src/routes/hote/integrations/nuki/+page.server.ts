@@ -13,6 +13,7 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { auditLogs } from "@/infrastructure/db/schema";
 import { creerSerrureNuki } from "@/infrastructure/adapters/serrures/nuki";
 import { logErreur } from "@/lib/logger";
+import { exigerConfirmation } from "@/lib/server/confirmation";
 import { echecSaisie } from "@/lib/server/saisie";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
@@ -51,6 +52,17 @@ export const actions = {
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
     const actif = texte(donnees, "actif") === "true";
+
+    // FR-039 : couper une intégration en service est un geste destructeur
+    // (plus aucun code n'est programmé) ; l'activation reste immédiate.
+    if (!actif) {
+      exigerConfirmation(donnees, {
+        action: "basculer",
+        jeton: "desactiver",
+        retour: "/hote/integrations/nuki",
+        cible: "nuki",
+      });
+    }
 
     try {
       await new DrizzleIntegrationsRepository().enregistrer(

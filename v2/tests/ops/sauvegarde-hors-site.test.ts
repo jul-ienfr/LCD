@@ -4,14 +4,16 @@ import { describe, expect, it } from "vitest";
 import {
   artefactsSauvegarde,
   etatCopieHorsSite,
+  photosCouvertes,
+  runDeCopie,
 } from "../../scripts/verifier-sauvegarde-externe.mjs";
 
 /**
- * Copie hors-site des sauvegardes (spec 006, FR-006).
+ * Copie hors-site des sauvegardes (spec 006, FR-006/FR-007).
  *
- * La copie doit exister hors du VPS, être automatique, et son absence doit
- * alerter. Ce test vérifie la règle d'âge (RPO 24 h + marge) et le
- * branchement des workflows.
+ * La copie doit exister hors du VPS, être automatique, couvrir les photos et
+ * alerter quand elle manque ou vieillit. Ce test vérifie la règle d'âge
+ * (RPO 24 h + marge), la couverture photos et le branchement des workflows.
  */
 
 const lire = (...morceaux: string[]): string =>
@@ -27,11 +29,17 @@ const artefact = (nom: string, creeLe: string) => ({
   created_at: creeLe,
   expires_at: "2026-12-24T12:00:00.000Z",
 });
+/** Copie complète : base + photos du même run. */
+const copieComplete = (run: string, creeLe: string) => [
+  artefact(`lcd-backup-${run}`, creeLe),
+  artefact(`lcd-photos-${run}`, creeLe),
+];
 
 describe("copie hors-site (FR-006)", () => {
   it("ne retient que les artefacts de sauvegarde", () => {
     const liste = artefactsSauvegarde([
       artefact("lcd-backup-123", "2026-11-24T02:00:00.000Z"),
+      artefact("lcd-photos-123", "2026-11-24T02:00:00.000Z"),
       { name: "preuve-sauvegarde-hors-site-1" },
       { name: null },
       {},
@@ -40,31 +48,37 @@ describe("copie hors-site (FR-006)", () => {
     expect(liste[0]?.name).toBe("lcd-backup-123");
   });
 
-  it("accepte une copie de moins de 26 heures", () => {
-    const etat = etatCopieHorsSite(
-      [artefact("lcd-backup-1", "2026-11-23T02:00:00.000Z")],
+  it("accepte une copie complète de moins de 26 heures", () => {
+    const veille = etatCopieHorsSite(
+      copieComplete("1", "2026-11-23T02:00:00.000Z"),
       maintenant,
     );
     // 34 h > 26 h : la copie de la veille n'est plus conforme.
-    expect(etat.conforme).toBe(false);
+    expect(veille.conforme).toBe(false);
     const fraiche = etatCopieHorsSite(
-      [artefact("lcd-backup-2", "2026-11-24T02:00:00.000Z")],
+      copieComplete("2", "2026-11-24T02:00:00.000Z"),
       maintenant,
     );
     expect(fraiche.conforme).toBe(true);
     expect(fraiche.ageHeures).toBe(10);
+    expect(fraiche.photos).toBe(true);
   });
 
   it("échoue quand aucune copie n'existe", () => {
     const etat = etatCopieHorsSite([], maintenant);
-    expect(etat).toMatchObject({ present: false, conforme: false, nom: null });
+    expect(etat).toMatchObject({
+      present: false,
+      conforme: false,
+      nom: null,
+      photos: false,
+    });
   });
 
   it("garde la plus récente quand plusieurs copies existent", () => {
     const etat = etatCopieHorsSite(
       [
-        artefact("lcd-backup-ancienne", "2026-11-20T02:00:00.000Z"),
-        artefact("lcd-backup-recente", "2026-11-24T03:00:00.000Z"),
+        ...copieComplete("ancienne", "2026-11-20T02:00:00.000Z"),
+        ...copieComplete("recente", "2026-11-24T03:00:00.000Z"),
       ],
       maintenant,
     );
@@ -73,12 +87,53 @@ describe("copie hors-site (FR-006)", () => {
   });
 });
 
-describe("branchement de la copie hors-site (FR-006)", () => {
+describe("photos couvertes par la copie hors-site (FR-007)", () => {
+  it("exige l'archive photos du même run", () => {
+    expect(
+      photosCouvertes(copieComplete("42", "2026-11-24T02:00:00.000Z"), "lcd-backup-42"),
+    ).toBe(true);
+    // Photos d'un autre run : la sauvegarde de ce run n'est pas complète.
+    expect(
+      photosCouvertes(
+        [
+          artefact("lcd-backup-42", "2026-11-24T02:00:00.000Z"),
+          artefact("lcd-photos-41", "2026-11-23T02:00:00.000Z"),
+        ],
+        "lcd-backup-42",
+      ),
+    ).toBe(false);
+  });
+
+  it("extrait le numéro de run du nom d'artefact", () => {
+    expect(runDeCopie("lcd-backup-123456")).toBe("123456");
+    expect(runDeCopie("lcd-photos-123456")).toBeNull();
+    expect(runDeCopie(null)).toBeNull();
+  });
+
+  it("refuse une copie récente mais sans photos", () => {
+    const etat = etatCopieHorsSite(
+      [artefact("lcd-backup-7", "2026-11-24T02:00:00.000Z")],
+      maintenant,
+    );
+    expect(etat.present).toBe(true);
+    expect(etat.photos).toBe(false);
+    expect(etat.conforme).toBe(false);
+  });
+});
+
+describe("branchement de la copie hors-site (FR-006/FR-007)", () => {
   it("publie la sauvegarde comme artefact hors du serveur", () => {
     expect(BACKUP).toContain("actions/upload-artifact@v4");
     expect(BACKUP).toContain("lcd-backup-${{ github.run_id }}");
     expect(BACKUP).toContain("if: failure()");
     expect(BACKUP).toContain("secrets.ALERTE_WEBHOOK_URL");
+  });
+
+  it("archive et publie les photos avec leur preuve de complétude", () => {
+    expect(BACKUP).toContain("db:archiver-photos");
+    expect(BACKUP).toContain("lcd-photos-${{ github.run_id }}");
+    expect(BACKUP).toContain("v2/backups/photos-*.tar.gz.json");
+    expect(BACKUP).toContain("if-no-files-found: error");
   });
 
   it("vérifie chaque jour la fraîcheur de la copie", () => {

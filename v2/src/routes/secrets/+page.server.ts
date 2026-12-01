@@ -1,6 +1,7 @@
 import {
   compteParEtat,
   etatSecrets,
+  INTERRUPTEURS_ENV,
   type EtatSecret,
 } from "@/domain/etats-secrets";
 import { env } from "@/lib/env";
@@ -17,6 +18,15 @@ const LIBELLES: Record<EtatSecret, string> = {
 export const load: PageServerLoad = async (event) => {
   requireSuperAdmin(event);
 
+  // FR-013 : chaque interrupteur du schéma env est lu ici, sans exposer la
+  // valeur brute — seulement vrai/faux.
+  const interrupteurs = Object.fromEntries(
+    INTERRUPTEURS_ENV.map((interrupteur) => [
+      interrupteur.cle,
+      Boolean(env[interrupteur.cle as keyof typeof env]),
+    ]),
+  );
+
   const items = etatSecrets({
     betterAuthSecret: env.BETTER_AUTH_SECRET,
     auth2faRequis: env.AUTH_2FA_REQUIRED,
@@ -32,11 +42,13 @@ export const load: PageServerLoad = async (event) => {
     s3Endpoint: env.S3_ENDPOINT,
     s3CleConfiguree: Boolean(env.S3_ACCESS_KEY_ID),
     cronSecretConfigure: Boolean(env.CRON_SECRET),
-    relanceAutoActivee: env.RELANCE_AUTO_ENABLED,
     sentryDsnConfigure: Boolean(env.SENTRY_DSN),
     metricsTokenConfigure: Boolean(env.METRICS_TOKEN),
     boxRuntimeConfigure: Boolean(env.BOX_RUNTIME_CONFIG),
     superAdminEmails: env.SUPER_ADMIN_EMAILS,
+    interrupteurs,
+    backupEncryptionConfiguree: Boolean(env.BACKUP_ENCRYPTION_KEY?.trim()),
+    offsiteCibleConfiguree: Boolean(env.OFFSITE_CIBLE?.trim()),
   });
   const compte = compteParEtat(items);
 

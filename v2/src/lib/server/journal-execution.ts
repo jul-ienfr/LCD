@@ -16,6 +16,8 @@ import { seuilAbsenceMinutes, type SanteTache } from "@/domain/exploitation";
 import { db } from "@/infrastructure/db/client";
 import { executionsTaches } from "@/infrastructure/db/schema";
 import { logErreur, logInfo } from "@/lib/logger";
+import { lireCadencesTaches } from "./cadences-taches";
+import { requestIdCourant } from "./contexte-requete";
 import {
   RETENTION_EXECUTIONS_JOURS,
   TACHES_PLANIFIEES,
@@ -43,17 +45,30 @@ interface LigneDerniere {
  * porter des compteurs et un statut `ignore` ; l'erreur est journalisée,
  * tracée dans le journal d'exécution, puis relancée — le déclencheur garde
  * sa sémantique HTTP.
+ *
+ * `options.debut` permet à un script externe de journaliser son vrai début
+ * (une sauvegarde de 20 min ne doit pas apparaître comme instantanée) ;
+ * `options.dejaTerminee` clôt la ligne immédiatement sans exécuter `fn`.
  */
 export async function executerTache<T>(
   nom: string,
   declencheur: string,
   fn: () => Promise<ResultatTache<T>>,
+  options: { debut?: Date; fin?: Date } = {},
 ): Promise<T> {
   let ligneId: string | null = null;
   try {
     const [ligne] = await db
       .insert(executionsTaches)
-      .values({ tache: nom, declencheur, statut: "en_cours" })
+      .values({
+        tache: nom,
+        declencheur,
+        statut: "en_cours",
+        ...(options.debut ? { debut: options.debut } : {}),
+        // FR-021 : la ligne garde la requête qui a déclenché la tâche, comme
+        // les lignes de journal qu'elle produit.
+        requestId: requestIdCourant(),
+      })
       .returning({ id: executionsTaches.id });
     ligneId = ligne?.id ?? null;
   } catch (erreur) {
@@ -78,7 +93,7 @@ export async function executerTache<T>(
   try {
     const resultat = await fn();
     await clore({
-      fin: new Date(),
+      fin: options.fin ?? new Date(),
       statut: resultat.statut ?? "ok",
       compteurs: resultat.compteurs ?? {},
     });
@@ -86,7 +101,7 @@ export async function executerTache<T>(
   } catch (erreur) {
     const message = erreur instanceof Error ? erreur.message : String(erreur);
     await clore({
-      fin: new Date(),
+      fin: options.fin ?? new Date(),
       statut: "erreur",
       erreur: message.slice(0, 2000),
     });
@@ -133,17 +148,25 @@ export async function santeDesTaches(
   maintenant: Date = new Date(),
 ): Promise<LigneTacheSupervision[]> {
   const dernieres = await derniereExecutionParTache();
+  // FR-014 : la cadence effective peut être modifiée sans redéploiement ;
+  // le référentiel reste le défaut.
+  const cadences = await lireCadencesTaches();
   return TACHES_PLANIFIEES.map((tache) => {
     const derniere = dernieres.get(tache.nom) ?? null;
+    const cadenceMinutes = cadences[tache.nom] ?? tache.cadenceMinutes;
     return {
       nom: tache.nom,
       libelle: tache.libelle,
-      cadenceMinutes: tache.cadenceMinutes,
+      cadenceMinutes,
       runbook: tache.runbook,
       critique: tache.critique,
       derniereExecution: derniere?.debut ?? null,
       dernierStatut: derniere?.statut ?? null,
-      sante: evaluerTache(tache, derniere, maintenant),
+      sante: evaluerTache(
+        { ...tache, cadenceMinutes },
+        derniere,
+        maintenant,
+      ),
     };
   });
 }
@@ -185,6 +208,7 @@ export async function historiqueTache(
     statut: string;
     compteurs: Record<string, number>;
     erreur: string | null;
+    requestId: string | null;
   }[]
 > {
   return db
@@ -196,6 +220,7 @@ export async function historiqueTache(
       statut: executionsTaches.statut,
       compteurs: executionsTaches.compteurs,
       erreur: executionsTaches.erreur,
+      requestId: executionsTaches.requestId,
     })
     .from(executionsTaches)
     .where(eq(executionsTaches.tache, nom))

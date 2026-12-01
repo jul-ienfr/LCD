@@ -11,6 +11,7 @@ import { DrizzleLieuxTourismeRepository } from "@/infrastructure/db/repositories
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
+import { exigerConfirmation } from "@/lib/server/confirmation";
 import { echecSaisie } from "@/lib/server/saisie";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
@@ -107,6 +108,14 @@ export const actions = {
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
     const slug = texte(donnees, "slug");
+
+    // FR-039 : la désactivation retire le lieu de la surface publique — geste
+    // destructeur, donc confirmation en deux étapes.
+    exigerConfirmation(donnees, {
+      action: "desactiver",
+      retour: "/hote/tourisme",
+      cible: slug,
+    });
 
     try {
       await new DesactiverLieuTourisme(

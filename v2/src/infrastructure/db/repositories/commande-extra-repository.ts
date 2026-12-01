@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq } from "drizzle-orm";
 import type {
   CommandeExtraRepository,
   CreerCommandeExtraData,
@@ -96,6 +96,53 @@ export class DrizzleCommandeExtraRepository
     });
   }
 
+  async listerPage(
+    tenantId: string,
+    options: { limit: number; offset: number },
+  ): Promise<CommandeExtra[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(commandesExtras)
+        .where(eq(commandesExtras.tenantId, tenantId))
+        // Les plus récentes d'abord : c'est la commande qu'on vient de passer
+        // ou de changer de statut qu'on veut voir en tête.
+        .orderBy(desc(commandesExtras.createdAt), desc(commandesExtras.id))
+        .limit(Math.max(1, Math.trunc(options.limit)))
+        .offset(Math.max(0, Math.trunc(options.offset)));
+      return rows.map(versDomaine);
+    });
+  }
+
+  async compter(tenantId: string): Promise<number> {
+    return withTenant(tenantId, async (tx) => {
+      const [row] = await tx
+        .select({ total: count() })
+        .from(commandesExtras)
+        .where(eq(commandesExtras.tenantId, tenantId));
+      return Number(row?.total ?? 0);
+    });
+  }
+
+  async trouverParId(
+    tenantId: string,
+    id: string,
+  ): Promise<CommandeExtra | null> {
+    return withTenant(tenantId, async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(commandesExtras)
+        .where(
+          and(
+            eq(commandesExtras.tenantId, tenantId),
+            eq(commandesExtras.id, id),
+          ),
+        )
+        .limit(1);
+      return row ? versDomaine(row) : null;
+    });
+  }
+
   async changerStatut(
     tenantId: string,
     id: string,
@@ -112,7 +159,6 @@ export class DrizzleCommandeExtraRepository
           ),
         );
     });
-    const rows = await this.listerParTenant(tenantId);
-    return rows.find((c) => c.id === id) ?? null;
+    return this.trouverParId(tenantId, id);
   }
 }

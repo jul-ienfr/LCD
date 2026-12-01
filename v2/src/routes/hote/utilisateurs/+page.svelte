@@ -1,9 +1,11 @@
 <script lang="ts">
   import { traductionsAdministration } from "@/lib/i18n-administration";
+  import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  const t = $derived(traductionsAdministration((data as { langue?: string }).langue ?? "fr"));
+  const langue = $derived((data as { langue?: string }).langue ?? "fr");
+  const t = $derived(traductionsAdministration(langue));
 </script>
 
 <svelte:head>
@@ -129,13 +131,25 @@
               {/if}
 
               {#if !utilisateur.soi}
-                <form method="POST" action="?/actif">
-                  <input type="hidden" name="userId" value={utilisateur.id} />
-                  <input type="hidden" name="actif" value={utilisateur.actif ? "false" : "true"} />
-                  <button class={utilisateur.actif ? "ui-bouton ui-bouton--danger ui-bouton--petit" : "ui-bouton ui-bouton--secondaire ui-bouton--petit"} type="submit">
-                    {utilisateur.actif ? t.desactiver : t.reactiver}
-                  </button>
-                </form>
+                {#if utilisateur.actif}
+                  <ConfirmationAction
+                    action="actif"
+                    jeton="desactiver"
+                    cible={utilisateur.id}
+                    champs={{ userId: utilisateur.id, actif: "false" }}
+                    classe="ui-bouton ui-bouton--danger ui-bouton--petit"
+                    langue={langue}
+                    libelle={t.desactiver}
+                  />
+                {:else}
+                  <form method="POST" action="?/actif">
+                    <input type="hidden" name="userId" value={utilisateur.id} />
+                    <input type="hidden" name="actif" value="true" />
+                    <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">
+                      {t.reactiver}
+                    </button>
+                  </form>
+                {/if}
               {/if}
 
               {#if utilisateur.twoFactorEnabled && !utilisateur.soi}

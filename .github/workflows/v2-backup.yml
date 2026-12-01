@@ -40,6 +40,12 @@ jobs:
       - name: Dump PostgreSQL (checksum, manifeste, chiffrement optionnel)
         run: npm run db:backup
 
+      # FR-007 : les photos sont couvertes par la copie hors-site, avec un
+      # manifeste de complétude. L'archive incomplète sort en code 3 et fait
+      # échouer le job (donc alerte), jamais de copie muette.
+      - name: Archiver les photos et prouver leur complétude
+        run: npm run db:archiver-photos
+
       - name: Publier l'artefact
         uses: actions/upload-artifact@v4
         with:
@@ -51,6 +57,18 @@ jobs:
             v2/backups/*.sql.gz.enc.sha256
             v2/backups/*.sql.gz.json
             v2/backups/*.sql.gz.enc.json
+          retention-days: 30
+
+      # FR-007 : l'archive photos voyage avec la même rétention ; son
+      # manifeste (`photos-*.json`) porte la preuve de complétude.
+      - name: Publier l'archive photos
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcd-photos-${{ github.run_id }}
+          path: |
+            v2/backups/photos-*.tar.gz
+            v2/backups/photos-*.tar.gz.json
+          if-no-files-found: error
           retention-days: 30
 
       # FR-006 : l'absence de copie hors-site doit alerter, jamais rester

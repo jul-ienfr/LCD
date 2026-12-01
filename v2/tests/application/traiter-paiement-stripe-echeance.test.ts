@@ -61,7 +61,9 @@ describe("TraiterPaiementStripe — échéance de réservation", () => {
     expect(premier.cree).toBe(true);
     expect(premier.paiement?.echeanceId).toBe(acompte.id);
     expect(premier.paiement?.factureId).toBeNull();
-    expect(premier.paiement?.datePaiement).toBe("2026-11-06");
+    // Date d'encaissement : c'est le jour serveur de réception du webhook,
+    // pas l'échéance (le test ne doit pas dépendre de la date du jour).
+    expect(premier.paiement?.datePaiement).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
     const rejeu = await traiter.executer(evenement(acompte.id));
     if (rejeu.ignore) throw new Error("événement ignoré");
@@ -69,8 +71,11 @@ describe("TraiterPaiementStripe — échéance de réservation", () => {
     expect(rejeu.paiement?.id).toBe(premier.paiement?.id);
 
     expect(acompte.statut).toBe("paye");
+    // Le paiement est daté au jour du serveur : on lit le mois de sa propre
+    // date plutôt qu'un mois figé.
+    const jour = premier.paiement!.datePaiement;
     expect(
-      await paiements.listerParMois(tenantId, "2026-11-01", "2026-11-30"),
+      await paiements.listerParMois(tenantId, `${jour.slice(0, 7)}-01`, jour),
     ).toHaveLength(1);
   });
 

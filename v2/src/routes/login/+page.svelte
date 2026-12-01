@@ -39,7 +39,7 @@
     <p class="ui-alerte ui-alerte--danger" role="alert">{data.t.erreurCaptcha}</p>
   {/if}
 
-  <form class="ui-carte space-y-4" method="POST">
+  <form class="ui-carte space-y-4" method="POST" action="?/connexion">
     <label class="ui-champ-groupe">
       <span class="ui-label">{data.t.email}</span>
       <input class="ui-champ" name="email" type="email" autocomplete="username" defaultValue={(form as { email?: string } | null)?.email ?? ""} required />

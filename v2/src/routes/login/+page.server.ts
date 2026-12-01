@@ -94,7 +94,14 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions = {
-  default: async (event) => {
+  /**
+   * Connexion par mot de passe.
+   *
+   * Action **nommée** : SvelteKit interdit de mélanger une action `default` et
+   * des actions nommées sur la même route, et la page en a besoin de deux
+   * (`connexion`, `magic`). Le formulaire poste donc sur `?/connexion`.
+   */
+  connexion: async (event) => {
     const donnees = await event.request.formData();
     const email = String(donnees.get("email") ?? "").trim().toLowerCase();
     const motDePasse = String(donnees.get("password") ?? "");

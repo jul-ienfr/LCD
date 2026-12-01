@@ -6,6 +6,7 @@ import {
   TRANSITIONS_COMMANDE_EXTRA,
   type StatutCommandeExtra,
 } from "@/domain/extra";
+import { bornerPage, nombreDePages } from "@/domain/pagination";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleCommandeExtraRepository } from "@/infrastructure/db/repositories/commande-extra-repository";
 import { DrizzleExtraRepository } from "@/infrastructure/db/repositories/extra-repository";
@@ -39,11 +40,30 @@ export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
 
-  const [extras, logements, commandes] = await Promise.all([
-    new DrizzleExtraRepository().listerTous(tenantId),
-    new DrizzleLogementRepository().listerParTenant(tenantId),
-    new DrizzleCommandeExtraRepository().listerParTenant(tenantId),
-  ]);
+  // FR-026 : les commandes sont paginées côté SQL — une page bornée, jamais
+  // tout l'historique du tenant. La page d'extras reste bornée de la même
+  // façon ; le catalogue se compte sans charger les lignes.
+  const bornee = bornerPage(
+    event.url.searchParams.get("page"),
+    event.url.searchParams.get("taille"),
+  );
+  const repoExtras = new DrizzleExtraRepository();
+  const repoCommandes = new DrizzleCommandeExtraRepository();
+
+  const [extras, totalExtras, commandes, totalCommandes, logements] =
+    await Promise.all([
+      repoExtras.listerPage(tenantId, {
+        limit: bornee.taille,
+        offset: bornee.decalage,
+      }),
+      repoExtras.compter(tenantId),
+      repoCommandes.listerPage(tenantId, {
+        limit: bornee.taille,
+        offset: bornee.decalage,
+      }),
+      repoCommandes.compter(tenantId),
+      new DrizzleLogementRepository().listerParTenant(tenantId),
+    ]);
   // FR-026 : seules les réservations référencées par les commandes affichées
   // sont chargées, pas tout l'historique du tenant.
   const reservations = await new DrizzleReservationRepository().listerParIds(
@@ -52,10 +72,32 @@ export const load: PageServerLoad = async (event) => {
   );
 
   const parExtra = new Map(extras.map((extra) => [extra.id, extra]));
+  // Les commandes affichées peuvent porter sur un extra d'une autre page du
+  // catalogue : on complète la table de noms par une lecture ciblée (au plus
+  // une par commande affichée), jamais par le catalogue entier.
+  const extraIdsAbsents = [
+    ...new Set(
+      commandes
+        .map((commande) => commande.extraId)
+        .filter((id) => !parExtra.has(id)),
+    ),
+  ];
+  if (extraIdsAbsents.length > 0) {
+    const manquants = await Promise.all(
+      extraIdsAbsents.map((id) => repoExtras.trouverParId(tenantId, id)),
+    );
+    for (const extra of manquants) {
+      if (extra) parExtra.set(extra.id, extra);
+    }
+  }
   const parLogement = new Map(logements.map((logement) => [logement.id, logement]));
   const parReservation = new Map(
     reservations.map((reservation) => [reservation.id, reservation]),
   );
+
+  const pagesExtras = nombreDePages(totalExtras, bornee.taille);
+  const pagesCommandes = nombreDePages(totalCommandes, bornee.taille);
+  const lien = (numero: number) => `/hote/extras?page=${numero}`;
 
   return {
     logements: logements.map((logement) => ({
@@ -86,6 +128,21 @@ export const load: PageServerLoad = async (event) => {
       statut: commande.statut,
       transitions: TRANSITIONS_COMMANDE_EXTRA[commande.statut],
     })),
+    pagination: {
+      page: Math.min(bornee.page, Math.max(pagesExtras, pagesCommandes)),
+      pages: Math.max(pagesExtras, pagesCommandes),
+      pagesExtras,
+      pagesCommandes,
+      taille: bornee.taille,
+      totalExtras,
+      totalCommandes,
+      lienPrecedent:
+        bornee.page > 1 ? lien(Math.max(1, bornee.page - 1)) : null,
+      lienSuivant:
+        bornee.page < Math.max(pagesExtras, pagesCommandes)
+          ? lien(bornee.page + 1)
+          : null,
+    },
     langue: langueRequete(event),
     ok: event.url.searchParams.get("ok"),
     okNom: event.url.searchParams.get("nom"),

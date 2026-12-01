@@ -20,7 +20,7 @@
     </p>
     <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
     <p class="text-encre-douce">
-      {t.resume(data.extras.length, data.commandes.length)}
+      {t.resume(data.pagination.totalExtras, data.pagination.totalCommandes)}
     </p>
   </header>
 
@@ -84,8 +84,7 @@
         {t.aucunExtra}
       </p>
     {:else}
-      <ul class="divide-y divide-bordure rounded-2xl border border-bordure bg-surface">
-        {#each data.extras as extra (extra.id)}
+      <ul class="divide-y divide-bordure rounded-2xl border border-bordure bg-surface">        {#each data.extras as extra (extra.id)}
           <li class="flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p class="font-medium">
@@ -142,4 +141,31 @@
       </ul>
     {/if}
   </section>
+
+  {#if data.pagination.pages > 1}
+    <nav
+      aria-label="Pagination des extras et des commandes"
+      class="flex flex-wrap items-center gap-3 text-sm"
+    >
+      {#if data.pagination.lienPrecedent}
+        <a
+          class="ui-bouton ui-bouton--secondaire ui-bouton--petit"
+          href={data.pagination.lienPrecedent}
+          rel="prev">← Précédent</a
+        >
+      {/if}
+      <span class="text-encre-faine">
+        Page {data.pagination.page} sur {data.pagination.pages} ·
+        {data.pagination.totalExtras} extra(s), {data.pagination
+          .totalCommandes} commande(s)
+      </span>
+      {#if data.pagination.lienSuivant}
+        <a
+          class="ui-bouton ui-bouton--secondaire ui-bouton--petit"
+          href={data.pagination.lienSuivant}
+          rel="next">Suivant →</a
+        >
+      {/if}
+    </nav>
+  {/if}
 </main>

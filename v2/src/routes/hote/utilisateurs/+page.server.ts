@@ -17,6 +17,7 @@ import { DrizzleUserRepository } from "@/infrastructure/db/repositories/user-rep
 import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsAdministration } from "@/lib/i18n-administration";
 import { logErreur } from "@/lib/logger";
+import { exigerConfirmation } from "@/lib/server/confirmation";
 import {
   estSuperAdmin,
   requireRole,
@@ -56,9 +57,11 @@ export const load: PageServerLoad = async (event) => {
     return soiA - soiB || a.name.localeCompare(b.name);
   });
   const aujourdHui = new Date().toISOString().slice(0, 10);
+  const langue = langueRequete(event);
 
   return {
-    t: traductionsAdministration(langueRequete(event)),
+    langue,
+    t: traductionsAdministration(langue),
     utilisateurs: tries.map((utilisateur) => ({
       id: utilisateur.id,
       name: utilisateur.name,
@@ -127,6 +130,19 @@ export const actions = {
     const donnees = await event.request.formData();
     const id = texte(donnees, "userId");
     const actif = texte(donnees, "actif") === "true";
+
+    // FR-039 : désactiver un compte ferme ses sessions et lui coupe l'accès —
+    // geste destructeur, donc confirmation en deux étapes. Réactiver reste
+    // immédiat (aucune donnée n'est perdue).
+    if (!actif) {
+      exigerConfirmation(donnees, {
+        action: "actif",
+        jeton: "desactiver",
+        retour: "/hote/utilisateurs",
+        cible: id,
+      });
+    }
+
     try {
       const utilisateur = await new ChangerActifUtilisateur(
         new DrizzleUserRepository(),
