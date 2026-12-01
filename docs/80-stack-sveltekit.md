@@ -37,9 +37,12 @@ Contraintes non négociables :
 **Drizzle ORM 0.45 + PostgreSQL** pour la persistance, **Vitest 5** et
 **Playwright 1.64** pour les tests.
 
-La conversion se fait **dans `v2/`**, pas dans un dossier v3. L'ancienne UI
-Next reste temporairement dans `src/app/` comme référence exclue du build ;
-`src/routes/` devient la seule UI active. `src/app/` est supprimée à parité.
+La conversion se fait **dans `v2/`**, pas dans un dossier v3. `src/routes/`
+est la seule UI active. La parité de l'ancienne UI Next (`src/app/`) est
+**prouvée le 2026-12-01** — 71/71 pages et 22/22 routes API couvertes — et sa
+suppression est tranchée dans l'ADR-06 §4 ; elle attend la recette du pilote,
+où la référence sert encore de comparaison. Preuve et commandes :
+`v2/docs/t134-parite-ui-next.md`.
 
 Trois profils de rendu dans une seule application :
 
@@ -92,7 +95,8 @@ v2/
 
 - Le noyau hexagonal (`domain`, `application`, `infrastructure`) reste en
   place : il n'importe ni Next ni Svelte.
-- `src/app` (111 pages Next) est réécrit progressivement en `src/routes`.
+- `src/app` (71 pages Next) est réécrite dans `src/routes` : parité 71/71
+  vérifiée le 2026-12-01, suppression planifiée après la bascule (ADR-06 §4).
 - L'ancienne UI n'est jamais importée par la nouvelle ; elle est exclue de
   `svelte-check` et du build.
 

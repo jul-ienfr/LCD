@@ -29,8 +29,9 @@ Contraintes non négociables :
 
 La conversion s'est faite **dans `v2/`**, pas dans un dossier v3. L'ancienne UI
 Next reste temporairement dans `src/app/` comme référence exclue du build ;
-`src/routes/` est la seule UI active. `src/app/` sera supprimée après validation
-finale de la parité.
+`src/routes/` est la seule UI active. La parité est **prouvée** (2026-12-01 :
+71/71 pages, 22/22 routes API) et la suppression est tranchée dans l'ADR-06 §4 ;
+elle attend la recette du pilote. Preuve et commandes : `docs/t134-parite-ui-next.md`.
 
 Trois profils de rendu dans une seule application :
 
@@ -80,7 +81,8 @@ v2/
 
 - Le noyau hexagonal (`domain`, `application`, `infrastructure`) reste en
   place : il n'importe ni Next ni Svelte.
-- `src/app` reste une référence de parité, exclue de `svelte-check` et du build.
+- `src/app` reste une référence de parité, exclue de `svelte-check` et du build,
+  jusqu'à la recette du pilote ; sa suppression est décidée (ADR-06 §4, T134).
 - L'ancienne UI n'est jamais importée par la nouvelle.
 
 ## Mode dégradé

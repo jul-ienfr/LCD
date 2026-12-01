@@ -43,7 +43,7 @@ avec la constitution avant d'exécuter le plan.
 - [ ] ADR-06 hébergement à signer (T003).
 - [ ] Base et région à choisir (T004).
 - [ ] Domaine et SMTP à choisir (T005, T006).
-- [ ] Sort de `v2/src/app` à trancher (T134).
+- [x] Sort de `v2/src/app` tranché (T134, 2026-12-01) : suppression après la bascule, parité prouvée 71/71 pages et 22/22 routes API — `v2/docs/t134-parite-ui-next.md`.
 - [ ] L0 de la spec 002 à signer ou re-baseliner.
 
 Ces points sont des décisions d'exécution, pas des ambiguïtés de comportement.
