@@ -1,0 +1,129 @@
+name: v2-verif-restauration
+
+# Vérification hebdomadaire de la restauration (spec 006, FR-008/FR-009).
+#
+# Chaque dimanche à 04:30 UTC, la dernière sauvegarde est restaurée dans une
+# base jetable. Le script mesure le RTO réel et l'âge de la sauvegarde (RPO),
+# écrit une preuve datée dans `v2/preuves/restauration-*.json` et échoue si un
+# objectif est dépassé. La preuve est publiée comme artefact ; un échec alerte
+# le canal d'exploitation — une restauration cassée ne reste jamais silencieuse.
+#
+# Le job est ignoré tant que LCD_APP_URL n'est pas défini (avant go-live).
+on:
+  schedule:
+    - cron: "30 4 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v2-verif-restauration
+  cancel-in-progress: false
+
+jobs:
+  restaurer:
+    if: vars.LCD_APP_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: v2
+    env:
+      MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL || secrets.DATABASE_URL }}
+      BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+      RTO_MAX_MINUTES: "30"
+      RPO_MAX_HEURES: "24"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier les secrets
+        run: |
+          if [ -z "$MIGRATION_DATABASE_URL" ]; then
+            echo "::error::Le secret MIGRATION_DATABASE_URL (owner) n'est pas configuré."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: v2/package-lock.json
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      # La restauration a besoin d'un serveur PostgreSQL jetable : le runner
+      # GitHub en fournit un, et `restore-test.mjs` crée puis supprime sa base.
+      - name: Démarrer PostgreSQL de contrôle
+        run: |
+          docker run -d --name lcd-restauration \
+            -e POSTGRES_USER=lcd -e POSTGRES_PASSWORD=lcd -e POSTGRES_DB=lcd \
+            -p 5432:5432 postgres:18-alpine
+          for i in $(seq 1 30); do
+            if docker exec lcd-restauration pg_isready -U lcd >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::PostgreSQL de contrôle ne répond pas."
+          exit 1
+
+      - name: Récupérer la dernière sauvegarde hors-site
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          mkdir -p backups
+          artefacts="$(curl -fsS -H "authorization: Bearer ${GITHUB_TOKEN}" \
+            -H 'accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts?per_page=100")"
+          archive_url="$(printf '%s' "${artefacts}" | node -e '
+            let brut = "";
+            process.stdin.on("data", (c) => (brut += c));
+            process.stdin.on("end", () => {
+              const liste = (JSON.parse(brut).artifacts ?? [])
+                .filter((a) => typeof a.name === "string" && a.name.startsWith("lcd-backup-"))
+                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+              if (liste[0]) process.stdout.write(liste[0].archive_download_url);
+            });
+          ')"
+          if [ -z "${archive_url}" ]; then
+            echo "::error::Aucune sauvegarde hors-site à restaurer."
+            exit 1
+          fi
+          curl -fsSL -H "authorization: Bearer ${GITHUB_TOKEN}" \
+            -o sauvegarde.zip "${archive_url}"
+          unzip -o -q sauvegarde.zip -d backups
+          ls -la backups
+
+      - name: Restaurer et écrire la preuve datée
+        run: bash scripts/verifier-restauration.sh
+
+      - name: Publier la preuve de restauration
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preuve-restauration-${{ github.run_id }}
+          path: v2/preuves/restauration-*.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Arrêter PostgreSQL de contrôle
+        if: always()
+        run: docker rm -f lcd-restauration || true
+
+      - name: Alerter en cas d'échec
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.ALERTE_WEBHOOK_URL }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ -z "${WEBHOOK}" ]; then
+            echo "::warning::ALERTE_WEBHOOK_URL absent : alerte non envoyée (voir T-11)."
+            exit 0
+          fi
+          message="Restauration de contrôle en échec ou objectif RTO/RPO dépassé (run ${RUN_ID}). Runbook : v2/BACKUPS.md"
+          curl -fsS --max-time 15 -X POST -H 'content-type: application/json' \
+            --data "$(printf '{"source":"restauration","severite":"critique","message":"%s","runbook":"v2/BACKUPS.md"}' "${message}")" \
+            "${WEBHOOK}" || echo "::warning::Webhook d'alerte injoignable."

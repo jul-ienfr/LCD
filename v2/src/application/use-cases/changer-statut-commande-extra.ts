@@ -13,8 +13,8 @@ export class ChangerStatutCommandeExtra {
     commandeId: string;
     statut: StatutCommandeExtra;
   }) {
-    const commandes = await this.repo.listerParTenant(input.tenantId);
-    const commande = commandes.find((c) => c.id === input.commandeId);
+    // FR-026 : lecture ciblée, plus de chargement de toutes les commandes.
+    const commande = await this.repo.trouverParId(input.tenantId, input.commandeId);
     if (!commande) {
       throw new ErreurMetier("EXTRA_INVALIDE", "Commande introuvable.");
     }

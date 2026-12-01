@@ -61,6 +61,37 @@ test("super-admin : accès refusé aux admins puis pages plateforme", async ({
   await expect(page.getByText("Vue agrégée, lecture seule")).toBeVisible();
   await expect(page.getByRole("link", { name: "Consulter" }).first()).toBeVisible();
 
+  // FR-001 : le journal d'exécution d'une tâche est consultable sans SSH.
+  await page.goto("/supervision/taches/verifier-taches");
+  await expect(
+    page.getByRole("heading", { name: /^Contr[oô]le d.absence/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Journal d’exécution de", { exact: false }),
+  ).toBeVisible();
+
+  // FR-050 : les règles d'escalade sont réglables depuis la supervision.
+  await page.goto("/supervision");
+  await expect(
+    page.getByRole("heading", { name: "Escalade messagerie" }),
+  ).toBeVisible();
+  // Attendre l'hydratation : sinon Svelte remet la valeur rendue par le
+  // serveur juste après la saisie et le formulaire poste l'ancienne valeur.
+  await page.waitForLoadState("networkidle");
+  const champDelai = page.locator('input[name="delaiPremiereReponseMinutes"]');
+  const champMots = page.locator('input[name="motsClesUrgence"]');
+  await expect(champDelai).not.toHaveValue("");
+  await champDelai.fill("45");
+  await champMots.fill("urgent, fuite, gaz");
+  await expect(champDelai).toHaveValue("45");
+  await expect(champMots).toHaveValue("urgent, fuite, gaz");
+  await page
+    .getByRole("button", { name: "Enregistrer les règles d’escalade" })
+    .click();
+  await expect(page.getByText("Règles d’escalade enregistrées.")).toBeVisible();
+  await expect(champDelai).toHaveValue("45");
+  await expect(champMots).toHaveValue("urgent, fuite, gaz");
+
   await page.goto("/supervision/fournisseurs");
   await expect(
     page.getByRole("heading", { name: "Fournisseurs channel manager" }),

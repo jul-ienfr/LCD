@@ -1,21 +1,28 @@
-export interface ArtefactSauvegarde {
-  name?: string | null;
-  created_at?: string | null;
-  expires_at?: string | null;
-}
+export const PREFIXE_ARTEFACT: string;
+export const PREFIXE_PHOTOS: string;
 
-export interface EtatCopieHorsSite {
+export function runDeCopie(nom: unknown): string | null;
+
+export function photosCouvertes(
+  artefacts: unknown[],
+  nomCopie: string | null,
+): boolean;
+
+export function artefactsSauvegarde(artefacts: unknown[]): Array<{
+  name: string;
+  created_at?: string;
+  expires_at?: string;
+}>;
+
+export function etatCopieHorsSite(
+  artefacts: unknown[],
+  maintenant: Date,
+  ageMaxHeures?: number,
+): {
   present: boolean;
   ageHeures: number | null;
   nom: string | null;
   expireLe: string | null;
   conforme: boolean;
-}
-
-export const PREFIXE_ARTEFACT: string;
-export function artefactsSauvegarde(artefacts: ArtefactSauvegarde[]): ArtefactSauvegarde[];
-export function etatCopieHorsSite(
-  artefacts: ArtefactSauvegarde[],
-  maintenant: Date,
-  ageMaxHeures?: number,
-): EtatCopieHorsSite;
+  photos: boolean;
+};

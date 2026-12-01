@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import type {
   CreerExtraData,
   ExtraRepository,
@@ -60,6 +60,32 @@ export class DrizzleExtraRepository implements ExtraRepository {
         .where(eq(extras.tenantId, tenantId))
         .orderBy(asc(extras.nom));
       return rows.map(versDomaine);
+    });
+  }
+
+  async listerPage(
+    tenantId: string,
+    options: { limit: number; offset: number },
+  ): Promise<Extra[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(extras)
+        .where(eq(extras.tenantId, tenantId))
+        .orderBy(asc(extras.nom), asc(extras.id))
+        .limit(Math.max(1, Math.trunc(options.limit)))
+        .offset(Math.max(0, Math.trunc(options.offset)));
+      return rows.map(versDomaine);
+    });
+  }
+
+  async compter(tenantId: string): Promise<number> {
+    return withTenant(tenantId, async (tx) => {
+      const [row] = await tx
+        .select({ total: count() })
+        .from(extras)
+        .where(eq(extras.tenantId, tenantId));
+      return Number(row?.total ?? 0);
     });
   }
 

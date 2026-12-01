@@ -1,5 +1,6 @@
 import { env } from "@/lib/env";
 import { logErreur, logInfo } from "@/lib/logger";
+import { executerCyclePlanifie } from "./contexte-requete";
 import { executerCycleIcs } from "./ics-sync";
 
 let timer: NodeJS.Timeout | null = null;
@@ -46,7 +47,9 @@ export function demarrerPlanificateurIcs(): void {
     if (!enCours) {
       enCours = true;
       try {
-        await executerCycleIcs();
+        // FR-021 : le cycle porte son propre identifiant de trace, comme une
+        // requête — ses lignes de journal restent corrélables entre elles.
+        await executerCyclePlanifie("sync-ota", () => executerCycleIcs());
       } catch (erreur) {
         logErreur("ics.scheduler.cycle", erreur);
       } finally {

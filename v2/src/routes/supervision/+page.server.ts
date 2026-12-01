@@ -4,6 +4,11 @@ import {
   listerVersionsApparence,
 } from "@/lib/server/apparence";
 import { lireSeuilsAlerte, ecrireSeuilsAlerte } from "@/lib/server/seuils-alerte";
+import { ecrireCadencesTaches } from "@/lib/server/cadences-taches";
+import {
+  ecrireReglesEscalade,
+  lireReglesEscalade,
+} from "@/lib/server/regles-escalade";
 import { logAudit } from "@/lib/server/audit";
 import { DrizzleSupervisionRepository } from "@/infrastructure/db/repositories/supervision-repository";
 import { DrizzleEvenementsStripeRepository } from "@/infrastructure/db/repositories/evenements-stripe-repository";
@@ -16,6 +21,7 @@ import {
 import {
   acquitterAlerte,
   canalAlerteConfigure,
+  envoyerAlerteTest,
   listerAlertes,
 } from "@/lib/server/alertes-exploitation";
 import {
@@ -40,6 +46,7 @@ export const load: PageServerLoad = async (event) => {
     taches,
     evenementsStripe,
     seuilsAlerte,
+    reglesEscalade,
   ] = await Promise.all([
     lireVersionPubliee(),
     listerVersionsApparence(5),
@@ -60,6 +67,10 @@ export const load: PageServerLoad = async (event) => {
       return [];
     }),
     lireSeuilsAlerte().catch(() => null),
+    lireReglesEscalade().catch((erreur) => {
+      logErreur("supervision.escalade", erreur);
+      return null;
+    }),
   ]);
 
   return {
@@ -101,7 +112,20 @@ export const load: PageServerLoad = async (event) => {
       publieLe: entree.publieLe,
     })),
     seuilsAlerte,
+    reglesEscalade: reglesEscalade
+      ? {
+          delaiPremiereReponseMinutes: reglesEscalade.delaiPremiereReponseMinutes,
+          motsClesUrgence: [...reglesEscalade.motsClesUrgence].join(", "),
+        }
+      : null,
     seuilsEtat: event.url.searchParams.get("seuils"),
+    escaladeEtat: event.url.searchParams.get("escalade"),
+    canalTest: event.url.searchParams.get("canal")
+      ? {
+          envoye: event.url.searchParams.get("canal") === "ok",
+          raison: event.url.searchParams.get("raison"),
+        }
+      : null,
   };
 };
 
@@ -158,6 +182,19 @@ export const actions = {
       const n = Number(valeur);
       return Number.isFinite(n) ? n : undefined;
     };
+    // FR-014 : cadences par tâche (`cadence.<nom>`), vide = retour au défaut.
+    const cadences: Record<string, number | null> = {};
+    for (const [cle, valeur] of donnees.entries()) {
+      if (!cle.startsWith("cadence.")) continue;
+      const nom = cle.slice("cadence.".length);
+      const texte = String(valeur).trim();
+      if (texte === "") {
+        cadences[nom] = null;
+        continue;
+      }
+      const n = Number(texte);
+      if (Number.isFinite(n) && n > 0) cadences[nom] = n;
+    }
     try {
       const seuils = await ecrireSeuilsAlerte({
         disqueGo: nombre("disqueGo"),
@@ -165,15 +202,71 @@ export const actions = {
         heartbeatBoxMinutes: nombre("heartbeatBoxMinutes"),
         notificationDelaiMinutes: nombre("notificationDelaiMinutes"),
       });
+      const cadencesEcrites = Object.keys(cadences).length
+        ? await ecrireCadencesTaches(cadences)
+        : null;
       await logAudit(event, {
         action: "supervision.seuils",
         cible: "seuils-alerte",
-        payload: { ...seuils },
+        payload: { ...seuils, cadences: cadencesEcrites },
       });
     } catch (erreur) {
       logErreur("supervision.seuils", erreur);
       redirect(303, "/supervision?seuils=echec");
     }
     redirect(303, "/supervision?seuils=ok");
+  },
+  /**
+   * FR-050 : règles d'escalade messagerie (délai de première réponse,
+   * mots-clés d'urgence), modifiables sans redéploiement comme les seuils.
+   */
+  escalade: async (event) => {
+    requireSuperAdmin(event);
+    const donnees = await event.request.formData();
+    const delaiBrut = String(donnees.get("delaiPremiereReponseMinutes") ?? "").trim();
+    const motsBruts = String(donnees.get("motsClesUrgence") ?? "");
+    const delai = Number(delaiBrut);
+    try {
+      await ecrireReglesEscalade({
+        ...(delaiBrut !== "" && Number.isFinite(delai)
+          ? { delaiPremiereReponseMinutes: delai }
+          : {}),
+        ...(motsBruts.trim() !== "" ? { motsClesUrgence: motsBruts } : {}),
+      });
+      await logAudit(event, {
+        action: "supervision.escalade",
+        cible: "regles-escalade",
+        payload: { delaiPremiereReponseMinutes: delaiBrut, motsClesUrgence: motsBruts },
+      });
+    } catch (erreur) {
+      logErreur("supervision.escalade", erreur);
+      redirect(303, "/supervision?escalade=echec");
+    }
+    redirect(303, "/supervision?escalade=ok");
+  },
+  /**
+   * FR-003 : teste le canal d'alerte sortant. Envoie un message de test sur
+   * le canal configuré et renvoie le résultat — la preuve de réception
+   * reste humaine (regarder la boîte), mais un envoi en échec est visible.
+   */
+  testerCanal: async (event) => {
+    const session = requireSuperAdmin(event);
+    const resultat = await envoyerAlerteTest();
+    await logAudit(event, {
+      action: "supervision.tester_canal",
+      cible: "canal-alerte",
+      payload: {
+        envoye: resultat.envoye,
+        raison: resultat.raison ?? null,
+        par: session.user.email,
+      },
+    }).catch((erreur) => logErreur("supervision.testerCanal.audit", erreur));
+    const parametres = new URLSearchParams({
+      canal: resultat.envoye ? "ok" : "echec",
+    });
+    if (!resultat.envoye && resultat.raison) {
+      parametres.set("raison", resultat.raison.slice(0, 200));
+    }
+    redirect(303, `/supervision?${parametres.toString()}`);
   },
 } satisfies Actions;

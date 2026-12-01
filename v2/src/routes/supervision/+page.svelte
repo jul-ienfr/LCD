@@ -90,6 +90,31 @@
         </p>
       {/if}
     </div>
+    <!-- FR-003 : le canal d'alerte doit être testable, avec preuve de réception. -->
+    <form
+      method="POST"
+      action="?/testerCanal"
+      class="flex flex-wrap items-center gap-2"
+    >
+      <button class="ui-bouton ui-bouton--discret" type="submit">
+        Tester le canal d’alerte
+      </button>
+      <span class="text-xs text-encre-faine">
+        Envoie un message de test à <code>ALERTE_EMAIL</code> et consigne le
+        résultat.
+      </span>
+    </form>
+    {#if data.canalTest}
+      <p
+        class="ui-carte text-sm"
+        role={data.canalTest.envoye ? "status" : "alert"}
+        class:ui-alerte--danger={!data.canalTest.envoye}
+      >
+        {data.canalTest.envoye
+          ? "Message de test envoyé : vérifiez la boîte du destinataire."
+          : `Envoi impossible : ${data.canalTest.raison ?? "canal non configuré"}.`}
+      </p>
+    {/if}
     {#if data.alertes.length === 0}
       <p class="ui-carte text-sm text-encre-douce">
         Aucune alerte ouverte. Les tâches planifiées, le disque, le
@@ -274,7 +299,9 @@
           {#each data.taches as tache (tache.nom)}
             <tr class="border-b border-bordure last:border-0">
               <td class="p-4">
-                <span class="font-medium">{tache.libelle}</span>
+                <a class="font-medium underline" href={`/supervision/taches/${tache.nom}`}>
+                  {tache.libelle}
+                </a>
                 {#if tache.critique}
                   <span class="ui-badge ml-2">critique</span>
                 {/if}
@@ -566,9 +593,84 @@
           value={data.seuilsAlerte?.notificationDelaiMinutes ?? ""}
         />
       </label>
+      <div class="md:col-span-4 space-y-2 border-t border-bordure pt-3">
+        <p class="text-sm font-medium">Cadences des tâches (minutes)</p>
+        <p class="text-xs text-encre-faine">
+          Vide = cadence du référentiel. Une cadence modifiée change aussi le
+          seuil d’absence (2× la cadence).
+        </p>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {#each data.taches as tache (tache.nom)}
+            <label class="space-y-1 text-sm">
+              <span class="text-xs text-encre-douce">{tache.libelle}</span>
+              <input
+                class="ui-champ"
+                type="number"
+                name={`cadence.${tache.nom}`}
+                min="1"
+                max="43200"
+                step="1"
+                value={tache.cadenceMinutes}
+              />
+            </label>
+          {/each}
+        </div>
+      </div>
       <div class="md:col-span-4">
         <button class="ui-bouton ui-bouton--primaire" type="submit">
           Enregistrer les seuils
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="ui-carte space-y-3" aria-labelledby="escalade-titre">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="escalade-titre" class="text-lg font-semibold">
+        Escalade messagerie
+      </h2>
+      <p class="text-xs text-encre-faine">
+        FR-050 · appliquées au prochain contrôle, sans redéploiement.
+      </p>
+    </div>
+    {#if data.escaladeEtat === "ok"}
+      <p class="ui-alerte ui-alerte--succes" role="status">
+        Règles d’escalade enregistrées.
+      </p>
+    {:else if data.escaladeEtat === "echec"}
+      <p class="ui-alerte ui-alerte--danger" role="alert">
+        Enregistrement impossible. Vérifier les journaux.
+      </p>
+    {/if}
+    <form method="POST" action="?/escalade" class="grid gap-3 md:grid-cols-4">
+      <label class="space-y-1 text-sm">
+        <span class="font-medium">Délai de première réponse (minutes)</span>
+        <input
+          class="ui-champ"
+          type="number"
+          name="delaiPremiereReponseMinutes"
+          min="0"
+          max="525600"
+          step="1"
+          value={data.reglesEscalade?.delaiPremiereReponseMinutes ?? ""}
+        />
+        <span class="text-xs text-encre-faine">0 = règle désactivée.</span>
+      </label>
+      <label class="space-y-1 text-sm md:col-span-3">
+        <span class="font-medium">Mots-clés d’urgence</span>
+        <input
+          class="ui-champ"
+          type="text"
+          name="motsClesUrgence"
+          value={data.reglesEscalade?.motsClesUrgence ?? ""}
+        />
+        <span class="text-xs text-encre-faine">
+          Séparés par des virgules ; comparaison insensible à la casse et aux accents.
+        </span>
+      </label>
+      <div class="md:col-span-4">
+        <button class="ui-bouton ui-bouton--primaire" type="submit">
+          Enregistrer les règles d’escalade
         </button>
       </div>
     </form>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ActionData, PageData } from "./$types";
+  import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
@@ -65,19 +66,24 @@
       </span>
     </div>
 
-    <form method="POST" action="?/basculer">
-      {#if data.active}
-        <input name="actif" type="hidden" value="false" />
-        <button class="ui-bouton ui-bouton--secondaire" type="submit">
-          Désactiver l'intégration
-        </button>
-      {:else}
+    {#if data.active}
+      <ConfirmationAction
+        action="basculer"
+        jeton="desactiver"
+        cible="nuki"
+        champs={{ actif: "false" }}
+        classe="ui-bouton ui-bouton--secondaire"
+        langue="fr"
+        libelle="Désactiver l'intégration"
+      />
+    {:else}
+      <form method="POST" action="?/basculer">
         <input name="actif" type="hidden" value="true" />
         <button class="ui-bouton ui-bouton--primaire" type="submit">
           Activer l'intégration
         </button>
-      {/if}
-    </form>
+      </form>
+    {/if}
   </section>
 
   <section class="ui-carte space-y-3">

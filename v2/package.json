@@ -49,6 +49,7 @@
     "db:seed-demo": "node --env-file-if-exists=.env.local scripts/seed-demo.mjs",
     "db:nettoyer-recette": "node scripts/nettoyer-donnees-recette.mjs",
     "db:backup": "node scripts/backup.mjs",
+    "db:archiver-photos": "node scripts/archiver-photos.mjs",
     "db:restore-test": "node scripts/restore-test.mjs",
     "db:verifier-hors-site": "node scripts/verifier-sauvegarde-externe.mjs",
     "db:purge-blobs": "tsx --env-file-if-exists=.env.local scripts/purger-blobs.ts",

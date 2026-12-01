@@ -123,6 +123,8 @@ export interface EntreeJournalApplicatif {
 export interface FiltresJournaux {
   niveau?: "info" | "error";
   recherche?: string;
+  /** FR-021 : toutes les lignes d'une même requête (identifiant exact). */
+  requestId?: string;
   limite?: number;
 }
 
@@ -137,6 +139,12 @@ export async function listerJournaux(
   const conditions: SQL[] = [];
   if (filtres.niveau) {
     conditions.push(eq(journauxApplicatifs.niveau, filtres.niveau));
+  }
+  // FR-021 : l'identifiant de requête est un filtre exact — la page de
+  // supervision des tâches y renvoie pour retrouver les lignes d'une exécution.
+  const requestId = filtres.requestId?.trim();
+  if (requestId) {
+    conditions.push(eq(journauxApplicatifs.requestId, requestId.slice(0, 64)));
   }
   const recherche = filtres.recherche?.trim();
   if (recherche) {

@@ -58,6 +58,13 @@
       <button class="ui-bouton ui-bouton--primaire" type="submit">
         Filtrer
       </button>
+      {#if data.filtres.requestId}
+        <p class="w-full text-sm text-encre-douce">
+          Filtre actif : requête <code class="font-mono">{data.filtres.requestId}</code>
+          · <a class="underline" href="/supervision/journaux">retirer</a>
+        </p>
+        <input type="hidden" name="requestId" value={data.filtres.requestId} />
+      {/if}
     </form>
 
     <p class="text-sm text-encre-douce">

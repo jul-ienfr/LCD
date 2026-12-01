@@ -1,7 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  fichiersDe,
+  horodatage,
+  manifestePhotos,
+} from "../../scripts/archiver-photos.mjs";
 import { construirePreuve } from "../../scripts/preuve-photos.mjs";
 
 /**
@@ -93,5 +99,49 @@ describe("branchement de la sauvegarde photos (FR-007)", () => {
     expect(DOC).toContain("FR-007");
     expect(DOC).toContain("photos-<horodatage>.json");
     expect(DOC).toContain("sauvegarde-photos.test.ts");
+  });
+});
+
+describe("archive photos du workflow de sauvegarde (FR-007)", () => {
+  it("produit un horodatage triable", () => {
+    expect(horodatage(new Date("2026-11-24T03:15:00.000Z"))).toBe(
+      "20261124-031500",
+    );
+  });
+
+  it("inventorie les fichiers en chemins relatifs POSIX", () => {
+    const racine = mkdtempSync(join(tmpdir(), "lcd-photos-"));
+    try {
+      mkdirSync(join(racine, "logements", "log-1"), { recursive: true });
+      writeFileSync(join(racine, "a.jpg"), "a");
+      writeFileSync(join(racine, "logements", "log-1", "b.webp"), "b");
+      expect(fichiersDe(racine)).toEqual(["a.jpg", "logements/log-1/b.webp"]);
+      expect(fichiersDe(join(racine, "absent"))).toEqual([]);
+    } finally {
+      rmSync(racine, { recursive: true, force: true });
+    }
+  });
+
+  it("marque complet quand l'archive contient tous les fichiers", () => {
+    const manifeste = manifestePhotos({
+      archive: "photos-20261124-031500.tar.gz",
+      sha256: "b".repeat(64),
+      fichiersVivants: 2,
+      fichiersArchives: 2,
+      octets: 12,
+    });
+    expect(manifeste).toMatchObject({ fichiers: 2, fichiersArchive: 2, complet: true });
+    expect(manifeste.prisLe).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("marque incomplet quand un fichier manque dans l'archive", () => {
+    const manifeste = manifestePhotos({
+      archive: "photos-20261124-031500.tar.gz",
+      sha256: "b".repeat(64),
+      fichiersVivants: 2,
+      fichiersArchives: 1,
+      octets: 12,
+    });
+    expect(manifeste.complet).toBe(false);
   });
 });

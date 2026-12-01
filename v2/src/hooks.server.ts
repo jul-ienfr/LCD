@@ -14,6 +14,11 @@ import { demarrerPlanificateurIcs } from "@/lib/server/ics-scheduler";
 import { brancherPersistanceJournaux } from "@/lib/server/journaux";
 import { demarrerPlanificateurExploitation } from "@/lib/server/planificateur-exploitation";
 import { genererRequestId } from "@/lib/server/logger";
+import {
+  brancherContexteJournal,
+  enrichirContexte,
+  executerAvecContexte,
+} from "@/lib/server/contexte-requete";
 import { logErreur } from "@/lib/logger";
 import { COOKIE_LANGUE, langueRequete } from "@/lib/server/langue";
 import { cachePublic, enteteCacheHtml } from "@/lib/server/cache-http";
@@ -173,25 +178,31 @@ export const init = async () => {
   // démarrage des planificateurs — leurs lignes de démarrage doivent déjà
   // être consultables depuis la supervision.
   brancherPersistanceJournaux();
+  // FR-021 : chaque ligne de journal (stdout + table) porte l'identifiant de
+  // la requête qui l'a produite, sans que les appelants le répètent.
+  brancherContexteJournal();
   demarrerPlanificateurIcs();
   demarrerPlanificateurFournisseurs();
   demarrerPlanificateurExploitation();
 };
 
-export const handle: Handle = async ({ event, resolve }) => {
-  // Identifiant de requête (FR-021) : posé sur chaque requête serveur,
-  // renvoyé en en-tête, journalisé avec chaque erreur et affiché sur la
-  // page d'erreur. Un client peut le citer pour retrouver l'incident.
-  const requestId =
-    event.request.headers.get("x-request-id")?.slice(0, 64) ||
-    genererRequestId();
-  event.locals.requestId = requestId;
+const traiterRequete: Handle = async ({ event, resolve }) => {
+  const requestId = event.locals.requestId;
 
   if (!building && !estRessource(event.url.pathname)) {
     const session = await auth.api.getSession({
       headers: event.request.headers,
     });
     event.locals.session = session as App.Locals["session"];
+    // FR-021 : une fois la session connue, le contexte ambiant porte aussi le
+    // tenant et l'acteur — les lignes de journal de la requête les ont sans
+    // les répéter à chaque appel.
+    if (event.locals.session) {
+      enrichirContexte({
+        tenantId: event.locals.session.user.tenantId,
+        acteur: event.locals.session.user.id,
+      });
+    }
   }
 
   // FR-017 : mode maintenance global. La suspension précède tout routage :
@@ -370,6 +381,28 @@ export const handle: Handle = async ({ event, resolve }) => {
       statusText: reponse.statusText,
       headers: entetes,
     },
+  );
+};
+
+export const handle: Handle = ({ event, resolve }) => {
+  // Identifiant de requête (FR-021) : posé sur chaque requête serveur,
+  // renvoyé en en-tête, journalisé avec chaque erreur et affiché sur la
+  // page d'erreur. Un client peut le citer pour retrouver l'incident.
+  const requestId =
+    event.request.headers.get("x-request-id")?.slice(0, 64) ||
+    genererRequestId();
+  event.locals.requestId = requestId;
+
+  // FR-021 : tout ce que la requête déclenche — pages staff, actions de
+  // formulaire, crons, API — s'exécute dans ce contexte. Les lignes de
+  // journal et le journal d'exécution des tâches l'y lisent sans le répéter.
+  return executerAvecContexte(
+    {
+      requestId,
+      chemin: event.url.pathname,
+      methode: event.request.method,
+    },
+    () => traiterRequete({ event, resolve }),
   );
 };
 

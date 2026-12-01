@@ -120,3 +120,34 @@ describe("vérification automatique branchée (FR-008)", () => {
     expect(DOC).toContain("rtoConforme");
   });
 });
+
+describe("vérification hebdomadaire automatisée en CI (FR-008/FR-009)", () => {
+  const WORKFLOW = lire("..", ".github", "workflows", "v2-verif-restauration.yml");
+
+  it("tourne chaque dimanche à 04:30, hors du VPS", () => {
+    expect(WORKFLOW).toContain('cron: "30 4 * * 0"');
+    expect(WORKFLOW).toContain("runs-on: ubuntu-latest");
+    expect(WORKFLOW).toContain("bash scripts/verifier-restauration.sh");
+  });
+
+  it("prouve la restauration sur une base jetable et publie la preuve", () => {
+    expect(WORKFLOW).toContain("postgres:18-alpine");
+    expect(WORKFLOW).toContain("docker rm -f lcd-restauration");
+    expect(WORKFLOW).toContain("preuve-restauration-${{ github.run_id }}");
+    expect(WORKFLOW).toContain("v2/preuves/restauration-*.json");
+  });
+
+  it("applique les objectifs RTO/RPO et alerte en cas d'échec", () => {
+    expect(WORKFLOW).toContain('RTO_MAX_MINUTES: "30"');
+    expect(WORKFLOW).toContain('RPO_MAX_HEURES: "24"');
+    expect(WORKFLOW).toContain("if: failure()");
+    expect(WORKFLOW).toContain("secrets.ALERTE_WEBHOOK_URL");
+  });
+
+  it("journalise l'exécution comme une tâche planifiée (FR-001)", () => {
+    expect(VERIF).toContain("journaliser-tache.mjs");
+    expect(VERIF).toContain("--tache restauration-controle");
+    expect(VERIF).toContain("journaliser erreur");
+    expect(VERIF).toContain("journaliser ok");
+  });
+});

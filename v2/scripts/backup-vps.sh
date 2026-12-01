@@ -37,11 +37,28 @@ alerter() {
 
 on_error() {
   alerter "Sauvegarde VPS échouée (ligne ${1}). Voir /var/log/lcd-backup.log."
+  journaliser erreur "Échec ligne ${1} (voir /var/log/lcd-backup.log)."
 }
 trap 'on_error $LINENO' ERR
 
 mkdir -p backups
 horodatage="$(date -u +%Y%m%d-%H%M%S)"
+debut="$(date -u +%FT%TZ)"
+# FR-001 : la sauvegarde n'est pas une route cron ; elle journalise son
+# exécution (début, fin, statut, compteurs) pour que le contrôle d'absence
+# la voie. Une journalisation impossible ne fait jamais échouer la sauvegarde.
+journaliser() {
+  local statut="$1"
+  local erreur="${2:-}"
+  local compteurs="${3:-}"
+  node scripts/journaliser-tache.mjs \
+    --tache sauvegarde \
+    --statut "${statut}" \
+    --debut "${debut}" \
+    --fin "$(date -u +%FT%TZ)" \
+    --compteurs "${compteurs}" \
+    --erreur "${erreur}" >/dev/null 2>&1 || true
+}
 
 cle="${BACKUP_ENCRYPTION_KEY:-}"
 if [ -z "${cle}" ] && grep -q '^BACKUP_ENCRYPTION_KEY=' .env.prod; then
@@ -100,11 +117,13 @@ if ! node scripts/preuve-photos.mjs \
   --archives "${fichiers_archives}" \
   --octets "${octets_vivants:-0}" > "${archive}.json"; then
   alerter "Archive photos incomplète : ${fichiers_archives}/${fichiers_vivants} fichiers."
+  journaliser erreur "Archive photos incomplète : ${fichiers_archives}/${fichiers_vivants} fichiers."
   exit 1
 fi
 
 if [ "${complet}" != "true" ]; then
   alerter "Archive photos incomplète : ${fichiers_archives}/${fichiers_vivants} fichiers."
+  journaliser erreur "Archive photos incomplète : ${fichiers_archives}/${fichiers_vivants} fichiers."
   exit 1
 fi
 
@@ -121,3 +140,6 @@ find backups \( -name 'lcd-*.sql.gz.sha256' -o -name 'lcd-*.sql.gz.enc.sha256' -
 
 echo "Sauvegarde : ${fichier}"
 echo "Photos : ${archive_finale} (${fichiers_vivants} fichiers, complet=${complet})"
+
+# FR-001 : trace de l'exécution réussie, avec les compteurs qui la prouvent.
+journaliser ok "" "{\"fichiersPhotos\":${fichiers_vivants},\"octetsPhotos\":${octets_vivants:-0}}"

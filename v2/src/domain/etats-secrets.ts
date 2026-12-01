@@ -19,11 +19,21 @@ export interface ConfigSecrets {
   s3Endpoint: string;
   s3CleConfiguree: boolean;
   cronSecretConfigure: boolean;
-  relanceAutoActivee: boolean;
+  /** Ancien champ dédié : désormais couvert par `interrupteurs`. */
+  relanceAutoActivee?: boolean;
   sentryDsnConfigure: boolean;
   metricsTokenConfigure: boolean;
   boxRuntimeConfigure: boolean;
   superAdminEmails: string;
+  /**
+   * Interrupteurs d'environnement (`*_ENABLED`) et leur état (FR-013).
+   * Absent = interrupteur non fourni à l'appelant, donc éteint.
+   */
+  interrupteurs?: Record<string, boolean>;
+  /** Sauvegarde chiffrée (FR-006/FR-012) : clé de chiffrement présente. */
+  backupEncryptionConfiguree?: boolean;
+  /** Copie hors-site de la sauvegarde (FR-006, T-13) : cible renseignée. */
+  offsiteCibleConfiguree?: boolean;
 }
 
 export type EtatSecret =
@@ -169,13 +179,6 @@ export function etatSecrets(config: ConfigSecrets): ItemSecret[] {
       : "Crons HTTP non authentifiés.",
   });
   items.push({
-    cle: "RELANCE_AUTO_ENABLED",
-    etat: config.relanceAutoActivee ? "configure" : "absent",
-    note: config.relanceAutoActivee
-      ? "Relances automatiques quotidiennes actives."
-      : "Relances manuelles uniquement.",
-  });
-  items.push({
     cle: "SENTRY_DSN",
     etat: config.sentryDsnConfigure ? "configure" : "absent",
     note: config.sentryDsnConfigure
@@ -204,7 +207,94 @@ export function etatSecrets(config: ConfigSecrets): ItemSecret[] {
       : "Seul le rôle `super_admin` ouvre la supervision.",
   });
 
+  items.push({
+    cle: "BACKUP_ENCRYPTION_KEY",
+    etat: config.backupEncryptionConfiguree ? "configure" : "alerte",
+    note: config.backupEncryptionConfiguree
+      ? "Sauvegarde chiffrée avant copie hors du serveur."
+      : "Sauvegarde non chiffrée : à renseigner avant la mise en production.",
+  });
+
+  items.push({
+    cle: "OFFSITE_CIBLE",
+    etat: config.offsiteCibleConfiguree ? "configure" : "absent",
+    note: config.offsiteCibleConfiguree
+      ? "Copie hors-site automatique active."
+      : "Copie hors-site inactive : la sauvegarde reste sur le serveur.",
+  });
+
+  items.push(...etatInterrupteurs(config.interrupteurs ?? {}));
+
   return items;
+}
+
+/**
+ * Interrupteurs d'environnement exposés à l'exploitation (FR-013).
+ *
+ * Chaque interrupteur du schéma env est listé ici avec son libellé et son
+ * défaut : un interrupteur allumé est « configuré », un interrupteur éteint
+ * est « absent » (il désactive une fonction, ce n'est pas une panne). La liste
+ * est verrouillée par un test qui relit `src/lib/env.ts` : ajouter un
+ * interrupteur sans le déclarer ici fait échouer la CI.
+ */
+export const INTERRUPTEURS_ENV: ReadonlyArray<{
+  cle: string;
+  libelle: string;
+  defautActif: boolean;
+}> = [
+  {
+    cle: "EMAIL_ENABLED",
+    libelle: "Emails transactionnels",
+    defautActif: true,
+  },
+  { cle: "SMS_ENABLED", libelle: "SMS transactionnels", defautActif: false },
+  { cle: "WHATSAPP_ENABLED", libelle: "WhatsApp Business", defautActif: false },
+  { cle: "TRADUCTION_ENABLED", libelle: "Traduction des fils", defautActif: false },
+  {
+    cle: "VERIF_TACHES_ENABLED",
+    libelle: "Contrôle d'absence des tâches",
+    defautActif: true,
+  },
+  {
+    cle: "JOURNAUX_PERSISTANCE_ENABLED",
+    libelle: "Persistance des journaux applicatifs",
+    defautActif: true,
+  },
+  {
+    cle: "ICS_SCHEDULER_ENABLED",
+    libelle: "Planificateur ICS interne",
+    defautActif: false,
+  },
+  {
+    cle: "FOURNISSEUR_SYNC_ENABLED",
+    libelle: "Planificateur fournisseurs interne",
+    defautActif: false,
+  },
+  { cle: "RELANCE_AUTO_ENABLED", libelle: "Relances automatiques", defautActif: false },
+  { cle: "ENQUIRY_ENABLED", libelle: "Formulaire de demande de séjour", defautActif: false },
+  {
+    cle: "MESSAGES_AUTO_ENABLED",
+    libelle: "Messages de séjour automatiques",
+    defautActif: false,
+  },
+  {
+    cle: "PRICING_IMPORT_ENABLED",
+    libelle: "Import des recommandations de prix",
+    defautActif: false,
+  },
+];
+
+export function etatInterrupteurs(
+  valeurs: Record<string, boolean>,
+): ItemSecret[] {
+  return INTERRUPTEURS_ENV.map((interrupteur) => {
+    const actif = valeurs[interrupteur.cle] ?? interrupteur.defautActif;
+    return {
+      cle: interrupteur.cle,
+      etat: actif ? "configure" : "absent",
+      note: `${interrupteur.libelle} : ${actif ? "activé" : "désactivé"}.`,
+    };
+  });
 }
 
 export function compteParEtat(items: ItemSecret[]): Record<EtatSecret, number> {

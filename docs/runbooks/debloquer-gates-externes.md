@@ -1,9 +1,16 @@
-# Débloquer les tâches externes (état 2026-11-10)
+# Débloquer les tâches externes (état 2026-12-01)
 
 Le code de la v2 est à parité sur tout ce qui est exécutable sans comptes
 externes. Les tâches encore ouvertes dans
 `specs/002-parite-lodgify/tasks.md` demandent un accès, un contrat ou une
 signature. Ce runbook liste l'entrée exacte nécessaire et la preuve attendue.
+
+Chaque contrat de fournisseur a **deux niveaux** : un contrat de forme qui
+tourne à chaque `npm test` sans aucune clé (mapping, pagination, lots,
+vérification de webhook, rafraîchissement de jeton), et une partie *sandbox*
+qui ne s'exécute que sur `SANDBOX_TESTS=1`. Sans clé, la partie sandbox est
+sautée — jamais simulée, jamais verte à tort. Il ne reste donc, pour ces
+tâches, que le run réel.
 
 ## 1. Distribution temps réel — Beds24 / Channex
 
@@ -44,7 +51,7 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 
 Preuve attendue : une réservation directe payée de bout en bout sur un domaine
 de test, webhook signé rejoué sans doublon, puis
-`npx playwright test e2e/paiement.spec.ts --project=js`.
+`npx playwright test e2e/reservation-directe-paiement.spec.ts --project=js`.
 
 ## 3. Inbox — IMAP / OTA / WhatsApp
 

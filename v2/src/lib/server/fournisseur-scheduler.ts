@@ -1,5 +1,6 @@
 import { env } from "@/lib/env";
 import { logErreur, logInfo } from "@/lib/logger";
+import { executerCyclePlanifie } from "./contexte-requete";
 import { executerReconciliationFournisseurs } from "./fournisseur-reconciliation";
 import { traiterDemandesSync } from "./fournisseur-outbox";
 import { executerCycleFournisseurs } from "./fournisseur-sync";
@@ -51,21 +52,23 @@ export function demarrerPlanificateurFournisseurs(): void {
     if (!enCours) {
       enCours = true;
       try {
-        const demandes = await traiterDemandesSync({ limite: 20 });
-        if (demandes.total > 0) {
-          logInfo("fournisseur.scheduler.demandes", { ...demandes });
-        }
-        // FR-025 : la file durable est drainée à chaque tick, même si la
-        // minuterie accélératrice a été perdue par un redémarrage.
-        const jobs = await drainerJobsOutbox({ limite: 20 });
-        if (jobs.reclames > 0) {
-          logInfo("fournisseur.scheduler.jobs-outbox", { ...jobs });
-        }
-        if (Date.now() >= prochaineExecution) {
-          await executerCycleFournisseurs();
-          prochaineExecution =
-            Date.now() + env.FOURNISSEUR_SYNC_INTERVAL_MINUTES * 60_000;
-        }
+        await executerCyclePlanifie("fournisseur", async () => {
+          const demandes = await traiterDemandesSync({ limite: 20 });
+          if (demandes.total > 0) {
+            logInfo("fournisseur.scheduler.demandes", { ...demandes });
+          }
+          // FR-025 : la file durable est drainée à chaque tick, même si la
+          // minuterie accélératrice a été perdue par un redémarrage.
+          const jobs = await drainerJobsOutbox({ limite: 20 });
+          if (jobs.reclames > 0) {
+            logInfo("fournisseur.scheduler.jobs-outbox", { ...jobs });
+          }
+          if (Date.now() >= prochaineExecution) {
+            await executerCycleFournisseurs();
+            prochaineExecution =
+              Date.now() + env.FOURNISSEUR_SYNC_INTERVAL_MINUTES * 60_000;
+          }
+        });
       } catch (erreur) {
         logErreur("fournisseur.scheduler.cycle", erreur);
       } finally {
@@ -87,7 +90,10 @@ export function demarrerPlanificateurFournisseurs(): void {
   const boucleReconciliation = async () => {
     if (arret) return;
     try {
-      const resultat = await executerReconciliationFournisseurs();
+      const resultat = await executerCyclePlanifie(
+        "reconcile-fournisseurs",
+        () => executerReconciliationFournisseurs(),
+      );
       logInfo("fournisseur.scheduler.reconciliation", {
         total: resultat.total,
         avecEcarts: resultat.avecEcarts,

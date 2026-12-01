@@ -33,6 +33,19 @@ export class ExtraRepositoryMemoire implements ExtraRepository {
     return this.rows.filter((e) => e.tenantId === tenantId);
   }
 
+  async listerPage(
+    tenantId: string,
+    options: { limit: number; offset: number },
+  ): Promise<Extra[]> {
+    return [...(await this.listerTous(tenantId))]
+      .sort((a, b) => a.nom.localeCompare(b.nom))
+      .slice(options.offset, options.offset + options.limit);
+  }
+
+  async compter(tenantId: string): Promise<number> {
+    return this.rows.filter((e) => e.tenantId === tenantId).length;
+  }
+
   async trouverParId(tenantId: string, id: string): Promise<Extra | null> {
     return (
       this.rows.find((e) => e.tenantId === tenantId && e.id === id) ?? null

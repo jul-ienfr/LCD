@@ -20,6 +20,9 @@ export const load: PageServerLoad = async (event) => {
     ? (niveauBrut as "info" | "error")
     : undefined;
   const recherche = event.url.searchParams.get("q")?.trim() ?? "";
+  // FR-021 : un lien depuis le journal d'exécution d'une tâche cible toutes
+  // les lignes d'une même requête, sans dépendre d'une recherche textuelle.
+  const requestId = event.url.searchParams.get("requestId")?.trim() ?? "";
 
   let entrees: EntreeJournalApplicatif[] = [];
   let indisponible = false;
@@ -27,6 +30,7 @@ export const load: PageServerLoad = async (event) => {
     entrees = await listerJournaux({
       niveau,
       recherche: recherche || undefined,
+      requestId: requestId || undefined,
       limite: 200,
     });
   } catch (erreur) {
@@ -45,6 +49,6 @@ export const load: PageServerLoad = async (event) => {
       contexteTexte: JSON.stringify(entree.contexte, null, 2),
     })),
     indisponible,
-    filtres: { niveau: niveau ?? "", q: recherche },
+    filtres: { niveau: niveau ?? "", q: recherche, requestId },
   };
 };

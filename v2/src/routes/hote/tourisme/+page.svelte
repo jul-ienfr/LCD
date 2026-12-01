@@ -1,5 +1,6 @@
 <script lang="ts">
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
+  import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
   import { traductionsTourisme } from "@/lib/i18n-tourisme";
   import type { ActionData, PageData } from "./$types";
   import { traductionsNavigation } from "@/lib/i18n-nav";
@@ -79,10 +80,14 @@
                 </td>
                 <td>
                   {#if lieu.actif}
-                    <form method="POST" action="?/desactiver">
-                      <input name="slug" type="hidden" value={lieu.slug} />
-                      <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">{t.desactiver}</button>
-                    </form>
+                    <ConfirmationAction
+                      action="desactiver"
+                      cible={lieu.slug}
+                      champs={{ slug: lieu.slug }}
+                      classe="ui-bouton ui-bouton--secondaire ui-bouton--petit"
+                      langue={data.langue}
+                      libelle={t.desactiver}
+                    />
                   {:else}
                     <span class="text-xs text-encre-faine">{t.reactiverHint}</span>
                   {/if}

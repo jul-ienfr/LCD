@@ -3,7 +3,7 @@
 ```text
 Statut : ACTIF
 Propriétaire : fondateur
-Dernière vérification : 2026-11-23
+Dernière vérification : 2026-12-01
 Remplace / remplacé par : —
 Source de vérité : code et tests (commandes citées)
 ```
@@ -562,3 +562,7 @@ Source de vérité : code et tests (commandes citées)
 - **RESTAURATION VÉRIFIÉE ET RTO/RPO PROUVÉS 2026-11-24 (spec 006, FR-008/FR-009)** : chaque dimanche, `scripts/verifier-restauration.sh` restaure la dernière sauvegarde dans une base jetable et écrit une preuve datée conservée 90 jours, succès comme échec. La preuve mesure la durée réelle (RTO < 30 min), l'âge de la sauvegarde restaurée (RPO < 24 h) et les compare aux seuils ; tout dépassement ou échec alerte le canal d'exploitation. Preuve : `tests/ops/verification-restauration.test.ts`.
 
 - **RETOUR ARRIÈRE AUTOMATIQUE 2026-11-24 (spec 006, FR-010)** : un déploiement dont `/api/health`, `/api/ready` ou l'accès HTTPS public échoue revient seul à la version précédente (`revenir.sh --sans-sauvegarde`) et alerte avec le motif. Le déploiement sort en erreur, et l'alerte dit explicitement si le retour arrière a échoué ou si la version précédente était identique. Preuve : `tests/ops/retour-arriere-deploiement.test.ts`.
+
+- **JOURNAL DES TÂCHES, RÉGLAGES ET CANAL TESTABLE 2026-12-01 (spec 006, FR-001/003/012/013/014/021/050)** : le journal d'exécution est consultable sans SSH (`/supervision/taches/[nom]`, 50 dernières exécutions avec durée, statut, déclencheur, compteurs, erreur), et les tâches hors HTTP (`sauvegarde`, `restauration-controle`) y entrent via `/api/cron/journaliser-tache` — donc dans le contrôle d'absence. Les cadences par tâche et les règles d'escalade se règlent depuis `/supervision` sans redéploiement ; le canal d'alerte se teste en un clic avec résultat visible. `/secrets` montre chaque interrupteur `*_ENABLED` du schéma env, et un test refuse l'écart entre les deux listes. Preuves : `tests/lib/server/cadences-regles.test.ts`, `tests/lib/server/briques-supervision.test.ts`, `tests/routes/journaliser-tache.test.ts`, `e2e/super-admin.spec.ts`.
+
+- **CONNEXION RÉPARÉE ET CONTRATS BEDS24 EXÉCUTABLES 2026-12-01** : la connexion par mot de passe répondait 500 en production depuis l'ajout du lien magique (action `default` + action nommée sur `/login`) ; c'est corrigé et une garde statique empêche le retour (`tests/routes/actions-formulaires.test.ts`). Les contrats Beds24 ARI et réservations/webhook annoncés par le runbook existent maintenant et tournent sans clé ; seule la partie sandbox attend les identifiants. Le channel manager est prouvé de bout en bout en e2e (lien signé, flux ICS, jeton falsifié refusé) en `js` et `sans-js`.

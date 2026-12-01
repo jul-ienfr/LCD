@@ -3533,6 +3533,9 @@ export const executionsTaches = pgTable(
       .notNull()
       .default({}),
     erreur: text("erreur"),
+    // FR-021 : identifiant de requête du déclencheur (cron, script, bouton) ;
+    // NULL pour le planificateur in-process, qui n'a pas de requête d'origine.
+    requestId: text("request_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

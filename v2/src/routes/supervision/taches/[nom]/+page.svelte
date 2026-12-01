@@ -1,0 +1,182 @@
+<script lang="ts">
+  import NavSuperAdmin from "@/lib/components/nav-super-admin.svelte";
+  import type { PageData } from "./$types";
+
+  let { data }: { data: PageData } = $props();
+
+  const libelleEtat: Record<string, string> = {
+    ok: "OK",
+    retard: "En retard",
+    erreur: "En échec",
+    jamais: "Jamais exécutée",
+  };
+
+  const libelleStatut: Record<string, string> = {
+    en_cours: "En cours",
+    ok: "OK",
+    ignore: "Ignoré",
+    erreur: "En échec",
+  };
+
+  const dateHeure = new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "short",
+    timeStyle: "medium",
+  });
+
+  function ageTexte(minutes: number | null): string {
+    if (minutes === null) return "—";
+    if (minutes < 60) return `il y a ${minutes} min`;
+    const heures = Math.floor(minutes / 60);
+    if (heures < 48) return `il y a ${heures} h`;
+    return `il y a ${Math.floor(heures / 24)} j`;
+  }
+
+  function dureeTexte(debut: string, fin: string | null): string {
+    if (!fin) return "—";
+    const ms = new Date(fin).getTime() - new Date(debut).getTime();
+    if (!Number.isFinite(ms) || ms < 0) return "—";
+    if (ms < 1000) return `${ms} ms`;
+    if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
+    return `${Math.round(ms / 60_000)} min`;
+  }
+</script>
+
+<svelte:head>
+  <title>{data.tache.libelle} — Supervision</title>
+</svelte:head>
+
+<main id="contenu" class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-12">
+  <NavSuperAdmin actif="tenants" />
+
+  <header class="space-y-2">
+    <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
+      Plateforme · Tâches planifiées
+    </p>
+    <h1 class="text-3xl font-semibold tracking-tight">{data.tache.libelle}</h1>
+    <p class="text-encre-douce">
+      Journal d’exécution de <code>{data.tache.nom}</code> : les 50 dernières
+      exécutions, du plus récent au plus ancien.
+    </p>
+    <p class="text-sm">
+      <a class="inline-flex min-h-11 items-center underline" href="/supervision">
+        ← Toutes les tâches
+      </a>
+    </p>
+  </header>
+
+  <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="ui-carte">
+      <p class="text-sm text-encre-faine">État</p>
+      <p class="mt-1 text-xl font-semibold">
+        {data.sante ? (libelleEtat[data.sante.etat] ?? data.sante.etat) : "—"}
+      </p>
+      {#if data.sante?.ageMinutes !== null && data.sante}
+        <p class="text-xs text-encre-faine">{ageTexte(data.sante.ageMinutes)}</p>
+      {/if}
+    </div>
+    <div class="ui-carte">
+      <p class="text-sm text-encre-faine">Cadence</p>
+      <p class="mt-1 text-xl font-semibold tabular-nums">
+        {data.tache.cadenceMinutes >= 1440
+          ? `${Math.round(data.tache.cadenceMinutes / 1440)} j`
+          : data.tache.cadenceMinutes >= 60
+            ? `${Math.round(data.tache.cadenceMinutes / 60)} h`
+            : `${data.tache.cadenceMinutes} min`}
+      </p>
+      <p class="text-xs text-encre-faine">
+        Seuil d’absence {data.sante
+          ? data.sante.seuilMinutes >= 1440
+            ? `${Math.round(data.sante.seuilMinutes / 1440)} j`
+            : `${data.sante.seuilMinutes} min`
+          : "—"}
+      </p>
+    </div>
+    <div class="ui-carte">
+      <p class="text-sm text-encre-faine">Déclencheur</p>
+      <p class="mt-1 font-mono text-sm">
+        {data.tache.route ?? "script hors HTTP"}
+      </p>
+      <p class="text-xs text-encre-faine">
+        {data.tache.critique ? "Tâche critique" : "Tâche non critique"}
+      </p>
+    </div>
+    <div class="ui-carte">
+      <p class="text-sm text-encre-faine">Runbook</p>
+      <p class="mt-1 text-sm">{data.tache.runbook}</p>
+    </div>
+  </section>
+
+  {#if data.indisponible}
+    <p role="status" class="ui-alerte ui-alerte--alerte">
+      Journal indisponible : la base est injoignable. Vérifiez la connexion
+      applicative.
+    </p>
+  {:else if data.executions.length === 0}
+    <p class="rounded-2xl border border-dashed border-bordure p-6 text-encre-douce">
+      Aucune exécution enregistrée pour cette tâche.
+    </p>
+  {:else}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div
+      role="region"
+      tabindex="0"
+      aria-label="Historique des exécutions"
+      class="overflow-x-auto rounded-2xl border border-bordure bg-surface"
+    >
+      <table class="ui-tableau min-w-[900px]">
+        <thead>
+          <tr>
+            <th>Début</th>
+            <th>Durée</th>
+            <th>Statut</th>
+            <th>Déclencheur</th>
+            <th>Compteurs</th>
+            <th>Erreur</th>
+            <th>Requête</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each data.executions as execution (execution.id)}
+            <tr class="align-top">
+              <td class="whitespace-nowrap tabular-nums">
+                {dateHeure.format(new Date(execution.debut))}
+              </td>
+              <td class="whitespace-nowrap tabular-nums">
+                {dureeTexte(execution.debut, execution.fin)}
+              </td>
+              <td>
+                <span
+                  class="ui-badge {execution.statut === "erreur"
+                    ? "ui-badge--danger"
+                    : execution.statut === "ok"
+                      ? "ui-badge--accent"
+                      : ""}"
+                >
+                  {libelleStatut[execution.statut] ?? execution.statut}
+                </span>
+              </td>
+              <td class="font-mono text-xs">{execution.declencheur}</td>
+              <td class="font-mono text-xs">
+                {execution.compteursTexte ?? "—"}
+              </td>
+              <td class="max-w-md text-xs text-danger">
+                {execution.erreur ?? "—"}
+              </td>
+              <td class="whitespace-nowrap font-mono text-xs text-encre-faine">
+                {#if execution.requestId}
+                  <a
+                    class="underline"
+                    href={`/supervision/journaux?requestId=${encodeURIComponent(execution.requestId)}`}
+                    >{execution.requestId}</a
+                  >
+                {:else}
+                  —
+                {/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {/if}
+</main>

@@ -49,6 +49,28 @@ export class CommandeExtraRepositoryMemoire
     return this.rows.filter((c) => c.tenantId === tenantId);
   }
 
+  async listerPage(
+    tenantId: string,
+    options: { limit: number; offset: number },
+  ): Promise<CommandeExtra[]> {
+    return [...(await this.listerParTenant(tenantId))]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(options.offset, options.offset + options.limit);
+  }
+
+  async compter(tenantId: string): Promise<number> {
+    return this.rows.filter((c) => c.tenantId === tenantId).length;
+  }
+
+  async trouverParId(
+    tenantId: string,
+    id: string,
+  ): Promise<CommandeExtra | null> {
+    return (
+      this.rows.find((c) => c.tenantId === tenantId && c.id === id) ?? null
+    );
+  }
+
   async changerStatut(
     tenantId: string,
     id: string,

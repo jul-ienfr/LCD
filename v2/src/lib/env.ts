@@ -122,6 +122,11 @@ const schema = z.object({
   // Vide = pas de notification sortante ; l'alerte reste dans la table et
   // /supervision la montre, et FR-012 la signale comme brique manquante.
   ALERTE_EMAIL: z.string().default(""),
+  // Sauvegarde chiffrée et copie hors-site (FR-006/FR-007, T-13). Lues par
+  // `scripts/backup-vps.sh` depuis `.env.prod` ; déclarées ici pour être
+  // visibles dans /secrets (FR-013), jamais exposées en valeur.
+  BACKUP_ENCRYPTION_KEY: z.string().optional(),
+  OFFSITE_CIBLE: z.string().optional(),
   // Délai anti-tempête entre deux notifications d'une même alerte.
   ALERTE_NOTIFICATION_DELAI_MINUTES: z.coerce
     .number()
