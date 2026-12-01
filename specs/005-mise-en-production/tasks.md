@@ -29,15 +29,16 @@ d'exécution. Aucun provisionnement avant l'ADR-06.
   — fait le 2026-11-14 : commits `4271ece`, `4e2b89a`, `d8ff261` ; arbre propre ; tag annoté `v2.0.0-rc1`.
 - [x] T002 [P] Inventorier les variables de `v2/.env.example` et de `v2/DEPLOIEMENT.md`, marquer celles qui sont obligatoires, optionnelles ou interdites en production, dans `docs/ops/runbook-production.md` §1
   — fait : 70 variables classées O/F/I/S, secrets et rotation documentés.
-- [~] T003 [P] Écrire et signer `docs/decisions/ADR-06-hebergement-production.md` : VPS recommandé, Netlify payant, Render ou Oracle Free ; critères coût, région UE, disque, cron, sauvegarde
-  — écrit le 2026-11-14 ; **signature exploitant en attente** (case §Signature).
-- [~] T004 [P] Choisir la base de production (PostgreSQL auto-hébergé ou managé UE), la région, le RPO 24 h et le RTO 30 min, dans l'ADR-06 §2
-  — PostgreSQL 18 auto-hébergé, UE, RPO 24 h / RTO 30 min retenus par défaut ; à contresigner.
-- [~] T005 [P] Choisir le domaine public, les sous-domaines et le titulaire DNS, dans `docs/ops/runbook-production.md` §2
-  — procédure et emplacement écrits ; nom de domaine et titulaire à confirmer.
-- [~] T006 [P] Choisir le fournisseur SMTP, configurer SPF/DKIM/DMARC et noter les enregistrements dans le runbook §3
+- [~] T003 [P] Écrire et signer l'ADR d'hébergement : VPS recommandé, Netlify payant, Render ou Oracle Free ; critères coût, région UE, disque, cron, sauvegarde
+  — écrit le 2026-11-14 (ADR-06, VPS) ; **décision de phase de test révisée le 2026-05-15** : l'exploitant exige une cible gratuite, `ADR-07-hebergement-gratuit-northflank.md` (Northflank Sandbox, crédit 20 $/mois) s'applique pour le pilote et l'ADR-06 reste la cible commerciale. **Signature exploitant en attente** sur l'ADR-07.
+- [~] T004 [P] Choisir la base de production (PostgreSQL auto-hébergé ou managé UE), la région, le RPO 24 h et le RTO 30 min
+  — pilote : addon PostgreSQL Northflank, région `europe-west`, 10 Go (ADR-07 §1) ; cible commerciale : PostgreSQL 18 auto-hébergé (ADR-06 §2). RPO 24 h / RTO 30 min inchangés ; à contresigner.
+- [~] T005 [P] Choisir le domaine public, les sous-domaines et le titulaire DNS, dans `docs/ops/runbook-production.md` §2 (VPS) ou `docs/ops/runbook-northflank.md` §4 (pilote)
+  — procédures écrites pour les deux cibles ; nom de domaine et titulaire à confirmer.
+- [~] T006 [P] Choisir le fournisseur SMTP, configurer SPF/DKIM/DMARC et noter les enregistrements dans le runbook §3 (VPS) ou `runbook-northflank.md` §5 (pilote)
   — procédure et contrôles écrits ; fournisseur et enregistrements à créer.
 - [~] T007 [P] Choisir la supervision (Uptime Kuma auto-hébergé et/ou Sentry) et la destination des alertes, dans le runbook §4
+  — pilote : moniteur externe GitHub Actions (`.github/workflows/v2-moniteur-externe.yml`), Uptime Kuma absent de Northflank (ADR-07 §2)
   — Uptime Kuma retenu, Sentry optionnel ; destinataire des alertes à confirmer.
 - [ ] T008 Révoquer le token Netlify exposé, changer le mot de passe admin, générer `BETTER_AUTH_SECRET`, `CRON_SECRET`, `BACKUP_ENCRYPTION_KEY` et les stocker hors dépôt
   — commandes documentées (runbook §1.7) ; action réelle impossible sans serveur et sans accès au compte.
@@ -50,8 +51,9 @@ d'exécution. Aucun provisionnement avant l'ADR-06.
 - [x] T012 [P] Créer `docs/plans/PLAN-MIGRATION-V1-V2.md` : sources, matrice, ordre d'import, réconciliation, données personnelles, retour arrière
   — fait : inventaire V1 réel, matrice, journal `migration_v1`, décisions et retour arrière.
 
-**Gate G0**: arborescence propre, tag posé, ADR-06 signé, runbook et journal
-de recette créés.
+**Gate G0**: arborescence propre, tag posé, ADR d'hébergement signé (ADR-07
+pour le pilote, ADR-06 pour la cible commerciale), runbook et journal de recette
+créés.
 
 ---
 
