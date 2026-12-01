@@ -25,8 +25,8 @@ table métier, aucun renommage destructif.
 | `logement_proprietaires` + `users` | propriétaires, charges, mandat | réutiliser ; le propriétaire est un `users` de rôle propriétaire ; le relevé archivé est une nouvelle table |
 
 > Les noms exacts des colonnes existantes doivent être vérifiés dans
-> `v2/drizzle/schema.ts` avant migration ; ce document décrit la cible
-> fonctionnelle, pas un diff SQL définitif.
+> `v2/src/infrastructure/db/schema.ts` avant migration ; ce document décrit la
+> cible fonctionnelle, pas un diff SQL définitif.
 
 ## 2. Extensions et nouvelles tables
 

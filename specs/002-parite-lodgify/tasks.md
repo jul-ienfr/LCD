@@ -46,7 +46,7 @@ ligne de code métier avant.
 
 - [x] T020 [P] Ajouter les helpers d'idempotence `cleIdempotence()` et `hashPayload()` dans `v2/src/domain/idempotence.ts` + tests — fait 2026-11-09 (12 tests)
 - [x] T021 [P] Ajouter le journal structuré `logger.ts` avec `tenantId`, `requestId`, `canal` dans `v2/src/lib/server/logger.ts` — fait 2026-11-09
-- [x] T022 [P] Ajouter les métriques sync/webhook/messages dans `v2/src/lib/server/metriques.ts` — fait 2026-11-09
+- [x] T022 [P] Ajouter les métriques sync/webhook/messages dans `v2/src/lib/server/metriques.ts` — fait 2026-11-09 ; le module en mémoire a ensuite été remplacé par `v2/src/lib/server/metriques-exploitation.ts` (spec 006, FR-019 : compteurs recomptés depuis la base à chaque scrape, jamais remis à zéro au redémarrage)
 - [x] T023 [P] Ajouter le chiffrement applicatif des identifiants partenaires dans `v2/src/lib/server/chiffrement.ts` + tests — fait 2026-11-09 (10 tests)
 - [x] T024 [P] Ajouter le rate limiter générique dans `v2/src/lib/server/rate-limit.ts` + tests — fait 2026-11-09 (8 tests)
 - [x] T025 Étendre `withTenant()` et les tests RLS aux nouvelles tables — fait 2026-11-09 (`verifier-rls.mjs` couvre déjà toutes les tables nouvelles : evenements_canal, sites_tenants, echeances_paiement, fils_voyageur, recommandations_prix, demandes_sejour)
@@ -322,7 +322,7 @@ un brouillon ; validation envoie et audite.
 
 **Goal**: une conciergerie s'installe seule en un jour.
 
-- [x] T800 [P] [US8] Modèle de check-list et état dans `v2/src/domain/onboarding.ts` + tests — fait 2026-11-10 (`v2/src/domain/import-csv.ts` porte `PARCOURS_ONBOARDING` (7 étapes avec lien), `progressionOnboarding` (faites, total, pourcentage, terminé, prochaine) et le parseur/analyseur CSV ; tests `v2/tests/import.test.ts` 10/10)
+- [x] T800 [P] [US8] Modèle de check-list et état dans `v2/src/domain/import-csv.ts` + tests — fait 2026-11-10 (`v2/src/domain/import-csv.ts` porte `PARCOURS_ONBOARDING` (7 étapes avec lien), `progressionOnboarding` (faites, total, pourcentage, terminé, prochaine) et le parseur/analyseur CSV ; tests `v2/tests/import.test.ts` 10/10)
 - [x] T801 [US8] Écran `/hote/onboarding` : étapes, progression, liens — fait 2026-11-10 (écran existant conservé : sélection du logement, 7 étapes, progression, actions copropriété/publication, messages de succès et d'erreur ; ajout des liens « Importer un CSV » et « Centre d'aide »)
 - [x] T802 [US8] Import CSV logements/réservations + rapport d'erreurs ligne par ligne — fait 2026-11-10 (`/hote/import` : deux formulaires natifs `multipart/form-data`, parseur `,`/`;` avec guillemets, BOM et CRLF, validation code/nom, recherche du logement par code, refus des chevauchements et doublons, création des lignes valides malgré les erreurs, rapport numéroté et audit `import.csv`)
 - [x] T803 [US8] Import iCal existant + détection de doublons — fait 2026-11-10 (vérifié : `/hote/planning/import`, `ImporterIcs` renvoie `crees`/`deja`/`ignores`, `SynchroniserFluxIcs` conserve l'idempotence par UID)

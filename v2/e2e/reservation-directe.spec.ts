@@ -105,6 +105,10 @@ test("réservation directe : tarifs, devis, demande et espace séjour", async ({
   await expect(page.getByText("Préférences enregistrées pour 24 mois.").first())
     .toBeVisible();
 
-  await page.getByRole("button", { name: "Oublier mes préférences" }).click();
+  // FR-039 : l'oubli passe par la confirmation en deux étapes, jamais un
+  // bouton qui efface au premier clic.
+  await page.getByRole("link", { name: "Oublier mes préférences" }).click();
+  await expect(page.getByText("Confirmation requise")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(page.getByText("Préférences effacées.")).toBeVisible();
 });

@@ -2,11 +2,17 @@ import { error } from "@sveltejs/kit";
 import { DrizzlePagesSiteRepository } from "@/infrastructure/db/repositories/pages-site-repository";
 import { DrizzleSitesTenantsRepository } from "@/infrastructure/db/repositories/sites-tenants-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
+import { moduleFermePour } from "@/lib/server/modules-tenant";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async ({ params, url }) => {
   const tenant = await new DrizzleTenantRepository().trouverParSlug(params.slug);
   if (!tenant) error(404, "Site introuvable.");
+  // SC-011 : site fermé = sitemap fermé, pour ne pas faire indexer des pages
+  // qui répondent 404.
+  if (await moduleFermePour(tenant.id, "site_paiement")) {
+    error(404, "Site introuvable.");
+  }
 
   const site = await new DrizzleSitesTenantsRepository().trouverParTenant(
     tenant.id,

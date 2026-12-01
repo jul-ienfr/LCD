@@ -22,6 +22,10 @@
  * Les modules d'un espace. Le référentiel vit dans le domaine (pur) et
  * `lib/server/feature-flags.ts` le réexporte : une seule liste, utilisée par la
  * page de réglages, le contrôle d'accès et les tests.
+ *
+ * Pourquoi `préfixeCouvre("/api/v1", "/api/v10")` est faux : la comparaison
+ * porte sur les segments. Un `startsWith` aurait ouvert `/api/v10` en croyant
+ * servir `/api/v1`.
  */
 export const FLAGS_TENANT = [
   "distribution",
@@ -164,13 +168,25 @@ export const ROUTES_MODULES: readonly RattachementModule[] = [
   },
 ];
 
-/** Découpe un chemin en segments non vides. */
+/**
+ * Segments non vides du chemin. Les segments sont décodés : `/site/a%20b`
+ * vaut `a b`, et un préfixe `/hote/messages` ne se laisse pas contourner par
+ * un encodage de caractère équivalent.
+ */
 function segments(chemin: string): string[] {
   return chemin
     .split("?")[0]!
     .split("#")[0]!
     .split("/")
-    .filter((segment) => segment.length > 0);
+    .filter((segment) => segment.length > 0)
+    .map((segment) => {
+      try {
+        return decodeURIComponent(segment);
+      } catch {
+        return segment;
+      }
+    })
+    .map((segment) => segment.toLowerCase());
 }
 
 /**
@@ -193,6 +209,19 @@ export function moduleDeChemin(chemin: string): FlagTenant | null {
 }
 
 /**
+ * Ce module est-il fermé par ces flags ? `false` tant qu'aucun flag n'est
+ * écrit : la règle 1 du commentaire d'en-tête. Seule une valeur explicitement
+ * `true` ouvre un module dès que des flags existent.
+ */
+export function moduleFerme(
+  flags: FlagsTenant | null | undefined,
+  module: FlagTenant,
+): boolean {
+  if (!flags) return false;
+  return flags[module] !== true;
+}
+
+/**
  * Modules désactivés pour un espace. `null` (aucun flag écrit) = aucun module
  * fermé : la règle 1 du commentaire d'en-tête.
  */
@@ -200,11 +229,25 @@ export function modulesDesactives(
   flags: FlagsTenant | null | undefined,
 ): Set<FlagTenant> {
   const fermes = new Set<FlagTenant>();
-  if (!flags) return fermes;
-  for (const entree of ROUTES_MODULES) {
-    if (flags[entree.module] !== true) fermes.add(entree.module);
+  for (const module of FLAGS_TENANT) {
+    if (moduleFerme(flags, module)) fermes.add(module);
   }
   return fermes;
+}
+
+/**
+ * Chemins rattachés à un module mais jamais fermés par lui : le règlement d'un
+ * séjour déjà réservé (`/reserver/RES-…` et son paiement). Fermer la vente ne
+ * doit pas empêcher un voyageur de payer ce qu'il doit, ni l'hôte d'encaisser :
+ * un engagement a déjà été pris, et une fermeture laisserait le voyageur sans
+ * moyen de régler.
+ */
+const CHEMINS_HORS_FERMETURE: readonly RegExp[] = [
+  /^\/reserver\/[^/]+(?:\/|$)/,
+];
+
+export function cheminHorsFermeture(chemin: string): boolean {
+  return CHEMINS_HORS_FERMETURE.some((motif) => motif.test(chemin));
 }
 
 /**
@@ -216,9 +259,10 @@ export function cheminBloque(
   flags: FlagsTenant | null | undefined,
 ): boolean {
   if (!flags) return false;
+  if (cheminHorsFermeture(chemin)) return false;
   const module = moduleDeChemin(chemin);
   if (!module) return false;
-  return flags[module] !== true;
+  return moduleFerme(flags, module);
 }
 
 /**
@@ -228,7 +272,6 @@ export function cheminBloque(
  * son propre administrateur.
  */
 export const CHEMINS_TOUJOURS_OUVERTS: readonly string[] = [
-  "/hote",
   "/hote/securite",
   "/hote/preferences",
   "/hote/notifications",
@@ -249,7 +292,19 @@ export const CHEMINS_TOUJOURS_OUVERTS: readonly string[] = [
   "/consentement",
 ];
 
+/**
+ * Chemins ouverts **exactement**, sans couvrir leurs sous-chemins. Le tableau
+ * de bord est de ceux-là : `/hote` doit rester joignable (c'est là que le
+ * refus renvoie), mais `/hote/messages` ne doit pas s'ouvrir par ricochet —
+ * une liste de préfixes l'aurait fait, et le contrôle n'aurait plus rien fermé.
+ */
+export const CHEMINS_EXACTS_OUVERTS: readonly string[] = ["/hote"];
+
 export function cheminToujoursOuvert(chemin: string): boolean {
+  const normalise = segments(chemin).join("/");
+  if (CHEMINS_EXACTS_OUVERTS.some((exact) => segments(exact).join("/") === normalise)) {
+    return true;
+  }
   return CHEMINS_TOUJOURS_OUVERTS.some((prefixe) =>
     prefixeCouvre(prefixe, chemin),
   );

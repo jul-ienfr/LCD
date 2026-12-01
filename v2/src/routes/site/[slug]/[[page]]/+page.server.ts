@@ -11,6 +11,7 @@ import { DrizzleSitesTenantsRepository } from "@/infrastructure/db/repositories/
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
 import { choisirLangue } from "@/domain/page-publique";
 import { env } from "@/lib/env";
+import { moduleFermePour } from "@/lib/server/modules-tenant";
 import {
   enregistrerEvenementSuivi,
   lireConsentementRequete,
@@ -37,6 +38,12 @@ export const load: PageServerLoad = async (event) => {
     event.params.slug,
   );
   if (!tenant) error(404, "Site introuvable.");
+  // SC-011 : le module « Site et paiement » fermé retire le site public. Un
+  // visiteur n'a pas de session, donc le hook ne peut pas le faire : on répond
+  // comme pour un site non publié, sans révéler l'existence de l'espace.
+  if (await moduleFermePour(tenant.id, "site_paiement")) {
+    error(404, "Site introuvable.");
+  }
 
   const site = await new DrizzleSitesTenantsRepository().trouverParTenant(
     tenant.id,

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  CHEMINS_EXACTS_OUVERTS,
   CHEMINS_TOUJOURS_OUVERTS,
   cheminBloque,
   cheminToujoursOuvert,
   doitFermerModule,
   FLAGS_TENANT,
   moduleDeChemin,
+  moduleFerme,
   modulesDesactives,
   prefixeCouvre,
   ROUTES_MODULES,
@@ -63,11 +65,47 @@ describe("modules par tenant — règles pures", () => {
     expect(cheminBloque("/hote/prix", flags)).toBe(true);
   });
 
+  it("ne ferme jamais le règlement d'un séjour déjà réservé", () => {
+    const siteFerme = { site_paiement: false };
+    // La vente directe est fermée…
+    expect(cheminBloque("/reserver", siteFerme)).toBe(true);
+    expect(
+      doitFermerModule({
+        chemin: "/reserver",
+        flags: siteFerme,
+        superAdmin: false,
+      }),
+    ).toBe(true);
+    // …mais un voyageur qui a déjà réservé peut consulter et payer.
+    expect(cheminBloque("/reserver/RES-123", siteFerme)).toBe(false);
+    expect(cheminBloque("/reserver/RES-123/checkout", siteFerme)).toBe(false);
+    expect(
+      doitFermerModule({
+        chemin: "/reserver/RES-123/checkout",
+        flags: siteFerme,
+        superAdmin: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("expose moduleFerme, cohérent avec cheminBloque", () => {
+    const flags = { distribution: true, inbox: false };
+    expect(moduleFerme(flags, "distribution")).toBe(false);
+    expect(moduleFerme(flags, "inbox")).toBe(true);
+    expect(moduleFerme(flags, "pricing")).toBe(true);
+    // Aucun flag écrit : rien n'est fermé, même pour un module absent.
+    expect(moduleFerme(null, "inbox")).toBe(false);
+    expect(moduleFerme(undefined, "inbox")).toBe(false);
+    expect(modulesDesactives(flags)).toEqual(
+      new Set(["site_paiement", "inbox", "pricing", "reporting", "api", "integrations"]),
+    );
+  });
+
   it("garde toujours ouverts les chemins de sécurité et de sortie", () => {
     const toutFerme = Object.fromEntries(
       FLAGS_TENANT.map((flag) => [flag, false]),
     );
-    for (const chemin of CHEMINS_TOUJOURS_OUVERTS) {
+    for (const chemin of [...CHEMINS_TOUJOURS_OUVERTS, ...CHEMINS_EXACTS_OUVERTS]) {
       expect(cheminToujoursOuvert(chemin)).toBe(true);
       expect(
         doitFermerModule({ chemin, flags: toutFerme, superAdmin: false }),
@@ -80,6 +118,28 @@ describe("modules par tenant — règles pures", () => {
         superAdmin: false,
       }),
     ).toBe(false);
+  });
+
+  it("n'ouvre que /hote lui-même, pas tous les écrans staff", () => {
+    const toutFerme = Object.fromEntries(
+      FLAGS_TENANT.map((flag) => [flag, false]),
+    );
+    // Le tableau de bord est la cible du refus : il doit s'ouvrir, avec ou
+    // sans paramètre, avec ou sans barre finale.
+    expect(cheminToujoursOuvert("/hote")).toBe(true);
+    expect(cheminToujoursOuvert("/hote/")).toBe(true);
+    expect(cheminToujoursOuvert("/hote?moduleFerme=inbox")).toBe(true);
+    // Un préfixe aurait ouvert tout ceci : c'était le défaut corrigé.
+    expect(cheminToujoursOuvert("/hote/messages")).toBe(false);
+    expect(cheminToujoursOuvert("/hote/prix")).toBe(false);
+    expect(cheminToujoursOuvert("/hote/planning/canaux")).toBe(false);
+    expect(
+      doitFermerModule({
+        chemin: "/hote/messages",
+        flags: toutFerme,
+        superAdmin: false,
+      }),
+    ).toBe(true);
   });
 
   it("laisse le super-admin passer partout", () => {

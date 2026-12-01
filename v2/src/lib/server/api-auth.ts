@@ -4,6 +4,9 @@
  * Contrat :
  * - `Authorization: Bearer lcd_…` obligatoire ;
  * - la clé est retrouvée par empreinte SHA-256 (fonction SQL cross-tenant) ;
+ * - une clé valide dont l'espace a le module `api` désactivé est refusée
+ *   (403 `MODULE_DESACTIVE`) : le hook ne voit pas les appels à clé, donc la
+ *   fermeture SC-011 doit être appliquée ici, avant tout accès aux données ;
  * - une clé révoquée ou expirée est refusée (401) ;
  * - un scope absent est refusé (403) ;
  * - rate limit en mémoire par clé (120 requêtes/minute) → 429 ;
@@ -20,6 +23,8 @@ import {
   type CleApi,
   type ScopeApi,
 } from "@/domain/cle-api";
+import { moduleFerme, type FlagsTenant } from "@/domain/modules-tenant";
+import { flagsTenant } from "@/lib/server/modules-tenant";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleClesApiRepository } from "@/infrastructure/db/repositories/cles-api-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
@@ -55,6 +60,8 @@ export interface OptionsAuthApi {
     scope: ScopeApi,
     requestId: string,
   ) => Promise<void>;
+  /** Lecture des modules de l'espace (injectable : test sans base). */
+  flags?: (tenantId: string) => Promise<FlagsTenant | null>;
 }
 
 export type ResultatAuthApi =
@@ -181,6 +188,22 @@ export async function authentifierApi(
       ),
     };
   }
+  // SC-011 : le module « API partenaires » fermé coupe toutes les clés de
+  // l'espace, sans révocation à faire clé par clé. Avant le scope et le rate
+  // limit : l'appel n'a pas à consommer de quota ni à toucher aux données.
+  const lireFlags = options.flags ?? flagsTenant;
+  if (moduleFerme(await lireFlags(cle.tenantId), "api")) {
+    return {
+      ok: false,
+      reponse: erreurApi(
+        403,
+        "MODULE_DESACTIVE",
+        "Le module API partenaires est désactivé pour cet espace. Contactez l'administrateur de la plateforme.",
+        requestId,
+      ),
+    };
+  }
+
   if (!scopeAutorise(cle, scope)) {
     return {
       ok: false,

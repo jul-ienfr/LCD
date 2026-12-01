@@ -13,6 +13,7 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
 import { verifierTokenCalendrier } from "@/lib/calendrier-token";
+import { moduleFermePour } from "@/lib/server/modules-tenant";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async ({ params, url, request }) => {
@@ -22,6 +23,17 @@ export const GET: RequestHandler = async ({ params, url, request }) => {
   if (!payload || payload.logementId !== logementId) {
     return new Response("Lien calendrier invalide ou expiré.", {
       status: 401,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
+  // SC-011 : le module « Distribution » fermé coupe l'export iCal vers les
+  // plateformes. Le jeton reste valide, mais le flux n'est plus servi : les
+  // plateformes cessent de tirer un calendrier d'un espace qui ne distribue
+  // plus. Un lien rétabli repart au premier chargement suivant.
+  if (await moduleFermePour(payload.tenantId, "distribution")) {
+    return new Response("Flux calendrier désactivé pour cet espace.", {
+      status: 404,
       headers: { "Cache-Control": "no-store" },
     });
   }

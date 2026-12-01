@@ -22,9 +22,9 @@ compte ou une certification ; `Hors v1` = volontairement non livré.
 | FR | Exigence | Écran / module | Preuve | État |
 |---|---|---|---|---|
 | FR-001 | Connecter un logement à un fournisseur certifié | `/hote/planning/canaux`, `src/infrastructure/adapters/fournisseurs` | tests contrat + `db:test-ics` | Fait |
-| FR-002 | Importer réservations, modifications, annulations | `/api/fournisseurs`, adapters | tests application | Fait |
+| FR-002 | Importer réservations, modifications, annulations | `/api/cron/sync-fournisseurs`, `/api/fournisseurs/[code]/webhook`, adapters | tests application | Fait |
 | FR-003 | Dédoublonner webhook et polling | `src/domain/idempotence.ts` | 12 tests | Fait |
-| FR-004 | Réconcilier chaque jour l'état local et distant | `/api/cron/fournisseurs` | test de charge 12 logements | Fait |
+| FR-004 | Réconcilier chaque jour l'état local et distant | `/api/cron/reconcile-fournisseurs` | test de charge 12 logements | Fait |
 | FR-005 | Afficher la santé de chaque connexion | `/supervision/fournisseurs` | tests supervision | Fait |
 | FR-006 | Buffer ménage 0–7 j et restrictions | `/hote/planning/canaux` | tests domaine | Fait |
 | FR-007 | Prix et frais par canal | `/hote/prix`, canaux | tests domaine | Fait |
@@ -49,7 +49,7 @@ compte ou une certification ; `Hors v1` = volontairement non livré.
 | FR-021 | Prix par personne | `/hote/prix` | tests devis | Fait |
 | FR-022 | Origine de la réservation directe | `/reserver`, widget | tests attribution | Partiel |
 | FR-023 | Confirmation, facture, lien | `/reserver/[ref]`, `/facture/[token]` | e2e | Fait |
-| FR-024 | Remboursement et annulation | `/hote/reservations` | tests politique | Partiel |
+| FR-024 | Remboursement et annulation | `/hote/planning`, `/reserver/[ref]` | tests politique | Partiel |
 
 ## US3 — Inbox unifiée (T300 → T399)
 
@@ -76,7 +76,7 @@ compte ou une certification ; `Hors v1` = volontairement non livré.
 | FR-038 | Appliquer en un clic dans les bornes | `/hote/prix` | tests | Fait |
 | FR-039 | Override manuel prioritaire | `/hote/prix` | tests | Fait |
 | FR-040 | Job quotidien et échec visible | `/api/cron/pricing` | tests | Fait |
-| FR-041 | Pousser les prix vers les canaux | `/api/cron/fournisseurs` | tests | Fait |
+| FR-041 | Pousser les prix vers les canaux | `/api/cron/sync-fournisseurs` | tests | Fait |
 
 ## US5 — Reporting et relevés (T500 → T599)
 

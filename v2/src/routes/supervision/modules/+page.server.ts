@@ -2,8 +2,8 @@
  * Spec 006 (T011/SC-011) — modules activables par tenant.
  *
  * Le super-admin active ou désactive chaque module d'un espace ; l'effet est
- * celui du prochain chargement (cache de 30 s invalidé à l'enregistrement) et
- * il est tracé dans l'audit. La fermeture réelle est appliquée par le hook via
+ * celui du prochain chargement, sans cache intermédiaire, et il est tracé dans
+ * l'audit. La fermeture réelle est appliquée par le hook via
  * `@/domain/modules-tenant` : les routes du module répondent 403 (API) ou
  * renvoient au tableau de bord avec un motif (pages). Aucun flag écrit =
  * aucun module fermé.
@@ -14,7 +14,6 @@ import {
   type FlagTenant,
   validerFlags,
 } from "@/lib/server/feature-flags";
-import { viderCacheFlagsTenant } from "@/lib/server/modules-tenant";
 import { ROUTES_MODULES } from "@/domain/modules-tenant";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleSupervisionRepository } from "@/infrastructure/db/repositories/supervision-repository";
@@ -100,9 +99,8 @@ export const actions = {
     }
     try {
       await new DrizzleTenantRepository().ecrireFlags(tenantId, valides);
-      // Le hook lit les flags avec un cache court : on l'invalide pour que la
-      // fermeture s'applique au prochain chargement, sans attendre 30 s.
-      viderCacheFlagsTenant();
+      // Aucun cache à invalider : le hook relit les flags à chaque requête,
+      // donc la fermeture s'applique dès le chargement suivant.
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({
           tenantId,

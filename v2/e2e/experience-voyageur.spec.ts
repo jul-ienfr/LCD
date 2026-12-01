@@ -8,7 +8,25 @@ const SECRET = process.env.BETTER_AUTH_SECRET ?? "";
 
 let sql: ReturnType<typeof postgres> | null = null;
 
+/**
+ * Dates relatives au jour du run : une réservation passée n'apparaît plus sur
+ * l'écran serrure (`finMin = aujourd'hui`), donc un test figé sur novembre
+ * 2026 a fini par échouer pour une raison de calendrier, pas de code.
+ */
+function jourParis(decalageJours = 0): string {
+  const date = new Date(Date.now() + decalageJours * 86_400_000);
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Paris",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
 const SUFFIX = Date.now();
+const ARRIVEE = jourParis(20);
+const DEPART = jourParis(24);
+const MOIS_ARRIVEE = ARRIVEE.slice(0, 7);
 const CODE_LOGEMENT = `voyage-e2e-${SUFFIX}`;
 const NOM_LOGEMENT = `Logement Voyageur E2E ${SUFFIX}`;
 const REF_RESERVATION = `resa-voyage-${SUFFIX}`;
@@ -115,15 +133,15 @@ test("guide signé : section publiée lisible sans compte, jeton falsifié refus
   await page.getByRole("button", { name: "Créer le logement" }).click();
   await expect(page.getByText(`Logement « ${CODE_LOGEMENT} » créé.`)).toBeVisible();
 
-  await page.goto("/hote/planning?mois=2026-11", {
+  await page.goto(`/hote/planning?mois=${MOIS_ARRIVEE}`, {
     waitUntil: "domcontentloaded",
   });
   await page.selectOption('select[name="logement"]', { label: NOM_LOGEMENT });
   await page.getByRole("button", { name: "Afficher" }).click();
   await page.fill('input[name="ref"]', REF_RESERVATION);
   await page.fill('input[name="clientNom"]', "Voyageur Guide");
-  await page.fill('input[name="debut"]', "2026-11-10");
-  await page.fill('input[name="fin"]', "2026-11-14");
+  await page.fill('input[name="debut"]', ARRIVEE);
+  await page.fill('input[name="fin"]', DEPART);
   await page.fill('input[name="montantEuros"]', "450");
   await page.getByRole("button", { name: "Créer la réservation" }).click();
   await expect(
@@ -245,8 +263,11 @@ test("guide signé : section publiée lisible sans compte, jeton falsifié refus
     .filter({ hasText: valeurCode })
     .first();
   await expect(ligneAcces).toBeVisible();
-  await ligneAcces.locator('textarea[name="motif"]').fill("Séjour annulé");
-  await ligneAcces.getByRole("button", { name: /Révoquer/ }).click();
+  // Deux étapes (FR-039) : le lien ouvre la confirmation, puis le motif est
+  // saisi dans le formulaire qui seul révoque.
+  await ligneAcces.getByRole("link", { name: /Révoquer/ }).click();
+  await page.locator('textarea[name="motif"]').fill("Séjour annulé");
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(page.getByText(/révoqué/i).first()).toBeVisible();
 
   await page.context().clearCookies();
