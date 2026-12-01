@@ -82,6 +82,15 @@ describe("ADR-07 — cohérence avec la cible ADR-06", () => {
     expect(ADR).toContain("le runtime n'a jamais");
   });
 
+  it("crée le rôle applicatif et le compte admin avant de démarrer web", () => {
+    // Sans ce rôle, DATABASE_URL (lcd_app) est refusé au premier chargement.
+    expect(RUNBOOK).toContain("npm run db:role-app");
+    expect(RUNBOOK).toContain("npm run db:seed");
+    expect(RUNBOOK).toContain("SEED_ADMIN_EMAIL");
+    // Le script de rôle n'active TLS que sur sslmode=require explicite.
+    expect(RUNBOOK).toContain("sslmode=require");
+  });
+
   it("couvre les crons par GitHub Actions, la plateforme n'ayant pas de cron in-process", () => {
     for (const workflow of [
       "v2-moniteur-externe.yml",
