@@ -24,10 +24,11 @@ PostgreSQL, Docker) remplace la V1 (Next.js, gelée et archivée).
 
 ## Prochaine action
 
-1. Signer `docs/decisions/ADR-06-hebergement-production.md` et ratifier L0.
+1. Signer `docs/decisions/ADR-07-hebergement-gratuit-northflank.md` (pilote
+   gratuit) et ratifier L0 ; `ADR-06` reste la cible commerciale.
 2. Fournir le domaine et le compte SMTP.
-3. Provisionner le VPS (jalon R2, 2026-11-30), puis exécuter
-   `docs/ops/runbook-production.md`.
+3. Créer le projet Northflank (jalon R2), puis exécuter
+   `docs/ops/runbook-northflank.md`.
 
 ## Cinq liens
 

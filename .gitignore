@@ -57,6 +57,9 @@ v2/.data/
 # Rapports d'outils à la racine (gitleaks, etc.)
 /.artifacts/
 
+# Dépendances et caches d'outils à la racine (Vitest écrit /node_modules/.vite)
+/node_modules/
+
 # V2 — artefacts de build et rapports de tests (jamais versionnés)
 v2/.svelte-kit/
 v2/build/

@@ -14,6 +14,7 @@ signées et le budget plafonné.
 | [ADR-03](ADR-03-pricing.md) | revenue management | Proposé | benchmark §3 | — |
 | [ADR-04](ADR-04-site-public.md) | site public et domaine | Proposé | maquette + test sans JS | — |
 | [ADR-05](ADR-05-messagerie.md) | messagerie unifiée | Proposé | test messaging + email | — |
+| [ADR-07](ADR-07-hebergement-gratuit-northflank.md) | hébergement gratuit du pilote | Proposé | crédit 20 $/mois, always-on, addon PostgreSQL | — |
 
 Outils :
 

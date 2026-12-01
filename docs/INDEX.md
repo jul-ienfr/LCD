@@ -36,7 +36,7 @@ Source de vérité : ce fichier pour la carte ; chaque document pour son contenu
 | Architecture V2 | `docs/20-architecture-v2.md` | ACTIF |
 | Savoir ce qui reste à faire | `docs/plans/PLAN-GLOBAL-SPEC-KIT-2026-11-14.md` | ACTIF |
 | Calendrier de mise en production | `docs/plans/ROADMAP-GO-LIVE-2026-11-14.md` | ACTIF |
-| Déployer ou exploiter | `docs/ops/runbook-production.md` | ACTIF |
+| Déployer ou exploiter | `docs/ops/runbook-production.md` (VPS) · `docs/ops/runbook-northflank.md` (test gratuit) | ACTIF |
 | Basculer la V1 vers la V2 | `docs/ops/runbook-bascule.md` | ACTIF |
 | Exécuter la recette | `docs/ops/recette-2026-11/journal.md` | ACTIF |
 | Réagir à un incident | `docs/ops/runbook-production.md` §11 | ACTIF |
@@ -51,7 +51,8 @@ Source de vérité : ce fichier pour la carte ; chaque document pour son contenu
 | `docs/decisions/ADR-03-pricing.md` | pricing | accepté |
 | `docs/decisions/ADR-04-site-public.md` | site public | accepté |
 | `docs/decisions/ADR-05-messagerie.md` | messagerie | accepté |
-| `docs/decisions/ADR-06-hebergement-production.md` | **VPS Docker + Caddy + PostgreSQL** | **à contresigner** |
+| `docs/decisions/ADR-07-hebergement-gratuit-northflank.md` | **Northflank Sandbox (gratuit, phase de test)** | **à contresigner** |
+| `docs/decisions/ADR-06-hebergement-production.md` | VPS Docker + Caddy + PostgreSQL (cible commerciale) | à contresigner |
 | `docs/decisions/PACK-SIGNATURE-L0.md` | ratification L0 | en attente |
 | `docs/decisions/BUDGET-PARTENAIRES-2026-11.md` | coûts partenaires | informatif |
 | `docs/80-stack-sveltekit.md` | stack SvelteKit (ADR-008) | accepté |
@@ -70,6 +71,7 @@ Source de vérité : ce fichier pour la carte ; chaque document pour son contenu
 | Document | Rôle | Statut |
 |---|---|---|
 | `docs/ops/runbook-production.md` | variables, DNS, SMTP, supervision, crons, déploiement, migrations, sauvegarde, rollback, incidents, checklist | ACTIF |
+| `docs/ops/runbook-northflank.md` | déploiement Northflank Sandbox : projet, addon PostgreSQL, service web, job de migration, domaine, crons GitHub, retour arrière, sortie vers VPS | ACTIF |
 | `docs/ops/runbook-bascule.md` | gel, différentiel, DNS, smoke tests, retour arrière, hypercare | ACTIF |
 | `docs/ops/recette-2026-11/journal.md` | 155 cases REC + 21 parcours QA, preuves et défauts | ACTIF |
 | `docs/ops/recette-2026-11/repetition-locale-2026-11-15.md` | rôle `lcd_app`, RLS et smoke test rejoués hors production | ACTIF |

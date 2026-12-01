@@ -8,8 +8,9 @@ Remplace / remplacé par : —
 Source de vérité : specs/005-mise-en-production/spec.md (FR-001 à FR-014)
 ```
 
-- **Version** : 1.0 — 2026-11-14
-- **Cible** : VPS Docker + Caddy + PostgreSQL (ADR-06)
+- **Version** : 1.1 — 2026-05-15
+- **Cible** : VPS Docker + Caddy + PostgreSQL (ADR-06, cible commerciale)
+- **Phase de test** : `docs/ops/runbook-northflank.md` (ADR-07, gratuit)
 - **Feature** : `specs/005-mise-en-production` (T002, T005-T007, T010, T029)
 - **Règle** : toute commande destructive est encadrée par une sauvegarde
   vérifiée. Une sauvegarde non restaurée n'est pas une sauvegarde.
@@ -393,7 +394,8 @@ correctif, propriétaire.
 
 ## 12. Checklist go-live
 
-- [ ] ADR-06 contresigné, domaine et SMTP choisis.
+- [ ] ADR d'hébergement contresigné (ADR-07 pour le pilote, ADR-06 pour la
+      cible commerciale), domaine et SMTP choisis.
 - [ ] `git status` propre sur le tag déployé.
 - [ ] `/api/health` et `/api/ready` verts.
 - [ ] 104 migrations appliquées, `lcd_app` et RLS vérifiés.
