@@ -23,6 +23,7 @@ import { jourParis } from "@/lib/date-paris";
 import { formaterEuros } from "@/lib/format";
 import { estLangue } from "@/lib/i18n-public";
 import { logErreur } from "@/lib/logger";
+import { moduleFermePour } from "@/lib/server/modules-tenant";
 import { planifierSyncFournisseur } from "@/lib/server/fournisseur-outbox";
 import { mesurerParcours } from "@/lib/server/mesure-ergonomie";
 import {
@@ -66,8 +67,13 @@ export const load: PageServerLoad = async (event) => {
     code: params.get("code") ?? "",
   };
   const tenant = await new DrizzleTenantRepository().trouverParSlug(slug);
+  // SC-011 : module « Site et paiement » fermé = réservation directe fermée.
+  // Un visiteur n'a pas de session : la décision se prend ici, pas dans le hook.
+  const siteFerme = tenant
+    ? await moduleFermePour(tenant.id, "site_paiement")
+    : false;
 
-  if (!tenant || tenant.statut !== "actif") {
+  if (!tenant || tenant.statut !== "actif" || siteFerme) {
     return {
       indisponible: true,
       slug,
@@ -336,6 +342,14 @@ export const actions = {
       return fail(400, {
         valeurs,
         erreurs: { global: "VENTES_SUSPENDUES" },
+      });
+    }
+    // SC-011 : module fermé, aucune demande créée — le refus est explicite et
+    // porte le même code que l'affichage de la page indisponible.
+    if (await moduleFermePour(tenant.id, "site_paiement")) {
+      return fail(400, {
+        valeurs,
+        erreurs: { global: "SITE_INDISPONIBLE" },
       });
     }
     if (texte(donnees, "site")) {

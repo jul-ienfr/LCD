@@ -1,43 +1,37 @@
 /**
  * Modules par espace, côté serveur (spec 006, SC-011).
  *
- * Lit `tenants.flags` pour l'espace de la session et applique la décision pure
- * de `@/domain/modules-tenant` dans le hook : un chemin rattaché à un module
- * désactivé répond 403 (API) ou redirige vers le tableau de bord avec un motif
- * (page), sauf chemins toujours ouverts et sauf super-admin.
+ * Lit `tenants.flags` pour l'espace et applique la décision pure de
+ * `@/domain/modules-tenant` : un chemin rattaché à un module désactivé répond
+ * 403 (API) ou redirige vers le tableau de bord avec un motif (page), sauf
+ * chemins toujours ouverts et sauf super-admin.
  *
- * Cache de 30 s par espace, comme `lecture-seule` : l'effet d'un changement
- * reste immédiat à l'échelle d'une page, sans relire la base à chaque requête.
- * `ecrireFlags` invalide le cache pour que le changement soit visible au
- * prochain chargement, sans attendre l'expiration.
+ * **Pas de cache.** Un cache de 30 s (comme `lecture-seule`) a été essayé puis
+ * retiré : il rendait faux le « au prochain chargement » annoncé au super-admin,
+ * pendant jusqu'à 30 s après l'enregistrement, et son invalidation dépendait de
+ * l'instance de module qui avait servi la lecture. La lecture est une sélection
+ * par clé primaire sur une seule colonne jsonb : la même requête que le reste
+ * de chaque page, sans risque de servir un état périmé.
+ *
+ * En cas d'erreur base, on renvoie `null` : aucun module n'est fermé sur une
+ * panne transitoire — fermer un espace par accident serait pire que laisser
+ * passer une page.
  */
 import { eq } from "drizzle-orm";
 import { withTenant } from "@/infrastructure/db/client";
 import { tenants } from "@/infrastructure/db/schema";
-import type { FlagsTenant } from "@/domain/modules-tenant";
+import {
+  moduleFerme,
+  type FlagTenant,
+  type FlagsTenant,
+} from "@/domain/modules-tenant";
 import { logErreur } from "@/lib/logger";
 
-const DUREE_CACHE_MS = 30_000;
-const cache = new Map<string, { valeur: FlagsTenant | null; expire: number }>();
-
-/** Vide le cache (tests, enregistrement des modules). */
-export function viderCacheFlagsTenant(): void {
-  cache.clear();
-}
-
-/**
- * Flags de l'espace, ou `null` si aucun n'a été écrit. En cas d'erreur base,
- * on renvoie `null` : aucun module n'est fermé sur une panne transitoire —
- * fermer un espace par accident serait pire que laisser passer une page.
- */
+/** Flags de l'espace, ou `null` si aucun n'a été écrit. */
 export async function flagsTenant(
   tenantId: string,
 ): Promise<FlagsTenant | null> {
   if (!tenantId) return null;
-  const maintenant = Date.now();
-  const enCache = cache.get(tenantId);
-  if (enCache && enCache.expire > maintenant) return enCache.valeur;
-
   try {
     const [row] = await withTenant(tenantId, (tx) =>
       tx
@@ -46,11 +40,21 @@ export async function flagsTenant(
         .where(eq(tenants.id, tenantId))
         .limit(1),
     );
-    const valeur = (row?.flags ?? null) as FlagsTenant | null;
-    cache.set(tenantId, { valeur, expire: maintenant + DUREE_CACHE_MS });
-    return valeur;
+    return (row?.flags ?? null) as FlagsTenant | null;
   } catch (erreur) {
     logErreur("modules-tenant.lecture", erreur, { tenantId });
     return null;
   }
+}
+
+/**
+ * Le module est-il fermé pour cet espace ? Raccourci pour les routes qui ont
+ * déjà résolu le tenant par slug et n'ont pas de session (site public,
+ * réservation, widget, API à clé). Une panne de lecture laisse ouvert.
+ */
+export async function moduleFermePour(
+  tenantId: string,
+  module: FlagTenant,
+): Promise<boolean> {
+  return moduleFerme(await flagsTenant(tenantId), module);
 }

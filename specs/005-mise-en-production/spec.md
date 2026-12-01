@@ -314,8 +314,10 @@ trafic sans perte.
 ## Assumptions
 
 - La cible recommandée est un VPS Docker + Caddy + PostgreSQL, déjà outillé
-  dans le dépôt ; Netlify reste une alternative seulement si le quota est
-  rétabli et si `netlify.toml` est corrigé.
+  dans le dépôt ; Netlify n'est plus une cible : `v2/netlify.toml` (qui pointait
+  `.next`) a été supprimé par T009 et le guide Netlify archivé. Le rétablir
+  exigerait de réécrire la configuration pour `adapter-node` et de renoncer aux
+  planificateurs in-process.
 - Le volume V1 est faible (un tenant, quelques milliers d'objets) et tient dans
   une fenêtre de bascule courte.
 - La V1 ne contient pas de base de réservations locale : les réservations

@@ -8,12 +8,10 @@
 | route | rendu | JS |
 | --- | --- | --- |
 | `/site/[slug]` | accueil du tenant | aucun JS obligatoire |
-| `/site/[slug]/logement/[id]` | page logement | aucun JS obligatoire |
-| `/site/[slug]/region/[slug]` | page région | aucun JS obligatoire |
-| `/site/[slug]/contact` | formulaire | aucun JS obligatoire |
+| `/site/[slug]/[[page]]` | pages libres (logement, région, contact) | aucun JS obligatoire |
 | `/reserver` | tunnel | JS îlot pour Stripe uniquement |
 | `/api/widget` | configuration du widget | JSON |
-| `/api/sitemap/[tenant]` | sitemap | XML |
+| `/site/[slug]/sitemap.xml` | sitemap | XML |
 
 ## 2. Modèle de page
 

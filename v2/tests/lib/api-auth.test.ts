@@ -184,6 +184,53 @@ describe("API v1 — authentification", () => {
     expect(troisieme.reponse.headers.get("retry-after")).toBe("60");
   });
 
+  it("refuse une clé valide quand le module api est désactivé (SC-011)", async () => {
+    const { cle, entite } = cleDeTest();
+    const resultat = await authentifierApi(requete(cle), "logements:lire", {
+      repo: depot(entite),
+      flags: async () => ({ api: false }),
+      journaliser: async () => {},
+    });
+    expect(resultat.ok).toBe(false);
+    if (resultat.ok) return;
+    expect(resultat.reponse.status).toBe(403);
+    expect(await resultat.reponse.json()).toMatchObject({
+      erreur: { code: "MODULE_DESACTIVE" },
+    });
+  });
+
+  it("laisse passer la même clé quand aucun flag n'est écrit", async () => {
+    const { cle, entite } = cleDeTest();
+    const resultat = await authentifierApi(requete(cle), "logements:lire", {
+      repo: depot(entite),
+      flags: async () => null,
+      journaliser: async () => {},
+    });
+    expect(resultat.ok).toBe(true);
+  });
+
+  it("refuse avant de consommer le quota quand le module est fermé", async () => {
+    const { cle, entite } = cleDeTest();
+    const limiteur = creerRateLimiter({ max: 1, fenetreMs: 60_000 });
+    const options = {
+      repo: depot(entite),
+      limiteur,
+      journaliser: async () => {},
+    };
+    // Un premier appel ouvert consomme l'unique jeton de la fenêtre.
+    expect(
+      (await authentifierApi(requete(cle), "logements:lire", options)).ok,
+    ).toBe(true);
+    // Module fermé : 403 immédiat, pas 429 — le quota n'est pas consulté.
+    const ferme = await authentifierApi(requete(cle), "logements:lire", {
+      ...options,
+      flags: async () => ({ api: false }),
+    });
+    expect(ferme.ok).toBe(false);
+    if (ferme.ok) return;
+    expect(ferme.reponse.status).toBe(403);
+  });
+
   it("produit une erreur JSON homogène avec requestId", async () => {
     const reponse = erreurApi(404, "introuvable", "Ressource absente", "req-1");
     expect(reponse.status).toBe(404);

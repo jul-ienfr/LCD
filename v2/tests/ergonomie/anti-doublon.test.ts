@@ -219,6 +219,22 @@ describe("branchement serveur du doublon (FR-040)", () => {
     expect(HOOKS).toContain("64 * 1024");
   });
 
+  it("laisse les tentatives d'authentification se répéter", () => {
+    // Se connecter deux fois dans la fenêtre courte est un usage normal ; le
+    // filtre laissait sinon l'utilisateur sur `/login?doublon=1`, sans session.
+    expect(HOOKS).toContain("const CHEMINS_AUTH");
+    for (const chemin of [
+      "/login",
+      "/logout",
+      "/two-factor",
+      "/mot-de-passe-oublie",
+      "/reinitialiser-mot-de-passe",
+    ]) {
+      expect(HOOKS).toContain(`"${chemin}"`);
+    }
+    expect(HOOKS).toContain("estCheminAuth(chemin)");
+  });
+
   it("renvoie le doublon vers la page, sans cache ni réexécution", () => {
     expect(HOOKS).toContain("if (antiDoublon.enregistrer(empreinte)) return null;");
     expect(HOOKS).toContain(`retour.searchParams.delete(action)`);

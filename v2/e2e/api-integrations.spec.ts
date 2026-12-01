@@ -59,10 +59,13 @@ test("API v1 : clé, appel authentifié, révocation et page Nuki", async ({
   });
   expect(mauvaisScope.status()).toBe(403);
 
-  // Révocation depuis l'UI.
+  // Révocation depuis l'UI, en deux étapes (FR-039) : le premier geste est un
+  // lien qui ouvre la confirmation sans rien révoquer, le second confirme.
   const ligne = page.locator("li[data-cle]").filter({ hasText: nom }).first();
   await expect(ligne).toBeVisible();
-  await ligne.getByRole("button", { name: "Révoquer" }).click();
+  await ligne.getByRole("link", { name: "Révoquer" }).click();
+  await expect(page.getByText("Confirmation requise")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(page.getByText("La clé a été révoquée.")).toBeVisible();
 
   const apresRevocation = await request.get("/api/v1/logements", {

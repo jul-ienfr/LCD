@@ -1,7 +1,7 @@
 # Contrat — Fournisseur de distribution
 
 **Port**: `v2/src/application/ports/fournisseur-canal.ts`
-**Adapter cible**: `v2/src/infrastructure/adapters/beds24/` ou `channex/`
+**Adapter cible**: `v2/src/infrastructure/adapters/fournisseurs/beds24.ts` (ou `channex.ts` — mêmes ports, même fabrique `index.ts`)
 **Statut**: proposition, à valider en sandbox L0/L1.
 
 ## 1. Interface étendue

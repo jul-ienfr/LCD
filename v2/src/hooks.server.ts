@@ -96,6 +96,27 @@ const cheminWidget = (chemin: string): boolean =>
 const antiDoublon = creerRegistreAntiDoublon({ fenetreMs: 2_000 });
 const TAILLE_MAX_CHAMPS_ANTI_DOUBLON = 64 * 1024;
 
+/**
+ * Les tentatives d'authentification ne sont jamais des doublons : se
+ * connecter, saisir un code 2FA ou demander un changement de mot de passe est
+ * idempotent côté données, et une seconde tentative dans la fenêtre courte est
+ * un usage normal (déconnexion/reconnexion, mot de passe retapé, second
+ * appareil). Les filtrer laissait l'utilisateur sur `/login?doublon=1` sans
+ * session, alors que la première tentative avait réussi ailleurs.
+ */
+const CHEMINS_AUTH = [
+  "/login",
+  "/logout",
+  "/two-factor",
+  "/mot-de-passe-oublie",
+  "/reinitialiser-mot-de-passe",
+];
+
+const estCheminAuth = (chemin: string): boolean =>
+  CHEMINS_AUTH.some(
+    (prefixe) => chemin === prefixe || chemin.startsWith(`${prefixe}/`),
+  );
+
 async function reponseDoublon(
   event: RequestEvent,
 ): Promise<Response | null> {
@@ -104,7 +125,8 @@ async function reponseDoublon(
   if (
     chemin.startsWith("/api/") ||
     chemin.startsWith("/preview/") ||
-    chemin.startsWith("/_app/")
+    chemin.startsWith("/_app/") ||
+    estCheminAuth(chemin)
   ) {
     return null;
   }
@@ -277,24 +299,35 @@ const traiterRequete: Handle = async ({ event, resolve }) => {
     });
     if (ferme) {
       if (event.url.pathname.startsWith("/api/")) {
-        return new Response(
-          JSON.stringify({
-            error: {
-              code: "MODULE_DESACTIVE",
-              message:
-                "Ce module est désactivé pour cet espace. Contactez l'administrateur de la plateforme.",
-            },
-            requestId,
-          }),
-          {
-            status: 403,
-            headers: {
-              "content-type": "application/json; charset=utf-8",
-              "cache-control": "no-store",
-              "x-request-id": requestId,
-            },
+        // Deux contrats d'erreur coexistent : l'API partenaires v1 documente
+        // `{ erreur: { code, message } }` (OpenAPI, `erreurApi`), les autres
+        // routes `/api/*` `{ error: { … } }` comme la maintenance. On suit le
+        // contrat de la route appelée plutôt que d'en imposer un troisième.
+        const enveloppe = event.url.pathname.startsWith("/api/v1/")
+          ? {
+              erreur: {
+                code: "MODULE_DESACTIVE",
+                message:
+                  "Le module API partenaires est désactivé pour cet espace. Contactez l'administrateur de la plateforme.",
+              },
+              requestId,
+            }
+          : {
+              error: {
+                code: "MODULE_DESACTIVE",
+                message:
+                  "Ce module est désactivé pour cet espace. Contactez l'administrateur de la plateforme.",
+              },
+              requestId,
+            };
+        return new Response(JSON.stringify(enveloppe), {
+          status: 403,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store",
+            "x-request-id": requestId,
           },
-        );
+        });
       }
       return new Response(null, {
         status: 303,

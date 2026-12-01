@@ -44,7 +44,8 @@ test("accès : registre nominatif, session courante protégée et révocation", 
     .filter({ hasText: emailHote })
     .first();
   await expect(ligneHote.getByText("Active")).toBeVisible();
-  await ligneHote.getByRole("button", { name: "Révoquer" }).click();
+  await ligneHote.getByRole("link", { name: "Révoquer" }).click();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(page.getByText("Session révoquée.")).toBeVisible();
   await expect(
     page.locator("tbody tr").filter({ hasText: emailHote }),

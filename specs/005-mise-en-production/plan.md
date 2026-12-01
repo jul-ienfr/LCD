@@ -21,9 +21,11 @@ de l'exploitation, de la preuve et de la migration.
 
 La cible recommandée est le **VPS Docker + Caddy + PostgreSQL** déjà décrit
 dans `v2/compose.prod.yml`, `v2/Caddyfile` et `v2/DEPLOIEMENT-VPS.md`. Netlify
-n'est pas retenu en l'état : `v2/netlify.toml` pointe encore `.next` alors que
-le runtime est `adapter-node`, et le plan gratuit est épuisé. Le choix final
-fait l'objet de l'ADR-06.
+n'est pas retenu : le fichier `v2/netlify.toml` pointait `.next` alors que le
+runtime est `adapter-node`, le plan gratuit est épuisé, et les planificateurs
+in-process exigent un processus long. Le fichier a donc été supprimé et le
+guide Netlify archivé (`docs/archive/DEPLOIEMENT-NETLIFY-2026-11.md`) ; le
+choix est consigné dans l'ADR-06.
 
 ## Technical Context
 

@@ -20,10 +20,10 @@ La V2 est une application SvelteKit complète (`adapter-node`) avec :
 - Caddy comme reverse proxy et Terminaison TLS ;
 - Uptime Kuma pour la supervision.
 
-Netlify ne convient plus : `v2/netlify.toml` publie encore `.next` (reliquat de
-l'ancienne application Next), le plan gratuit est épuisé, les fonctions
-serverless ne portent ni les planificateurs in-process ni le volume photos, et
-les workflows cron pointent vers une URL Netlify morte.
+Netlify ne convient plus : le fichier `v2/netlify.toml` publiait `.next`
+(reliquat de l'ancienne application Next), le plan gratuit est épuisé, les
+fonctions serverless ne portent ni les planificateurs in-process ni le volume
+photos, et les workflows cron pointaient vers une URL Netlify morte.
 
 ## Décision
 

@@ -1,4 +1,5 @@
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
+import { moduleFermePour } from "@/lib/server/modules-tenant";
 import type { RequestHandler } from "./$types";
 
 function echapper(valeur: string): string {
@@ -28,6 +29,11 @@ export const GET: RequestHandler = async ({ url }) => {
 
   const tenant = await new DrizzleTenantRepository().trouverParSlug(slug);
   if (!tenant || tenant.statut !== "actif" || tenant.ventesSuspendues) {
+    return new Response("Ce site n'est pas disponible.", { status: 404 });
+  }
+  // SC-011 : module « Site et paiement » fermé = widget retiré des sites
+  // externes, même si l'iframe est déjà embarquée ailleurs.
+  if (await moduleFermePour(tenant.id, "site_paiement")) {
     return new Response("Ce site n'est pas disponible.", { status: 404 });
   }
 
