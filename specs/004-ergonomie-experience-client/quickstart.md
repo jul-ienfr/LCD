@@ -52,13 +52,21 @@ npm run measure:js
 npm run test:e2e
 ```
 
-Puis, après ajout des scripts de la phase 1 :
+Puis les audits d'ergonomie (mêmes scripts qu'en phase 1, tous présents dans
+`v2/package.json`) :
 
 ```bash
-npm run audit:a11y:verifier
-npm run audit:ergonomie
-npm run audit:320
+npm run audit:a11y:verifier      # axe-core, gate de non-régression
+npm run audit:ergonomie          # audit visuel 320 × 568 → baseline-320.json
+npm run audit:ergonomie:verifier # gate : violations, débordement, cibles
+npm run audit:cibles             # tailles de cibles tactiles (44 px)
 ```
+
+`audit:ergonomie` refuse d'écraser un `baseline-320.json` existant : pour une
+nouvelle mesure, utiliser `AUDIT_ECRASER=1` ou `AUDIT_FICHIER=apres-320.json`.
+Les variantes `--staff` et `--public` existent en scripts (`audit:ergonomie:staff`,
+`audit:ergonomie:public`) et exigent une session (`AUDIT_EMAIL` /
+`AUDIT_MOT_DE_PASSE` ou `AUDIT_STORAGE`).
 
 Les scripts doivent produire un rapport daté dans
 `v2/.artifacts/ergonomie/` (ignoré par Git) :
