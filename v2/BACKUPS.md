@@ -120,7 +120,12 @@ hors site.
 
 Le workflow `.github/workflows/v2-backup.yml` tourne tous les jours à 02:00 UTC,
 exécute le même `npm run db:backup` que le local (checksum, manifeste,
-rétention) et publie un artefact privé de 30 jours.
+rétention), archive les photos (`npm run db:archiver-photos`) et publie deux
+artefacts privés de 30 jours :
+
+- `lcd-backup-<run>` : le dump de la base (`.sql.gz` ou `.sql.gz.enc`) ;
+- `lcd-photos-<run>` : `photos-<horodatage>.tar.gz`, son checksum et son
+  manifeste de complétude.
 
 1. GitHub → Settings → Secrets and variables → Actions → **New repository
    secret** ;
@@ -129,8 +134,14 @@ rétention) et publie un artefact privé de 30 jours.
 3. recommandé : nom : `BACKUP_ENCRYPTION_KEY` ; valeur : la clé base64 de
    32 octets — l’artefact est alors `.sql.gz.enc` et exige cette clé pour être
    restauré ;
-4. lancer une fois **Actions → v2-backup → Run workflow** pour valider ;
-5. télécharger l'artefact, puis `BACKUP_FILE=... npm run db:restore-test`
+4. optionnel, pour les photos hors du serveur : nom : `STOCKAGE_LOCAL_DIR`
+   (valeur : le dossier photos de production, monté ou synchronisé sur le
+   runner). Sans lui, `db:archiver-photos` archive `.data/photos` ; un
+   répertoire absent ou vide produit une archive valide à 0 fichier, et le
+   workflow échoue quand aucun fichier n'est publié (`if-no-files-found`) —
+   une absence de preuve ne passe jamais pour une preuve ;
+5. lancer une fois **Actions → v2-backup → Run workflow** pour valider ;
+6. télécharger l'artefact, puis `BACKUP_FILE=... npm run db:restore-test`
    (avec `BACKUP_ENCRYPTION_KEY` si chiffré).
 
 > Le workflow GitHub est chiffré si le secret `BACKUP_ENCRYPTION_KEY` est créé.
@@ -193,6 +204,24 @@ npx vitest run tests/ops/sauvegarde-photos.test.ts
 bash -n scripts/backup-vps.sh scripts/copier-hors-site.sh
 ```
 
+Hors du VPS (workflow GitHub, runner sans accès au volume), c'est
+`npm run db:archiver-photos` (`scripts/archiver-photos.mjs`) qui produit la
+même couverture : `backups/photos-<horodatage>.tar.gz`, son SHA-256 et le
+manifeste `photos-<horodatage>.json` ci-dessus, à partir de
+`STOCKAGE_LOCAL_DIR` (défaut `.data/photos`). Le manifeste est la preuve : il
+compte les fichiers vivants et les entrées réellement archivées, et une
+différence sort en code 3. Le workflow `v2-backup` publie ensuite
+l'archive sous l'artefact `lcd-photos-<run>` ; `v2-verif-sauvegarde` exige que
+la copie hors-site la plus récente **contienne aussi cette archive**
+(`photosCouvertes`), sinon la conformité tombe et le canal d'exploitation est
+alerté.
+
+> **Backend `s3`** : si `STOCKAGE_BACKEND=s3`, les fichiers vivent dans un seau
+> objet et non sur le volume du serveur. `db:archiver-photos` ne couvre alors
+> que `STOCKAGE_LOCAL_DIR` : la copie hors-site des photos doit être assurée par
+> la réplication ou la versioning du seau (R2/OVH/Scaleway le proposent nativement),
+> et `/secrets` affiche `STOCKAGE_BACKEND=configure` quand le seau est distant.
+
 ## Vérification hebdomadaire de la restauration, RTO et RPO (FR-008, FR-009)
 
 `scripts/verifier-restauration.sh` restaure la dernière sauvegarde dans une
@@ -230,3 +259,27 @@ Vérifier la logique des seuils sans base :
 npx vitest run tests/ops/verification-restauration.test.ts
 bash -n scripts/verifier-restauration.sh
 ```
+
+Le même contrôle tourne aussi dans GitHub Actions, sans serveur :
+`.github/workflows/v2-verif-restauration.yml` (dimanche 04:30 UTC) récupère la
+dernière sauvegarde `lcd-backup-*`, monte une base PostgreSQL jetable,
+rejoue `verifier-restauration.sh` avec `RTO_MAX_MINUTES=30` et
+`RPO_MAX_HEURES=24`, publie la preuve en artefact `preuve-restauration-<run>`
+(90 jours, même en échec) et alerte le webhook en cas de non-conformité. Il ne
+touche jamais la base de production ; il ne s'exécute que si
+`vars.LCD_APP_URL` est renseigné.
+
+## Journal des tâches de sauvegarde et de restauration (FR-001, FR-002)
+
+Les deux tâches ci-dessus ne sont pas des routes cron : `backup-vps.sh` et
+`verifier-restauration.sh` postent leur résultat à
+`/api/cron/journaliser-tache` (secret cron) via
+`scripts/journaliser-tache.mjs` (`--tache sauvegarde` /
+`--tache restauration-controle`, `--debut`, `--fin`, `--statut`, `--compteurs`,
+`--erreur`). Sans cela, une sauvegarde qui cesse de tourner resterait invisible
+au contrôle d'absence à 2× la cadence. Les lignes apparaissent dans
+`/supervision` et, cliquables, dans `/supervision/taches/<nom>` ; chaque
+exécution porte l'identifiant de requête qui l'a déclenchée (FR-021) et renvoie
+aux lignes de journal correspondantes. Une journalisation injoignable ne
+masque jamais le résultat de la tâche : le script sort en 0 si `APP_URL` ou
+`CRON_SECRET` manquent, en 1 si le serveur refuse.

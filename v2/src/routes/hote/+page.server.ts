@@ -71,6 +71,9 @@ export const load: PageServerLoad = async (event) => {
   const tenantId = tenantIdDeSession(session);
   const roleEffectif = apercu?.role ?? session.user.role ?? "";
   const langue = langueRequete(event);
+  // SC-011 : le hook renvoie ici avec le module fermé, pour que la page dise
+  // pourquoi elle s'est rabattue sur le tableau de bord — jamais un retour muet.
+  const moduleFerme = event.url.searchParams.get("moduleFerme")?.trim() || null;
 
   const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
   const aujourdHui = jourParis();
@@ -293,6 +296,7 @@ export const load: PageServerLoad = async (event) => {
     email: session.user.email,
     roleEffectif,
     tenantId,
+    moduleFerme,
     apercu: Boolean(apercu),
     superAdmin: estSuperAdmin(session) && !apercu,
     aujourdHui,

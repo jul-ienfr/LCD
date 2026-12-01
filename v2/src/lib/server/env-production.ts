@@ -49,6 +49,24 @@ const urlSmtpLocale = (valeur: string | undefined): boolean => {
   );
 };
 
+/** Vrai si l'URL pointe vers la machine locale (stockage de développement). */
+const urlLocale = (valeur: string | undefined): boolean => {
+  const brute = (valeur ?? "").trim().toLowerCase();
+  if (brute === "") return false;
+  try {
+    const hote = new URL(brute).hostname;
+    return (
+      hote === "localhost" ||
+      hote === "127.0.0.1" ||
+      hote === "0.0.0.0" ||
+      hote === "[::1]" ||
+      hote.endsWith(".localhost")
+    );
+  } catch {
+    return urlSmtpLocale(brute);
+  }
+};
+
 /**
  * Vrai si l'environnement doit être refusé au démarrage.
  * Une URL HTTPS en production est le signal d'un déploiement réel.
@@ -202,7 +220,29 @@ export const validerEnvironnementProduction = (
   }
 
   // Stockage
-  if (
+  const backendStockage = (env.STOCKAGE_BACKEND ?? "local").trim().toLowerCase();
+  if (backendStockage === "s3") {
+    // Backend objet : le volume local n'est plus utilisé, mais le seau doit
+    // être distant (jamais le S3Mock/MinIO de développement) et complet.
+    const endpoint = (env.S3_ENDPOINT ?? "").trim();
+    if (estVide(endpoint)) {
+      erreur("S3_ENDPOINT", "STOCKAGE_BACKEND=s3 mais S3_ENDPOINT est vide.");
+    } else if (urlLocale(endpoint)) {
+      erreur(
+        "S3_ENDPOINT",
+        "pointe vers un stockage local (S3Mock/MinIO) : utiliser un seau distant.",
+      );
+    }
+    if (estVide(env.S3_BUCKET)) {
+      erreur("S3_BUCKET", "STOCKAGE_BACKEND=s3 mais S3_BUCKET est vide.");
+    }
+    if (estVide(env.S3_ACCESS_KEY_ID) || estVide(env.S3_SECRET_ACCESS_KEY)) {
+      erreur(
+        "S3_ACCESS_KEY_ID",
+        "STOCKAGE_BACKEND=s3 sans identifiants : aucune photo ne serait écrite.",
+      );
+    }
+  } else if (
     estVide(env.STOCKAGE_LOCAL_DIR) ||
     (env.STOCKAGE_LOCAL_DIR ?? "").startsWith(".data")
   ) {

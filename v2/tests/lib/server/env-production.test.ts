@@ -100,6 +100,41 @@ describe("validation de l'environnement de production (T021)", () => {
     expect(erreurs(env)).toContain("STOCKAGE_LOCAL_DIR");
   });
 
+  it("accepte un backend S3 distant complet", () => {
+    const env = envValide();
+    env.STOCKAGE_BACKEND = "s3";
+    env.STOCKAGE_LOCAL_DIR = "";
+    env.S3_ENDPOINT = "https://s3.fr-par.scw.cloud";
+    env.S3_BUCKET = "lcd-prod";
+    env.S3_ACCESS_KEY_ID = "AKIAEXEMPLE";
+    env.S3_SECRET_ACCESS_KEY = "secret-de-test";
+    expect(erreurs(env)).toEqual([]);
+  });
+
+  it("refuse un backend S3 incomplet ou pointé sur le stockage local", () => {
+    const local = envValide();
+    local.STOCKAGE_BACKEND = "s3";
+    local.S3_ENDPOINT = "http://127.0.0.1:9000";
+    local.S3_BUCKET = "lcd";
+    local.S3_ACCESS_KEY_ID = "minio";
+    local.S3_SECRET_ACCESS_KEY = "minio12345";
+    expect(erreurs(local)).toContain("S3_ENDPOINT");
+
+    const sansCle = envValide();
+    sansCle.STOCKAGE_BACKEND = "s3";
+    sansCle.S3_ENDPOINT = "https://s3.fr-par.scw.cloud";
+    sansCle.S3_ACCESS_KEY_ID = "";
+    expect(erreurs(sansCle)).toContain("S3_ACCESS_KEY_ID");
+
+    const sansSeau = envValide();
+    sansSeau.STOCKAGE_BACKEND = "s3";
+    sansSeau.S3_ENDPOINT = "https://s3.fr-par.scw.cloud";
+    sansSeau.S3_ACCESS_KEY_ID = "AKIAEXEMPLE";
+    sansSeau.S3_SECRET_ACCESS_KEY = "secret";
+    sansSeau.S3_BUCKET = "";
+    expect(erreurs(sansSeau)).toContain("S3_BUCKET");
+  });
+
   it("refuse la 2FA désactivée et les secrets de sauvegarde absents", () => {
     const env = envValide();
     env.AUTH_2FA_REQUIRED = "false";

@@ -29,6 +29,8 @@ import {
 } from "@/lib/server/api-erreurs";
 import { tenantEnLectureSeule } from "@/lib/server/lecture-seule";
 import { doitBloquerEcriture } from "@/domain/lecture-seule";
+import { doitFermerModule, moduleDeChemin } from "@/domain/modules-tenant";
+import { flagsTenant } from "@/lib/server/modules-tenant";
 import { doitSuspendreMaintenance } from "@/domain/maintenance";
 import { lireMaintenance } from "@/lib/server/maintenance";
 import { pageMaintenance } from "@/lib/server/page-maintenance";
@@ -259,6 +261,50 @@ const traiterRequete: Handle = async ({ event, resolve }) => {
           },
         },
       );
+    }
+  }
+
+  // SC-011 : un module désactivé par le super-admin ferme réellement ses
+  // écrans staff. La règle est pure (`@/domain/modules-tenant`) ; ici on ne
+  // fait que choisir la forme du refus — 403 JSON pour une route API, retour au
+  // tableau de bord avec un motif pour une page. Aucun flag écrit = rien de
+  // fermé, et les chemins de sécurité/réglages restent toujours ouverts.
+  if (event.locals.session && !building) {
+    const ferme = doitFermerModule({
+      chemin: event.url.pathname,
+      flags: await flagsTenant(event.locals.session.user.tenantId),
+      superAdmin: estSuperAdmin(event.locals.session),
+    });
+    if (ferme) {
+      if (event.url.pathname.startsWith("/api/")) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: "MODULE_DESACTIVE",
+              message:
+                "Ce module est désactivé pour cet espace. Contactez l'administrateur de la plateforme.",
+            },
+            requestId,
+          }),
+          {
+            status: 403,
+            headers: {
+              "content-type": "application/json; charset=utf-8",
+              "cache-control": "no-store",
+              "x-request-id": requestId,
+            },
+          },
+        );
+      }
+      return new Response(null, {
+        status: 303,
+        headers: {
+          location: `/hote?moduleFerme=${encodeURIComponent(
+            moduleDeChemin(event.url.pathname) ?? "",
+          )}`,
+          "cache-control": "no-store",
+        },
+      });
     }
   }
 

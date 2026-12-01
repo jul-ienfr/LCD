@@ -4,11 +4,16 @@
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
+  /**
+   * Aucun flag écrit (`null`) = aucun module fermé : les cases reflètent donc
+   * l'accès réel, tout coché. Un enregistrement sans changement ne ferme rien.
+   */
   function actif(
     flags: Record<string, boolean> | null,
     cle: string,
   ): boolean {
-    return flags?.[cle] === true;
+    if (flags === null) return true;
+    return flags[cle] === true;
   }
 </script>
 
@@ -28,7 +33,10 @@
       </h1>
       <p class="text-encre-douce">
         Chaque module s’active ou se désactive par espace, sans redéploiement.
-        L’effet est immédiat et tracé dans le journal d’audit.
+        Un module décoché ferme ses écrans et ses routes (403 pour l’API) au
+        prochain chargement ; le tableau de bord, la sécurité et les réglages
+        restent toujours accessibles. Tant qu’aucune case n’a été enregistrée,
+        l’espace garde tous ses modules.
       </p>
     </div>
   </header>
@@ -70,14 +78,19 @@
               <span>
                 <span class="block font-medium">{flag.nom}</span>
                 <span class="block text-xs text-encre-douce">{flag.detail}</span>
+                {#if flag.ferme.length > 0}
+                  <span class="block text-xs text-encre-faine">
+                    Ferme : {flag.ferme.join(", ")}
+                  </span>
+                {/if}
               </span>
             </label>
           {/each}
         </div>
         {#if espace.flags === null}
           <p class="text-xs text-encre-faine">
-            Aucun flag posé pour cet espace : les cases reflètent l’état
-            « tout désactivé » tant que vous n’enregistrez pas.
+            Aucun flag enregistré : l’espace garde tous ses modules. Décochez
+            puis enregistrez pour en fermer un.
           </p>
         {/if}
       </form>
