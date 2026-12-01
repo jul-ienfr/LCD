@@ -76,8 +76,16 @@ Créer un **job** Northflank, même image, cible `tools`, commande `npm run db:m
 avec `MIGRATION_DATABASE_URL` renseigné. L'exécuter une fois, puis :
 
 1. créer le rôle applicatif : `npm run db:role-app` (même job, seconde commande) ;
-2. vérifier : `npm run db:check` ;
-3. vérifier le nombre de migrations en base (122 attendues au 2026-12-01).
+2. initialiser le compte administrateur : `npm run db:seed`, avec
+   `SEED_ADMIN_EMAIL` et `SEED_ADMIN_PASSWORD` (12 caractères minimum).
+   Le script bascule de lui-même sur `MIGRATION_DATABASE_URL` ; retirer les
+   deux variables du job après la première exécution réussie.
+3. vérifier : `npm run db:check` ;
+4. vérifier le nombre de migrations en base (122 attendues au 2026-12-01).
+
+Les variables de la base distante doivent porter `?sslmode=require` : le script
+de rôle active TLS dès qu'il voit ce paramètre, et Northflank refuse les
+connexions non chiffrées.
 
 Preuve : sortie du job archivée.
 
