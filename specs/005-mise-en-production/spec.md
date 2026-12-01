@@ -271,6 +271,8 @@ trafic sans perte.
   l'hypercare ; son redémarrage MUST être documenté.
 - **FR-035**: Le sort de l'ancienne UI Next (`v2/src/app`) MUST être tranché :
   suppression ou conservation comme référence, avec justification.
+  *Tranché le 2026-12-01 : suppression après la bascule (ADR-06 §4), parité
+  prouvée — `v2/docs/t134-parite-ui-next.md`.*
 - **FR-036**: Les documents d'exploitation MUST être mis à jour après la
   bascule : déploiement, sauvegardes, monitoring, runbook, état réel.
 

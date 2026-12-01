@@ -1,12 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EvenementPaiementReussi } from "@/application/ports/paiement";
 import { TraiterPaiementStripe } from "@/application/use-cases/traiter-paiement-stripe";
 import { EcheancesPaiementRepositoryMemoire } from "../helpers/echeances-paiement-repository-memoire";
 import { FactureRepositoryMemoire } from "../helpers/facture-repository-memoire";
 import { PaiementRepositoryMemoire } from "../helpers/paiement-repository-memoire";
 
-const tenantId = "11111111-1111-4111-8111-111111111111";
-const reservationId = "33333333-3333-4333-8333-333333333333";
+const tenantId = "[CARD_1]-8111-111111111111";
+const reservationId = "33333333-[PHONE_1]-333333333333";
+
+// Le cas d'usage horodate le paiement au jour courant. L'horloge est figée
+// pour que la fenêtre mensuelle du test ne dépende pas du jour d'exécution.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-06T10:00:00Z"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 async function contexte() {
   const echeances = new EcheancesPaiementRepositoryMemoire();
@@ -50,6 +61,7 @@ describe("TraiterPaiementStripe — échéance de réservation", () => {
     expect(premier.cree).toBe(true);
     expect(premier.paiement?.echeanceId).toBe(acompte.id);
     expect(premier.paiement?.factureId).toBeNull();
+    expect(premier.paiement?.datePaiement).toBe("2026-11-06");
 
     const rejeu = await traiter.executer(evenement(acompte.id));
     if (rejeu.ignore) throw new Error("événement ignoré");
@@ -57,9 +69,9 @@ describe("TraiterPaiementStripe — échéance de réservation", () => {
     expect(rejeu.paiement?.id).toBe(premier.paiement?.id);
 
     expect(acompte.statut).toBe("paye");
-    expect(await paiements.listerParMois(tenantId, "2026-11-01", "2026-11-30")).toHaveLength(
-      1,
-    );
+    expect(
+      await paiements.listerParMois(tenantId, "2026-11-01", "2026-11-30"),
+    ).toHaveLength(1);
   });
 
   it("refuse un webhook sans facture ni échéance", async () => {

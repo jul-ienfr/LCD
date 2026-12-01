@@ -224,7 +224,7 @@ smoke tests verts.
 - [ ] T131 [US4] J+14 : clôturer l'hypercare, vérifier 0 S1 et la disponibilité ≥ 99,5 %
 - [ ] T132 [US4] Passer la V1 en lecture seule, vérifier qu'aucune écriture ne reste possible, conserver la sauvegarde
 - [ ] T133 [US4] Arrêter la V1, archiver son état et son tag, documenter son redémarrage
-- [ ] T134 [US4] Trancher le sort de `v2/src/app` : suppression ou conservation comme référence, avec justification dans l'ADR-06 §4
+- [x] T134 [US4] Trancher le sort de `v2/src/app` : suppression ou conservation comme référence, avec justification dans l'ADR-06 §4 — **tranché le 2026-12-01 : suppression après la bascule.** La condition de l'ADR-06 §4 est remplie : comparaison mécanique des arbres de routes, **71/71 pages** et **22/22 routes API** de `src/app` couvertes par `src/routes`, aucun écran orphelin ; SvelteKit en compte 57 pages et 46 endpoints de plus. Preuve complète et commandes de retrait dans `v2/docs/t134-parite-ui-next.md` ; ADR-06 §4 mis à jour. L'exécution (T111) reste planifiée après la recette du pilote.
 - [ ] T135 [US4] Mettre à jour `v2/README.md`, `v2/DEPLOIEMENT.md`, `v2/BACKUPS.md`, `v2/MONITORING.md`, `docs/registres/etat-reel.md`
 - [ ] T136 [US4] Conduire le post-mortem sous sept jours : écarts, durées, incidents, actions, propriétaires
 - [ ] T137 [US4] Poser le tag de production finale, clôturer 005 et vérifier que `tasks.md` ne contient plus de `[ ]` ni de `[~]` sans justification

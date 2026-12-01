@@ -77,9 +77,20 @@ d'exploitation sans bénéfice mesurable avant plusieurs centaines de tenants.
 
 `v2/src/app` est l'ancienne application Next conservée comme référence. Elle
 n'est **pas** supprimée avant la bascule : elle sert de comparaison de
-comportement pendant la recette. Décision finale à T134, après la bascule :
-suppression si aucun écran n'a été oublié, sinon conservation en lecture seule
-avec un tag dédié.
+comportement pendant la recette.
+
+**T134 — décision prise le 2026-12-01 : suppression après la bascule.**
+La condition posée ci-dessus est remplie : la comparaison mécanique des arbres
+de routes donne **71/71 pages** et **22/22 routes API** couvertes par
+`src/routes` (groupes `(public)`, `(staff)` et `(voyageur)` retirés des deux
+côtés), sans aucun écran orphelin. SvelteKit en compte 57 pages et 46 endpoints
+de plus, donc la V2 ne recule sur aucune surface.
+
+Le détail — table complète des pages et des routes, fichiers annexes emportés,
+commandes et retour arrière — est dans `v2/docs/t134-parite-ui-next.md`.
+L'exécution reste planifiée après la recette du pilote (T111), puis la
+référence est retirée avec le tag de bascule ; un `git revert` suffit à la
+rétablir si un écart apparaît.
 
 ### 5. Domaine, DNS et SMTP
 

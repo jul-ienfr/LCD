@@ -3,10 +3,22 @@
 ```text
 Statut : REMPLACÉ
 Propriétaire : produit
-Dernière vérification : 2026-11-14
+Dernière vérification : 2026-12-01
 Remplace / remplacé par : specs/002-parite-lodgify/
 Source de vérité : specs/002-parite-lodgify/tasks.md
 ```
+
+> **Cases gelées le 2026-12-01.** Ce fichier est le plan d'exécution historique
+> issu de l'audit du 2026-11-14. Ses cases ne sont **plus tenues à jour** et ne
+> mesurent pas l'avancement : plusieurs tâches de code qu'elles annoncent
+> ouvertes sont livrées et testées (voir `specs/002-parite-lodgify/tasks.md`,
+> seule source de vérité, et `v2/docs/`). Ne pas cocher ici : cocher dans 002.
+>
+> Ce qui reste réellement ouvert après la spec 006 est **hors code** : comptes
+> sandbox (Beds24, Channex, Stripe test, Meta), signatures d'ADR et budget
+> (décisions humaines), recette humaine (tests utilisateurs, lecteur d'écran,
+> 7 rôles) et production (VPS, DNS, TLS, cutover, pilote 7 jours). Voir
+> `docs/analyses/AUDIT-ET-PLAN-DOCUMENTATION-2026-11-14.md` §5.
 
 **Input**: Design documents from `/specs/003-audit-parite-plans-initiaux/`
 
@@ -189,7 +201,7 @@ Source de vérité : specs/002-parite-lodgify/tasks.md
 - [ ] T108 [US3] Cutover log1 pilote
 - [ ] T109 [US3] Pilote 7 jours
 - [ ] T110 [US3] Bascule log2/log3
-- [ ] T111 [US3] Supprimer `v2/src/app/` (ancienne UI Next)
+- [ ] T111 [US3] Supprimer `v2/src/app/` (ancienne UI Next) — **prêt, exécution après la bascule.** Parité prouvée le 2026-12-01 (71/71 pages, 22/22 routes API ; `v2/docs/t134-parite-ui-next.md`) et sort tranché dans l'ADR-06 §4 (T134). L'ADR impose de garder la référence jusqu'à la recette du pilote.
 
 **Checkpoint**: Production validée, ancienne UI supprimée.
 
