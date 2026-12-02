@@ -92,7 +92,7 @@
     "svelte-check": "4.7.8",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
-    "typescript": "7.0.2",
+    "typescript": "6.0.3",
     "vite": "8.4.0",
     "vitest": "5.1.2",
     "yaml": "^2.8.1"
