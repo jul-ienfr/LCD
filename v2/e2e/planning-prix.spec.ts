@@ -12,7 +12,7 @@ test("prix par plan tarifaire : création, isolation, désactivation", async ({
   const codePlan = `non-remboursable-${suffix}`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -97,7 +97,15 @@ test("prix par plan tarifaire : création, isolation, désactivation", async ({
     page.getByRole("button", { name: "Désactiver", exact: true }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Supprimer", exact: true }).click();
+  // FR-039 : la suppression d'un plan passe par le lien de confirmation puis
+  // le second geste ; le refus métier s'affiche après ce second geste.
+  const lignePlan = page
+    .locator("li")
+    .filter({ hasText: "Non remboursable" })
+    .first();
+  await lignePlan.getByRole("link", { name: "Supprimer", exact: true }).click();
+  await expect(page.getByText("Confirmation requise")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(
     page.getByText(/Ce plan porte encore des tarifs ou des restrictions/),
   ).toBeVisible();
@@ -109,7 +117,7 @@ test("plan dérivé : prix ajusté et règles héritées", async ({ page }) => {
   const nom = `Logement dérivé ${suffix}`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -157,7 +165,7 @@ test("prix + planning : création, anti-chevauchement", async ({ page }) => {
   const ref = `resa-e2e-${suffix}`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);

@@ -93,8 +93,14 @@ test("le consentement gate les traceurs et le journal first-party", async ({
 });
 
 test("l'API refuse sans consentement puis accepte un clic", async ({
-  request,
+  playwright,
 }) => {
+  // Contexte de requêtes propre au test : le contexte partagé de la page
+  // porte déjà le consentement du test précédent, et le refus attendu ne
+  // serait pas celui du consentement.
+  const request = await playwright.request.newContext({
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4173",
+  });
   const refuse = await request.post("/api/suivi", {
     data: {
       tenantSlug: SLUG,
@@ -120,6 +126,7 @@ test("l'API refuse sans consentement puis accepte un clic", async ({
     },
   });
   expect(accepte.status()).toBe(202);
+  await request.dispose();
   await expect
     .poll(async () => {
       const lignes = (await sql!`
@@ -133,7 +140,7 @@ test("l'API refuse sans consentement puis accepte un clic", async ({
 
 test("l'hôte accède à la configuration et au journal", async ({ page }) => {
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);

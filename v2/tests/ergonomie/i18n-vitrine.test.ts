@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LANGUES } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
 import { traductionsVitrine, VITRINE } from "@/lib/i18n/public/vitrine";
 
 /**
@@ -39,20 +39,20 @@ function textes(
 }
 
 describe("dictionnaire de la vitrine", () => {
-  it("couvre exactement les cinq langues", () => {
-    expect(Object.keys(VITRINE).sort()).toEqual([...LANGUES].sort());
+  it("couvre exactement les six langues", () => {
+    expect(Object.keys(VITRINE).sort()).toEqual([...LANGUES_PUBLIQUES].sort());
   });
 
-  it("présente les mêmes clés et la même forme dans les cinq langues", () => {
+  it("présente les mêmes clés et la même forme dans les six langues", () => {
     const reference = forme(VITRINE.fr);
     expect(reference.length).toBeGreaterThan(50);
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(forme(VITRINE[langue]), langue).toEqual(reference);
     }
   });
 
   it("n'a aucune valeur vide", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       const chaines = textes(VITRINE[langue]);
       expect(chaines.length, langue).toBeGreaterThan(50);
       for (const { chemin, texte } of chaines) {
@@ -62,19 +62,19 @@ describe("dictionnaire de la vitrine", () => {
   });
 
   it("garde le gabarit {nom} du titre SEO (remplacé par l'identité)", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(VITRINE[langue].metaTitre, langue).toContain("{nom}");
     }
   });
 
   it("traduit réellement (aucune langue identique au français)", () => {
-    for (const langue of LANGUES.filter((code) => code !== "fr")) {
+    for (const langue of LANGUES_PUBLIQUES.filter((code) => code !== "fr")) {
       expect(VITRINE[langue].heroTitre, langue).not.toBe(VITRINE.fr.heroTitre);
     }
   });
 
   it("replie sur le français pour une langue inconnue ou absente", () => {
-    expect(traductionsVitrine("nl")).toBe(VITRINE.fr);
+    expect(traductionsVitrine("pt")).toBe(VITRINE.fr);
     expect(traductionsVitrine("FR")).toBe(VITRINE.fr);
     expect(traductionsVitrine(null)).toBe(VITRINE.fr);
     expect(traductionsVitrine(undefined)).toBe(VITRINE.fr);
@@ -83,7 +83,7 @@ describe("dictionnaire de la vitrine", () => {
   });
 
   it("sert la langue demandée quand elle existe", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(traductionsVitrine(langue)).toBe(VITRINE[langue]);
     }
   });

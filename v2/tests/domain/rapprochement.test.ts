@@ -100,6 +100,156 @@ describe("CSV bancaire", () => {
     expect(resultat.lignes).toEqual([]);
     expect(resultat.erreurs[0]?.message).toContain("En-tête attendu");
   });
+
+  it("gère un guillemet échappé et un montant préfixé par +", () => {
+    const resultat = parseCsvBanque(
+      [
+        "date;libelle;montant",
+        '2026-10-15;"VIR ""DUPONT""";+100,00',
+        "",
+      ].join("\n"),
+    );
+    expect(resultat.lignes[0]?.libelle).toBe('VIR "DUPONT"');
+    expect(resultat.lignes[0]?.montantCentimes).toBe(10000);
+  });
+
+  it("refuse un fichier sans données après l'en-tête", () => {
+    const resultat = parseCsvBanque("date;libelle;montant");
+    expect(resultat.erreurs[0]?.message).toContain("vide");
+  });
+
+  it("refuse une date au format inconnu", () => {
+    const resultat = parseCsvBanque(
+      ["date;libelle;montant", "15 oct 2026;Test;10,00", ""].join("\n"),
+    );
+    expect(resultat.erreurs[0]?.message).toContain("Date invalide");
+  });
+
+  it("refuse plus de 2000 lignes de données", () => {
+    const lignes = ["date;libelle;montant"];
+    for (let i = 0; i < 2001; i += 1) lignes.push(`2026-10-15;L${i};10,00`);
+    const resultat = parseCsvBanque(lignes.join("\n"));
+    expect(resultat.erreurs[0]?.message).toContain("Maximum");
+  });
+
+  it("rapproche des lignes plus courtes que l'en-tête (cellules absentes)", () => {
+    const resultat = parseCsvBanque(
+      [
+        "date;libelle;montant;reference",
+        "2026-10-15;Court;10,00",
+        "",
+      ].join("\n"),
+    );
+    expect(resultat.lignes[0]?.reference).toBeNull();
+  });
+
+  it("place en tête la candidate dont la référence est absente", () => {
+    const sansReference = paiement({
+      id: "sans",
+      reference: null,
+      montantCentimes: 1000,
+      datePaiement: "2026-10-18",
+    });
+    const avecReference = paiement({
+      id: "avec",
+      reference: "REF-B",
+      montantCentimes: 1000,
+      datePaiement: "2026-10-14",
+    });
+    // Ordre d'entrée : la candidate SANS référence d'abord. Le libellé cite
+    // REF-B, donc la candidate AVEC référence doit passer devant.
+    const resultat = rapprocher(
+      [
+        {
+          dateOperation: "2026-10-15",
+          libelle: "VIR REF-B",
+          montantCentimes: 1000,
+          reference: null,
+        },
+      ],
+      [sansReference, avecReference],
+    );
+    expect(resultat.lignes[0]?.paiementId).toBe("avec");
+  });
+
+  it("garde l'ordre d'entrée quand aucune référence n'est comparable", () => {
+    const premier = paiement({
+      id: "premier",
+      reference: null,
+      montantCentimes: 1000,
+      datePaiement: "2026-10-15",
+    });
+    const second = paiement({
+      id: "second",
+      reference: null,
+      montantCentimes: 1000,
+      datePaiement: "2026-10-15",
+    });
+    const resultat = rapprocher(
+      [
+        {
+          dateOperation: "2026-10-15",
+          libelle: "VIR",
+          montantCentimes: 1000,
+          reference: null,
+        },
+      ],
+      [premier, second],
+    );
+    expect(resultat.lignes[0]?.paiementId).toBe("premier");
+  });
+
+  it("signale un montant nul dans les deux colonnes", () => {
+    const resultat = parseCsvBanque(
+      [
+        "date;libelle;debit;credit",
+        "2026-10-15;Nul;0,00;0,00",
+        "",
+      ].join("\n"),
+    );
+    expect(
+      resultat.erreurs.some((erreur) => erreur.message.includes("Montant invalide")),
+    ).toBe(true);
+  });
+
+  it("accepte des lignes plus courtes que l'en-tête (cellules manquantes)", () => {
+    const resultat = parseCsvBanque(
+      [
+        "date;libelle;montant;reference",
+        "2026-10-15;Sans reference;10,00",
+        "2026-10-16;Court",
+        "",
+      ].join("\n"),
+    );
+    // La 1re ligne n'a pas de référence (colonne absente), la 2e n'a pas de montant.
+    expect(resultat.lignes[0]?.reference).toBeNull();
+    expect(resultat.lignes[0]?.montantCentimes).toBe(1000);
+    expect(resultat.erreurs).toHaveLength(1);
+    expect(resultat.erreurs[0]?.message).toContain("Montant invalide");
+  });
+
+  it("accepte un en-tête de débit/crédit et une ligne sans colonne crédit", () => {
+    const resultat = parseCsvBanque(
+      [
+        "date;libelle;debit;credit",
+        "2026-10-15;Debit seul;12,50",
+        "2026-10-16;Referent;",
+        "",
+      ].join("\n"),
+    );
+    // Ligne à 2 cellules : `credit` absent retombe sur "".
+    expect(resultat.lignes[0]?.montantCentimes).toBe(-1250);
+    expect(resultat.erreurs[0]?.message).toContain("Montant invalide");
+  });
+
+  it("signale une ligne de débit trop courte (cellule débit absente)", () => {
+    const resultat = parseCsvBanque(
+      ["date;libelle;debit;credit", "2026-10-15;Court", ""].join("\n"),
+    );
+    // `debit` absent retombe sur "" : la ligne est refusée, jamais importée à zéro.
+    expect(resultat.lignes).toHaveLength(0);
+    expect(resultat.erreurs[0]?.message).toContain("Montant invalide");
+  });
 });
 
 describe("rapprochement", () => {
@@ -189,7 +339,112 @@ describe("rapprochement", () => {
     expect(resultat.attendusCentimes).toBe(45000);
   });
 
-  it("détecte les orphelines de plus de 7 jours", () => {
+  it("choisit le paiement le plus proche en date quand le montant est identique", () => {
+    const proche = paiement({ id: "proche", datePaiement: "2026-10-15" });
+    const loin = paiement({ id: "loin", datePaiement: "2026-10-18" });
+    const resultat = rapprocher(
+      [
+        {
+          dateOperation: "2026-10-16",
+          libelle: "VIR",
+          montantCentimes: 45000,
+          reference: null,
+        },
+      ],
+      [proche, loin],
+    );
+    expect(resultat.lignes[0]?.paiementId).toBe("proche");
+  });
+
+  it("préfère la référence du paiement quand le libellé la contient", () => {
+    const reference = paiement({
+      id: "reference",
+      reference: "REF-A",
+      montantCentimes: 1000,
+    });
+    const autre = paiement({
+      id: "autre",
+      reference: "REF-B",
+      montantCentimes: 1000,
+    });
+    const resultat = rapprocher(
+      [
+        {
+          dateOperation: "2026-10-15",
+          libelle: "RÈGLEMENT REF-A",
+          montantCentimes: 1000,
+          reference: null,
+        },
+      ],
+      [reference, autre],
+    );
+    expect(resultat.lignes[0]?.paiementId).toBe("reference");
+  });
+
+  it("préfère la référence quand plusieurs candidates en portent une", () => {
+    const a = paiement({ id: "a", reference: "REF-A", montantCentimes: 1000 });
+    const b = paiement({ id: "b", reference: "REF-B", montantCentimes: 1000 });
+    const resultat = rapprocher(
+      [
+        {
+          dateOperation: "2026-10-15",
+          libelle: "VIREMENT REF-B",
+          montantCentimes: 1000,
+          reference: null,
+        },
+      ],
+      [a, b],
+    );
+    // b porte la seule référence présente dans le libellé : il l'emporte,
+    // même si `a` est plus proche en date.
+    expect(resultat.lignes[0]?.paiementId).toBe("b");
+  });
+
+  it("ignore un débit et ne le rapproche jamais", () => {
+    const resultat = rapprocher(
+      [
+        {
+          dateOperation: "2026-10-15",
+          libelle: "RETOUR",
+          montantCentimes: -5000,
+          reference: null,
+        },
+      ],
+      [paiement({ id: "p1", montantCentimes: 5000 })],
+    );
+    expect(resultat.lignes[0]?.statut).toBe("ignoree");
+    expect(resultat.lignes[0]?.paiementId).toBeNull();
+  });
+
+  it("rend un écart nul quand le relevé ne porte aucun crédit", () => {
+    const resultat = rapprocher([], [paiement({ id: "p1" })]);
+    expect(resultat.ecartBp).toBe(0);
+    expect(resultat.paiementsNonRetrouves).toHaveLength(1);
+  });
+
+  it("rapproche sans référence quand le paiement n'en porte pas", () => {
+    const sansReference = paiement({
+      id: "sans",
+      reference: null,
+      montantCentimes: 1000,
+    });
+    const resultat = rapprocher(
+      [
+        {
+          dateOperation: "2026-10-15",
+          libelle: "VIR",
+          montantCentimes: 1000,
+          reference: null,
+        },
+      ],
+      [sansReference],
+    );
+    expect(resultat.lignes[0]?.paiementId).toBe("sans");
+  });
+});
+
+describe("orphelines et période", () => {
+  it("ne retient que les orphelines de plus de 7 jours", () => {
     const resultat = rapprocher(
       [
         {
@@ -213,5 +468,41 @@ describe("rapprochement", () => {
     );
     expect(anciennes).toHaveLength(1);
     expect(anciennes[0]?.libelle).toBe("VIEUX VIREMENT");
+  });
+
+  it("accepte un délai personnalisé", () => {
+    const lignes = [
+      {
+        dateOperation: "2026-10-20",
+        libelle: "RÉCENT",
+        montantCentimes: 1000,
+        reference: null,
+        statut: "orpheline" as const,
+        paiementId: null,
+      },
+    ];
+    expect(
+      orphelinesAnciennes(lignes, new Date("2026-10-25T00:00:00Z"), 3),
+    ).toHaveLength(1);
+    expect(
+      orphelinesAnciennes(lignes, new Date("2026-10-25T00:00:00Z"), 10),
+    ).toHaveLength(0);
+  });
+
+  it("rend null pour une période vide", () => {
+    expect(periodeReleve([])).toBeNull();
+  });
+
+  it("rend debut et fin pour une seule ligne", () => {
+    expect(
+      periodeReleve([
+        {
+          dateOperation: "2026-10-15",
+          libelle: "Unique",
+          montantCentimes: 1000,
+          reference: null,
+        },
+      ]),
+    ).toEqual({ debut: "2026-10-15", fin: "2026-10-15" });
   });
 });

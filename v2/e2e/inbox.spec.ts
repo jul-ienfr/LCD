@@ -36,7 +36,7 @@ async function statutMessage(ref: string): Promise<string | null> {
 
 async function connecter(page: import("@playwright/test").Page) {
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);

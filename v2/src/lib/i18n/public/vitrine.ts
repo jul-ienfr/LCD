@@ -1,11 +1,11 @@
-import { LANGUES, type Langue } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES, type LanguePublique } from "@/domain/page-publique";
 
 /**
  * Dictionnaire de la vitrine publique (`/`).
  *
  * Contrat (tâche T015/T035 du plan 004) :
- * - les cinq langues de `LANGUES` sont présentes, avec **exactement les mêmes
- *   clés** et aucune valeur vide (`tests/ergonomie/i18n-vitrine.test.ts`) ;
+ * - les six langues de `LANGUES_PUBLIQUES` sont présentes, avec **exactement
+ *   les mêmes clés** et aucune valeur vide (`tests/ergonomie/i18n-vitrine.test.ts`) ;
  * - `traductionsVitrine()` replie sur le français pour toute langue inconnue ;
  * - aucun JavaScript n'est requis : le serveur rend la bonne langue via `?lang=`.
  */
@@ -172,7 +172,7 @@ const FR: TraductionsVitrine = {
     "Nous ne listons pas des annonces. Nous préparons des maisons, formons les équipes qui y interviennent et restons joignables pendant tout votre séjour.",
   preuves: [
     { valeur: "0 %", libelle: "commission" },
-    { valeur: "5", libelle: "langues" },
+    { valeur: "6", libelle: "langues" },
     { valeur: "24/7", libelle: "assistance" },
   ],
   maisonsSurtitre: "Les maisons",
@@ -335,7 +335,7 @@ const EN: TraductionsVitrine = {
     "We do not list adverts. We prepare homes, train the teams who work in them and stay reachable throughout your stay.",
   preuves: [
     { valeur: "0 %", libelle: "commission" },
-    { valeur: "5", libelle: "languages" },
+    { valeur: "6", libelle: "languages" },
     { valeur: "24/7", libelle: "support" },
   ],
   maisonsSurtitre: "The homes",
@@ -498,7 +498,7 @@ const ES: TraductionsVitrine = {
     "No publicamos anuncios. Preparamos casas, formamos a los equipos que intervienen en ellas y seguimos disponibles durante toda la estancia.",
   preuves: [
     { valeur: "0 %", libelle: "comisión" },
-    { valeur: "5", libelle: "idiomas" },
+    { valeur: "6", libelle: "idiomas" },
     { valeur: "24/7", libelle: "asistencia" },
   ],
   maisonsSurtitre: "Las casas",
@@ -661,7 +661,7 @@ const IT: TraductionsVitrine = {
     "Non pubblichiamo annunci. Prepariamo le case, formiamo i team che vi lavorano e restiamo raggiungibili per tutto il soggiorno.",
   preuves: [
     { valeur: "0 %", libelle: "commissioni" },
-    { valeur: "5", libelle: "lingue" },
+    { valeur: "6", libelle: "lingue" },
     { valeur: "24/7", libelle: "assistenza" },
   ],
   maisonsSurtitre: "Le case",
@@ -824,7 +824,7 @@ const DE: TraductionsVitrine = {
     "Wir listen keine Anzeigen. Wir bereiten Häuser vor, schulen die Teams vor Ort und bleiben während des gesamten Aufenthalts erreichbar.",
   preuves: [
     { valeur: "0 %", libelle: "Provision" },
-    { valeur: "5", libelle: "Sprachen" },
+    { valeur: "6", libelle: "Sprachen" },
     { valeur: "24/7", libelle: "Support" },
   ],
   maisonsSurtitre: "Die Häuser",
@@ -945,16 +945,180 @@ const DE: TraductionsVitrine = {
   piedSansJs: "Website ohne JavaScript nutzbar · In Europa gehostet",
 };
 
-/** Les cinq langues publiées, dans l'ordre de `LANGUES`. */
-export const VITRINE: Record<Langue, TraductionsVitrine> = {
+const NL: TraductionsVitrine = {
+  locale: "nl-NL",
+  langue: "Nederlands",
+  metaTitre: "{nom} — verblijven aan de Franse Rivièra",
+  metaDescription:
+    "Zorgvuldig gekozen huizen, zelfstandige aankomst, hotelwaardige schoonmaak en 24/7 hulp. Boek rechtstreeks, zonder commissie.",
+  lienEvitement: "Naar de inhoud",
+  navPrincipale: "Hoofdnavigatie",
+  navAccueil: "Home",
+  navSejours: "Verblijven",
+  navAide: "Hulp",
+  navProprietaires: "Eigenaars",
+  navSeConnecter: "Inloggen",
+  ctaReserver: "Boeken",
+  ouvrirMenu: "Menu openen",
+  choisirLangue: "Taal kiezen",
+  heroSurtitre: "Franse Rivièra · onafhankelijke conciërge",
+  heroTitre: "Huizen waar u wilt blijven.",
+  heroTexte:
+    "Zorgvuldig gekozen adressen, voorbereid en begeleid door een lokaal team. Boek rechtstreeks, zonder platformcommissie.",
+  heroImageAlt: "Vakantiehuis met zwembad en terras",
+  heroPrixPrefix: "Verblijven vanaf",
+  etiquettes: [
+    "Rechtstreeks boeken",
+    "Zelfstandige aankomst",
+    "Hotelwaardige schoonmaak",
+    "Linnen inbegrepen",
+    "Hulp 7 dagen per week",
+    "Zonder commissie",
+  ],
+  etiquettesTitre: "Kenmerken",
+  rechercheTitre: "Een verblijf vinden",
+  rechercheDestination: "Bestemming",
+  rechercheDestinationValeur: "Franse Rivièra",
+  rechercheArrivee: "Aankomst",
+  rechercheDepart: "Vertrek",
+  rechercheRechercher: "Zoeken",
+  preuveTitre: "De gastvrijheid van een privéwoning, de precisie van een hotel.",
+  preuveTexte:
+    "Wij zetten geen advertenties online. Wij bereiden huizen voor, leiden de teams ter plaatse op en blijven tijdens uw hele verblijf bereikbaar.",
+  preuves: [
+    { valeur: "0 %", libelle: "commissie" },
+    { valeur: "6", libelle: "talen" },
+    { valeur: "24/7", libelle: "hulp" },
+  ],
+  maisonsSurtitre: "De huizen",
+  maisonsTitre: "Plekken met een ziel.",
+  maisonsTexte:
+    "Ochtendlicht, vrij uitzicht, een echte keuken: we kiezen huizen alsof we er zelf zouden slapen.",
+  maisonsPhotos: [
+    {
+      alt: "Lichte woonkamer open naar een terras",
+      surtitre: "De woonkamer",
+      titre: "Open naar het terras",
+    },
+    {
+      alt: "Privézwembad omringd door groen",
+      surtitre: "De ochtend",
+      titre: "De eerste duik",
+    },
+    { alt: "Slaapkamer met hotelwaardig linnen" },
+    { alt: "Schaduwrijk terras voor de maaltijden" },
+  ],
+  sejourSurtitre: "Het verblijf",
+  sejourTitre: "U komt aan. Alles staat al klaar.",
+  sejourTexte:
+    "Geen sleutelkluisje dat zoek is, geen schoonmaak die over moet, geen nummer dat in het luchtledige rinkelt.",
+  engagements: [
+    {
+      numero: "01",
+      titre: "Een voorbereid huis",
+      texte:
+        "Bedden opgemaakt, hotelwaardig linnen, welkomstproducten en gecontroleerde airconditioning vóór elke aankomst.",
+    },
+    {
+      numero: "02",
+      titre: "Een zorgeloze aankomst",
+      texte:
+        "Duidelijke instructies, een beveiligd sleutelkluisje en hulp bereikbaar tot middernacht.",
+    },
+    {
+      numero: "03",
+      titre: "Een begeleid verblijf",
+      texte:
+        "Eén nummer voor elke vraag, van het eerste ontbijt tot het vertrek.",
+    },
+  ],
+  proprietairesSurtitre: "Eigenaars",
+  proprietairesTitre: "Uw huis verdient een team, geen extra software.",
+  proprietairesTexte:
+    "Wij nemen de verblijven, het contact met de gasten en het onderhoud over, terwijl u de controle houdt over prijzen en kalender. Eén aanspreekpunt, elke maand een duidelijk overzicht.",
+  proprietairesCta: "Mijn woning toevertrouwen",
+  proprietairesCtaSecondaire: "Hoe het werkt",
+  proprietairesImageAlt: "Hedendaags huis met tuin",
+  formulesSurtitre: "Eigenaars",
+  formulesTitre: "Een prijs per woning, geen commissie.",
+  formulesNote:
+    "Indicatief — de offerte hangt af van het aantal woningen en het serviceniveau.",
+  formules: [
+    {
+      nom: "Kit",
+      prix: "149",
+      base: "€ / woning / maand",
+      cible: "De gereedschapskist voor de zelfstandige eigenaar.",
+      points: ["Portalen ingericht", "Directe verkoop", "Communitysupport"],
+    },
+    {
+      nom: "Beheer",
+      prix: "190",
+      base: "€ / woning / maand",
+      cible: "Uitbesteed beheer zonder de controle te verliezen.",
+      points: [
+        "Alles uit Kit",
+        "Schoonmaak en planning aangestuurd",
+        "Maandelijks eigenaarsoverzicht",
+      ],
+      enAvant: true,
+    },
+    {
+      nom: "Volledige service",
+      prix: "290",
+      base: "€ / woning / maand",
+      cible: "Het volledige beheer, kant-en-klaar.",
+      points: [
+        "Alles uit Beheer",
+        "Conciërge en noodgevallen",
+        "Boekhouding en uitbetaling binnen 5 dagen",
+      ],
+    },
+  ],
+  formulePopulaire: "Meest gekozen",
+  formuleCta: "Een offerte aanvragen",
+  adressesSurtitre: "Nu beschikbaar",
+  adressesTitre: "Onze adressen.",
+  adressesTout: "Alle beschikbaarheden bekijken",
+  adressesVide: "De volgende beschikbaarheden worden voorbereid.",
+  adressesVideCta: "Neem contact op",
+  adressesVideSuite: "om op de hoogte te blijven.",
+  adressesNuit: "per nacht",
+  adressesVoir: "Beschikbaarheid bekijken →",
+  adressesLieu: "in",
+  finalSurtitre: "Klaar om te vertrekken",
+  finalTitre: "Uw volgende verblijf begint hier.",
+  finalCta: "Beschikbaarheid bekijken",
+  finalCtaSecondaire: "Een vraag stellen",
+  piedSlogan:
+    "Onafhankelijke conciërge aan de Franse Rivièra. Voorbereide huizen, begeleide verblijven.",
+  piedSejours: "Verblijven",
+  piedReserver: "Boeken",
+  piedAide: "Hulp",
+  piedDesign: "Design system",
+  piedProprietaires: "Eigenaars",
+  piedEspaceHote: "Gastheerruimte",
+  piedConfier: "Een woning toevertrouwen",
+  piedTableauBord: "Dashboard",
+  piedInformations: "Informatie",
+  piedMentions: "Juridische informatie",
+  piedAvis: "Mijn mening over de site geven",
+  piedVersionLegere: "Lichte versie",
+  piedDroits: "Alle rechten voorbehouden.",
+  piedSansJs: "Site bruikbaar zonder JavaScript · Gehost in Europa",
+};
+
+/** Les six langues publiées, dans l'ordre de `LANGUES_PUBLIQUES`. */
+export const VITRINE: Record<LanguePublique, TraductionsVitrine> = {
   fr: FR,
   en: EN,
   it: IT,
   es: ES,
   de: DE,
+  nl: NL,
 };
 
-const CONNUES = new Set<string>(LANGUES);
+const CONNUES = new Set<string>(LANGUES_PUBLIQUES);
 
 /**
  * Traductions de la vitrine pour une langue quelconque.
@@ -962,6 +1126,6 @@ const CONNUES = new Set<string>(LANGUES);
  */
 export function traductionsVitrine(langue: unknown): TraductionsVitrine {
   return typeof langue === "string" && CONNUES.has(langue)
-    ? VITRINE[langue as Langue]
+    ? VITRINE[langue as LanguePublique]
     : VITRINE.fr;
 }

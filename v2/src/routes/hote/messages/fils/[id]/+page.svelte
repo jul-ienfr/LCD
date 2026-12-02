@@ -145,7 +145,9 @@
       </div>
       <label class="ui-champ-groupe">
         <span class="ui-label">{t.message}</span>
-        <textarea class="ui-champ" name="contenu" rows="6" required value={form?.contenu ?? ""}></textarea>
+        <!-- `defaultValue` (non contrôlé) : l'hydratation ne réécrit pas la
+             saisie déjà tapée pendant le chargement de la page. -->
+        <textarea class="ui-champ" name="contenu" rows="6" required defaultValue={form?.contenu ?? ""}></textarea>
       </label>
       <div class="flex flex-wrap gap-2">
         <button class="ui-bouton" type="submit">{t.envoyer}</button>

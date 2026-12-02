@@ -90,7 +90,8 @@ export function etatSecrets(config: ConfigSecrets): ItemSecret[] {
   if (!config.auth2faRequis) {
     items.push({
       cle: "AUTH_2FA_REQUIRED",
-      etat: config.auth2faRequis ? "configure" : "alerte",
+      // `auth2faRequis` est faux dans cette branche : l'état est une alerte.
+      etat: "alerte",
       note: "2FA facultative : à activer (true) en production.",
     });
   } else {

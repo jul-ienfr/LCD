@@ -2,8 +2,8 @@
  * FR-017 (spec 006) — bascule du mode maintenance global.
  *
  * Activation en deux étapes (case de confirmation obligatoire), désactivation
- * en un geste. Chaque bascule est tracée dans l'audit et vide le cache de
- * lecture pour que l'effet soit immédiat, sans redéploiement.
+ * en un geste. Chaque bascule est tracée dans l'audit ; la lecture n'étant pas
+ * mise en cache, la requête suivante voit l'état écrit, sans redéploiement.
  */
 import { fail, redirect } from "@sveltejs/kit";
 import {
@@ -15,10 +15,7 @@ import { withTenant } from "@/infrastructure/db/client";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { DrizzleParametresSiteRepository } from "@/infrastructure/db/repositories/parametres-site-repository";
 import { logErreur } from "@/lib/logger";
-import {
-  CLE_PARAMETRE_MAINTENANCE,
-  viderCacheMaintenance,
-} from "@/lib/server/maintenance";
+import { CLE_PARAMETRE_MAINTENANCE } from "@/lib/server/maintenance";
 import { requireSuperAdmin, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -69,7 +66,6 @@ export const actions = {
           payload: { message },
         }),
       );
-      viderCacheMaintenance();
       return { ok: true, actif: true };
     } catch (erreur) {
       logErreur("supervision.maintenance.activer", erreur);
@@ -100,7 +96,6 @@ export const actions = {
           payload: {},
         }),
       );
-      viderCacheMaintenance();
       return { ok: true, actif: false };
     } catch (erreur) {
       logErreur("supervision.maintenance.desactiver", erreur);

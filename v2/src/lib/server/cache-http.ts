@@ -15,9 +15,15 @@ export interface PagePubliqueCacheable {
   /** Chemin exact, ou préfixe si `prefixe` vaut true. */
   chemin: string;
   prefixe?: boolean;
-  /** `max-age` navigateur, en secondes. */
-  maxAge: number;
-  /** `s-maxage` cache partagé (proxy/CDN), en secondes. */
+  /**
+   * `s-maxage` cache partagé (proxy/CDN), en secondes.
+   *
+   * Le navigateur, lui, revalide toujours (`max-age=0, must-revalidate`) : un
+   * HTML vitrine reflète un état serveur qui peut changer d'une requête à
+   * l'autre — un mode maintenance qui suspend tout le site ne peut pas rester
+   * invisible pendant une minute dans le cache d'un visiteur déjà venu. La
+   * revalidation coûte un 304 (ETag déjà posé par SvelteKit), pas un rendu.
+   */
   sMaxAge: number;
 }
 
@@ -26,20 +32,23 @@ export interface PagePubliqueCacheable {
  * les visiteurs anonymes. Les pages signées (jetons), les espaces staff,
  * voyageur et prestataire, et le tunnel de réservation en sont volontairement
  * exclus.
+ *
+ * Le `s-maxage` (CDN) reste long sur le documentaire ; il ne s'applique jamais
+ * au navigateur, qui revalide (voir `PagePubliqueCacheable.sMaxAge`). Un mode
+ * maintenance actif court-circuite de toute façon le cache : la réponse 503
+ * part en `no-store`.
  */
 export const PAGES_PUBLIQUES_CACHEABLES: readonly PagePubliqueCacheable[] = [
   // Accueil et sites publiés : prix et disponibilités peuvent bouger.
-  { chemin: "/", maxAge: 60, sMaxAge: 300 },
-  { chemin: "/site/", prefixe: true, maxAge: 60, sMaxAge: 300 },
+  { chemin: "/", sMaxAge: 300 },
+  { chemin: "/site/", prefixe: true, sMaxAge: 300 },
   // Contenu documentaire : change rarement, tolère un cache plus long.
-  { chemin: "/aide", maxAge: 300, sMaxAge: 3600 },
-  { chemin: "/legales", maxAge: 300, sMaxAge: 3600 },
-  { chemin: "/design", maxAge: 300, sMaxAge: 3600 },
-  { chemin: "/developpeurs", maxAge: 300, sMaxAge: 3600 },
-  { chemin: "/tarifs", maxAge: 300, sMaxAge: 3600 },
+  { chemin: "/aide", sMaxAge: 3600 },
+  { chemin: "/legales", sMaxAge: 3600 },
+  { chemin: "/design", sMaxAge: 3600 },
+  { chemin: "/developpeurs", sMaxAge: 3600 },
+  { chemin: "/tarifs", sMaxAge: 3600 },
 ];
-
-const SECONDE_JOUR = 86_400;
 
 export function pagePubliqueCacheable(
   chemin: string,
@@ -93,10 +102,10 @@ export function enteteCacheHtml(contexte: ContexteCacheHtml): string | null {
   const page = pagePubliqueCacheable(contexte.chemin);
   if (!page) return "private, no-store";
 
-  return (
-    `public, max-age=${page.maxAge}, s-maxage=${page.sMaxAge}, ` +
-    `stale-while-revalidate=${SECONDE_JOUR}`
-  );
+  // Pas de `stale-while-revalidate` côté navigateur : il servirait une page
+  // périmée pendant que la revalidation se fait en arrière-plan, et un site
+  // suspendu resterait visible.
+  return `public, max-age=0, s-maxage=${page.sMaxAge}, must-revalidate`;
 }
 
 /**

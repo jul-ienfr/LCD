@@ -20,7 +20,11 @@ import {
   executerAvecContexte,
 } from "@/lib/server/contexte-requete";
 import { logErreur } from "@/lib/logger";
-import { COOKIE_LANGUE, langueRequete } from "@/lib/server/langue";
+import {
+  COOKIE_LANGUE,
+  langueRequeteDocument,
+  langueRequetePublique,
+} from "@/lib/server/langue";
 import { cachePublic, enteteCacheHtml } from "@/lib/server/cache-http";
 import {
   corpsErreurApi,
@@ -97,23 +101,31 @@ const antiDoublon = creerRegistreAntiDoublon({ fenetreMs: 2_000 });
 const TAILLE_MAX_CHAMPS_ANTI_DOUBLON = 64 * 1024;
 
 /**
- * Les tentatives d'authentification ne sont jamais des doublons : se
- * connecter, saisir un code 2FA ou demander un changement de mot de passe est
- * idempotent côté données, et une seconde tentative dans la fenêtre courte est
- * un usage normal (déconnexion/reconnexion, mot de passe retapé, second
- * appareil). Les filtrer laissait l'utilisateur sur `/login?doublon=1` sans
- * session, alors que la première tentative avait réussi ailleurs.
+ * Chemins dont une soumission rejouée est sans danger : authentification et
+ * consentement. Se connecter, saisir un code 2FA ou demander un changement de
+ * mot de passe est idempotent côté données, et une seconde tentative dans la
+ * fenêtre courte est un usage normal (déconnexion/reconnexion, mot de passe
+ * retapé, second appareil) ; les filtrer laissait l'utilisateur sur
+ * `/login?doublon=1` sans session, alors que la première tentative avait réussi
+ * ailleurs.
+ *
+ * Le consentement de suivi ne fait que poser un cookie, avec le même état pour
+ * deux envois successifs. Sans session, l'auteur d'une soumission est l'adresse
+ * cliente, partagée derrière une box ou un opérateur : deux visiteurs distincts
+ * qui choisissent dans la même fenêtre courte voyaient le second choix écarté,
+ * sans consentement enregistré.
  */
-const CHEMINS_AUTH = [
+const CHEMINS_REJOUABLES = [
   "/login",
   "/logout",
   "/two-factor",
   "/mot-de-passe-oublie",
   "/reinitialiser-mot-de-passe",
+  "/consentement",
 ];
 
-const estCheminAuth = (chemin: string): boolean =>
-  CHEMINS_AUTH.some(
+const estCheminRejouable = (chemin: string): boolean =>
+  CHEMINS_REJOUABLES.some(
     (prefixe) => chemin === prefixe || chemin.startsWith(`${prefixe}/`),
   );
 
@@ -126,7 +138,7 @@ async function reponseDoublon(
     chemin.startsWith("/api/") ||
     chemin.startsWith("/preview/") ||
     chemin.startsWith("/_app/") ||
-    estCheminAuth(chemin)
+    estCheminRejouable(chemin)
   ) {
     return null;
   }
@@ -269,7 +281,7 @@ const traiterRequete: Handle = async ({ event, resolve }) => {
         pageMaintenance({
           etat: etatMaintenance,
           apparence,
-          langue: langueRequete(event),
+          langue: langueRequetePublique(event),
           requestId,
         }),
         {
@@ -392,7 +404,7 @@ const traiterRequete: Handle = async ({ event, resolve }) => {
       transformPageChunk: ({ html }) =>
         html.replace(
           '<html lang="fr"',
-          `<html lang="${langueRequete(requestEvent)}"`,
+          `<html lang="${langueRequeteDocument(requestEvent)}"`,
         ),
     });
 

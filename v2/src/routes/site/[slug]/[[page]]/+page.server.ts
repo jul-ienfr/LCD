@@ -137,6 +137,11 @@ export const actions: Actions = {
       event.params.slug,
     );
     if (!tenant) return fail(404, { erreur: "demande_indisponible" });
+    // SC-011 : même refus que la page — un espace dont le site est fermé ne
+    // reçoit pas non plus de demande par un POST direct vers l'action.
+    if (await moduleFermePour(tenant.id, "site_paiement")) {
+      return fail(404, { erreur: "demande_indisponible" });
+    }
 
     const donnees = await event.request.formData();
     const texte = (champ: string): string =>

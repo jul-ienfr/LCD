@@ -25,7 +25,7 @@ test("formation : progression par module, reprise et isolation", async ({
   const motDePasse = `Formation-${suffix}!`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -41,7 +41,7 @@ test("formation : progression par module, reprise et isolation", async ({
   const contexte = await browser.newContext();
   const apprenant = await contexte.newPage();
   await apprenant.goto("/login");
-  await apprenant.fill('input[type="email"]', email);
+  await apprenant.fill('input[name="email"][autocomplete="username"]', email);
   await apprenant.fill('input[type="password"]', motDePasse);
   await apprenant.getByRole("button", { name: "Se connecter" }).click();
   await expect(apprenant).toHaveURL(/\/hote$/);

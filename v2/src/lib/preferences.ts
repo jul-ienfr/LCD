@@ -1,4 +1,4 @@
-import { estLangue, type Langue } from "./i18n-public";
+import { estLangueStaff, type Langue } from "./i18n-public";
 
 /**
  * Préférences utilisateur (spec 006, FR-043).
@@ -59,7 +59,7 @@ export function preferencesDepuis(cookies: {
   const notifications = cookies.get(COOKIE_NOTIFICATIONS);
   const langue = cookies.get("lcd_langue");
   return {
-    langue: estLangue(langue) ? langue : "fr",
+    langue: estLangueStaff(langue) ? langue : "fr",
     mode: estModeApparence(mode) ? mode : PREFERENCES_DEFAUT.mode,
     densite: estDensite(densite) ? densite : PREFERENCES_DEFAUT.densite,
     notifications: notifications !== "0",

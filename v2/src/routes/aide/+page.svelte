@@ -2,13 +2,13 @@
   /**
    * Centre d'aide public (T042 traduction, T043 SEO).
    *
-   * Cinq langues, aucun JavaScript (`+page.ts` : `csr = false`), structure
+   * Six langues, aucun JavaScript (`+page.ts` : `csr = false`), structure
    * stable : les tableaux des rôles et des espaces gardent le même ordre dans
    * toutes les langues, seuls les libellés changent.
    */
   import type { PageData } from "./$types";
   import { page } from "$app/state";
-  import { LANGUES } from "@/lib/i18n";
+  import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
   import { traductionsAide } from "@/lib/i18n/public/aide";
   import EntetePublique from "@/lib/components/entete-publique.svelte";
   import FilAriane from "@/lib/components/ui/fil-ariane.svelte";
@@ -63,7 +63,7 @@
   <title>{titre}</title>
   <meta name="description" content={t.metaDescription} />
   <link rel="canonical" href={canonique} />
-  {#each LANGUES as code (code)}
+  {#each LANGUES_PUBLIQUES as code (code)}
     <link rel="alternate" hreflang={code} href={`${canonique}?lang=${code}`} />
   {/each}
   <link rel="alternate" hreflang="x-default" href={canonique} />

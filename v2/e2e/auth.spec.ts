@@ -106,7 +106,7 @@ test("prestataire : tableau de bord hôte refusé, sécurité personnelle access
   page,
 }) => {
   await page.goto("/login");
-  await page.fill('input[type="email"]', PRESTA_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', PRESTA_EMAIL);
   await page.fill('input[type="password"]', PRESTA_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/presta$/);

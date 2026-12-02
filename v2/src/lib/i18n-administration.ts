@@ -79,6 +79,11 @@ export interface TraductionsAdministration {
   reinitMdp: string;
   nouveauMdp: string;
   confirmation: string;
+  rechercher: string;
+  recherchePlaceholder: string;
+  precedent: string;
+  suivant: string;
+  page: string;
   reinitMdpBtn: string;
   roles: Record<string, string>;
 }
@@ -130,6 +135,7 @@ const FR: TraductionsAdministration = {
   confirm2fa: "Réinitialiser la double authentification de ce compte et fermer ses sessions ?",
   reinitMdp: "Réinitialiser le mot de passe", nouveauMdp: "Nouveau mot de passe",
   confirmation: "Confirmation", reinitMdpBtn: "Réinitialiser le mot de passe",
+  rechercher: "Rechercher", recherchePlaceholder: "nom ou e-mail", precedent: "← Précédent", suivant: "Suivant →", page: "Page",
   roles: { admin: "Administrateur", hote: "Hôte", comptable: "Comptable", menage: "Ménage", presta: "Prestataire", super_admin: "Super administrateur" },
 };
 
@@ -180,6 +186,7 @@ const EN: TraductionsAdministration = {
   confirm2fa: "Reset two-factor authentication for this account and close its sessions?",
   reinitMdp: "Reset password", nouveauMdp: "New password",
   confirmation: "Confirmation", reinitMdpBtn: "Reset password",
+  rechercher: "Search", recherchePlaceholder: "name or email", precedent: "← Previous", suivant: "Next →", page: "Page",
   roles: { admin: "Administrator", hote: "Host", comptable: "Accountant", menage: "Housekeeping", presta: "Provider", super_admin: "Super administrator" },
 };
 
@@ -230,6 +237,7 @@ const ES: TraductionsAdministration = {
   confirm2fa: "¿Restablecer la autenticación de dos factores de esta cuenta y cerrar sus sesiones?",
   reinitMdp: "Restablecer la contraseña", nouveauMdp: "Nueva contraseña",
   confirmation: "Confirmación", reinitMdpBtn: "Restablecer la contraseña",
+  rechercher: "Buscar", recherchePlaceholder: "nombre o correo", precedent: "← Anterior", suivant: "Siguiente →", page: "Página",
   roles: { admin: "Administrador", hote: "Anfitrión", comptable: "Contable", menage: "Limpieza", presta: "Proveedor", super_admin: "Superadministrador" },
 };
 
@@ -280,6 +288,7 @@ const IT: TraductionsAdministration = {
   confirm2fa: "Reimpostare l’autenticazione a due fattori di questo account e chiudere le sue sessioni?",
   reinitMdp: "Reimposta la password", nouveauMdp: "Nuova password",
   confirmation: "Conferma", reinitMdpBtn: "Reimposta la password",
+  rechercher: "Cerca", recherchePlaceholder: "nome o e-mail", precedent: "← Precedente", suivant: "Successivo →", page: "Pagina",
   roles: { admin: "Amministratore", hote: "Host", comptable: "Contabile", menage: "Pulizie", presta: "Fornitore", super_admin: "Super amministratore" },
 };
 
@@ -330,6 +339,7 @@ const DE: TraductionsAdministration = {
   confirm2fa: "Zwei-Faktor-Authentifizierung dieses Kontos zurücksetzen und seine Sitzungen beenden?",
   reinitMdp: "Passwort zurücksetzen", nouveauMdp: "Neues Passwort",
   confirmation: "Bestätigung", reinitMdpBtn: "Passwort zurücksetzen",
+  rechercher: "Suchen", recherchePlaceholder: "Name oder E-Mail", precedent: "← Zurück", suivant: "Weiter →", page: "Seite",
   roles: { admin: "Administrator", hote: "Gastgeber", comptable: "Buchhalter", menage: "Reinigung", presta: "Dienstleister", super_admin: "Superadministrator" },
 };
 

@@ -150,6 +150,10 @@ export const logements = pgTable(
     zoneId: uuid("zone_id").references(() => zonesOperationnelles.id, {
       onDelete: "set null",
     }),
+    /** Spec 007 — site (box HA) du logement ; NULL = non rattaché. */
+    siteId: uuid("site_id").references(() => lcdSites.id, {
+      onDelete: "set null",
+    }),
     adresse: text("adresse"),
     checkinHeure: text("checkin_heure"),
     checkinInstructions: text("checkin_instructions"),
@@ -3768,3 +3772,144 @@ export type GuideContenuRow = typeof guideContenus.$inferSelect;
 export type NewGuideContenuRow = typeof guideContenus.$inferInsert;
 export type AccesSerrureRow = typeof accesSerrure.$inferSelect;
 export type NewAccesSerrureRow = typeof accesSerrure.$inferInsert;
+
+// ---------------------------------------------------------------------------
+// Spec 007 — appairage logement / box / porte (intercom Ring).
+//
+// site (1 box HA) ⊃ intercom (device_api_id) ⊃ porte ↔ logements (N..N).
+// L'autorisation vit dans portes_logements : la topologie « un Ring par site »
+// et « un Ring par logement » sont deux remplissages de la même table.
+// Aucun entity_id HA : `script_cible` est un nom logique, les secrets sont des
+// références au vault (`jeton_ref`, `compte_ring_ref`).
+// ---------------------------------------------------------------------------
+
+export const lcdSites = pgTable(
+  "lcd_sites",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    nom: text("nom").notNull(),
+    /** Clé lisible de la box (`box-sud`), résolue dans BOX_RUNTIME_CONFIG ou le vault. */
+    boxId: text("box_id").notNull(),
+    /** HTTPS obligatoire : le micro du talk exige un contexte sécurisé. */
+    baseUrl: text("base_url").notNull(),
+    runtime: text("runtime").notNull().default("ha"),
+    /** Référence vault du jeton de box — jamais le jeton lui-même (FR-016). */
+    jetonRef: text("jeton_ref"),
+    actif: boolean("actif").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("lcd_sites_tenant_code_uq").on(t.tenantId, t.code),
+    uniqueIndex("lcd_sites_tenant_box_uq").on(t.tenantId, t.boxId),
+  ],
+);
+
+export const intercoms = pgTable(
+  "intercoms",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => lcdSites.id, { onDelete: "cascade" }),
+    /** Identité Ring : entier exposé par l'intégration, stable et unique par site. */
+    deviceApiId: integer("device_api_id").notNull(),
+    kind: text("kind").notNull(),
+    libelle: text("libelle").notNull(),
+    compteRingRef: text("compte_ring_ref"),
+    actif: boolean("actif").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("intercoms_site_device_uq").on(t.siteId, t.deviceApiId),
+    index("intercoms_tenant_idx").on(t.tenantId),
+  ],
+);
+
+export const portes = pgTable(
+  "portes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => lcdSites.id, { onDelete: "cascade" }),
+    /** NULL = porte sans Ring (Shelly Uni, Nuki Opener) — spec 007 US6. */
+    intercomId: uuid("intercom_id").references(() => intercoms.id, {
+      onDelete: "set null",
+    }),
+    code: text("code").notNull(),
+    type: text("type").notNull(),
+    /** Nom logique du script HA (`unlock_front`) — jamais un entity_id. */
+    scriptCible: text("script_cible").notNull(),
+    /**
+     * Indicatif tant que RING T101 (préfixation des entités de politique par
+     * porte) n'est pas fait : le garde-fou HA est encore global.
+     */
+    guardProfile: text("guard_profile").notNull().default("standard"),
+    actif: boolean("actif").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("portes_site_code_uq").on(t.siteId, t.code),
+    index("portes_tenant_idx").on(t.tenantId),
+  ],
+);
+
+/** L'autorisation : ce logement peut ouvrir cette porte (N..N). */
+export const portesLogements = pgTable(
+  "portes_logements",
+  {
+    porteId: uuid("porte_id")
+      .notNull()
+      .references(() => portes.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id")
+      .notNull()
+      .references(() => logements.id, { onDelete: "cascade" }),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.porteId, t.logementId] }),
+    index("portes_logements_logement_idx").on(t.logementId),
+  ],
+);
+
+export type LcdSiteRow = typeof lcdSites.$inferSelect;
+export type NewLcdSiteRow = typeof lcdSites.$inferInsert;
+export type IntercomRow = typeof intercoms.$inferSelect;
+export type NewIntercomRow = typeof intercoms.$inferInsert;
+export type PorteRow = typeof portes.$inferSelect;
+export type NewPorteRow = typeof portes.$inferInsert;
+export type PorteLogementRow = typeof portesLogements.$inferSelect;
+export type NewPorteLogementRow = typeof portesLogements.$inferInsert;

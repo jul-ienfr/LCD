@@ -260,6 +260,7 @@ L'exploitant dispose d'un inventaire des options non construites, chacune cadré
 - **FR-051**: Les zones opérationnelles MUST être un référentiel (logements affectés) utilisé par le planning, le dispatch et les rapports.
 - **FR-052**: L'export FEC MUST pouvoir être produit à la demande d'un expert-comptable.
 - **FR-053**: Les nouvelles données (dépenses, pointage, validations) MUST respecter le RGPD : base légale, minimisation, rétention, purge.
+- **FR-059**: La **configuration** d'un espace MUST pouvoir être exportée dans un fichier autonome puis réimportée sur une autre installation, sans identifiant de base, sans donnée personnelle et sans secret ; l'import MUST montrer ce qui changerait avant toute écriture, et le fichier MUST être validé (format, version, bornes) avant d'être appliqué.
 
 **Options et futurs (sous décision, jamais préalables)**
 

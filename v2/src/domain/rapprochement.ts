@@ -217,13 +217,16 @@ export function parseCsvBanque(texte: string): {
 
   const lignes: LigneReleve[] = [];
   for (const { ligne, numero } of nonVides.slice(1)) {
+    // Toute ligne porte au moins `date` et `libelle` : ces deux index ont été
+    // exigés dans l'en-tête, donc leurs cellules existent. Seul l'index
+    // débit/crédit peut manquer quand la ligne est plus courte.
     const cellules = decouperLigne(ligne, separateur);
-    const dateOperation = dateIso(cellules[indexDate] ?? "");
+    const dateOperation = dateIso(cellules[indexDate]!);
     if (!dateOperation) {
       erreurs.push({ ligne: numero, message: "Date invalide (JJ/MM/AAAA)." });
       continue;
     }
-    const libelle = (cellules[indexLibelle] ?? "").slice(0, TAILLE_MAX_LIBELLE);
+    const libelle = cellules[indexLibelle]!.slice(0, TAILLE_MAX_LIBELLE);
     if (libelle.trim().length < 2) {
       erreurs.push({ ligne: numero, message: "Libellé manquant." });
       continue;
@@ -259,9 +262,9 @@ export function parseCsvBanque(texte: string): {
     });
   }
 
-  if (lignes.length === 0 && erreurs.length === 0) {
-    erreurs.push({ ligne: 2, message: "Aucune opération lisible." });
-  }
+  // Chaque ligne de données produit soit une ligne, soit une erreur : une
+  // liste vide ici signifie qu'aucune donnée n'a été lue, déjà signalé par
+  // les gardes ci-dessus.
   return { lignes, erreurs };
 }
 

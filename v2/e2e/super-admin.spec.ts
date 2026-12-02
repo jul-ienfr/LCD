@@ -8,7 +8,7 @@ const SUPER_PASSWORD =
 
 async function connexion(page: import("@playwright/test").Page, email: string, password: string) {
   await page.goto("/login");
-  await page.fill('input[type="email"]', email);
+  await page.fill('input[name="email"][autocomplete="username"]', email);
   await page.fill('input[type="password"]', password);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -38,7 +38,7 @@ test("super-admin : accès refusé aux admins puis pages plateforme", async ({
   // d'administration local : selon la base, celui-ci peut être `super_admin`,
   // ce qui rendrait l'assertion dépendante des données de démonstration.
   await page.goto("/login");
-  await page.fill('input[type="email"]', email);
+  await page.fill('input[name="email"][autocomplete="username"]', email);
   await page.fill('input[type="password"]', motDePasse);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/presta$/);

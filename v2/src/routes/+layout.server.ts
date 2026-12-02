@@ -1,6 +1,6 @@
 import type { LayoutServerLoad } from "./$types";
 import { apparencePourRequete } from "@/lib/server/apparence";
-import { langueRequete } from "@/lib/server/langue";
+import { langueRequetePublique } from "@/lib/server/langue";
 import { preferencesDepuis } from "@/lib/preferences";
 import {
   lireConsentementRequete,
@@ -11,7 +11,7 @@ export const load: LayoutServerLoad = async (event) => {
   const { apparence, apercu } = await apparencePourRequete(event);
   const session = event.locals.session;
   const consentement = lireConsentementRequete(event);
-  const langue = langueRequete(event);
+  const langue = langueRequetePublique(event);
 
   return {
     apparence,
@@ -19,7 +19,9 @@ export const load: LayoutServerLoad = async (event) => {
     langue,
     // FR-043 : le mode, la densité et les notifications sont lus au plus tôt
     // pour que le serveur rende la page dans le bon rendu, sans clignotement.
-    preferences: { ...preferencesDepuis(event.cookies), langue },
+    // Les préférences restent sur les cinq langues du staff : la sixième langue
+    // publiée (FR-015) est portée par `langue`, pas par l'interface staff.
+    preferences: preferencesDepuis(event.cookies),
     lite: event.cookies.get("lcd_lite") === "1",
     cookiesOk: consentement !== null,
     consentement,

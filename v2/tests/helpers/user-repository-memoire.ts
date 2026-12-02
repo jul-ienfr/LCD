@@ -1,5 +1,6 @@
 import type {
   CreerUtilisateurData,
+  FiltreUtilisateurs,
   UserRepository,
   UtilisateurTenant,
 } from "@/application/ports/user-repository";
@@ -31,6 +32,56 @@ export class UserRepositoryMemoire implements UserRepository {
 
   async listerParTenant(tenantId: string): Promise<UtilisateurTenant[]> {
     return this.rows.filter((u) => u.tenantId === tenantId);
+  }
+
+  /** Meme contrat que le depot Drizzle : bornes et recherche appliquees avant lecture. */
+  async listerPage(
+    tenantId: string,
+    filtre: FiltreUtilisateurs,
+  ): Promise<UtilisateurTenant[]> {
+    return this.correspondants(tenantId, filtre.recherche).slice(
+      filtre.decalage,
+      filtre.decalage + filtre.limite,
+    );
+  }
+
+  async compter(
+    tenantId: string,
+    filtre: { recherche?: string; actif?: boolean; role?: string } = {},
+  ): Promise<number> {
+    return this.correspondants(tenantId, filtre.recherche).filter(
+      (u) =>
+        (filtre.actif === undefined || u.actif === filtre.actif) &&
+        (filtre.role === undefined || u.role === filtre.role),
+    ).length;
+  }
+
+  async rangDuCompte(
+    tenantId: string,
+    id: string,
+    recherche?: string,
+  ): Promise<number | null> {
+    const liste = this.correspondants(tenantId, recherche);
+    const rang = liste.findIndex((u) => u.id === id);
+    return rang === -1 ? null : rang;
+  }
+
+  private correspondants(
+    tenantId: string,
+    recherche: string | undefined,
+  ): UtilisateurTenant[] {
+    const terme = (recherche ?? "").trim().toLowerCase();
+    return this.rows
+      .filter((u) => u.tenantId === tenantId)
+      .filter(
+        (u) =>
+          !terme ||
+          u.name.toLowerCase().includes(terme) ||
+          u.email.toLowerCase().includes(terme),
+      )
+      .sort(
+        (a, b) => a.name.localeCompare(b.name) || a.email.localeCompare(b.email),
+      );
   }
 
   async trouverParId(

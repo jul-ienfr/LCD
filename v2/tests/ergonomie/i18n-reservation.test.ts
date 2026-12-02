@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { LANGUES } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
 import {
   RESERVATION,
   traductionsReservation,
 } from "@/lib/i18n/public/reservation";
 
 /**
- * Dictionnaire du tunnel de réservation (T037, T083, T084) : les cinq langues
- * doivent porter exactement les mêmes clés, aucune valeur vide, et aucun
- * montant ni délai promis en dur — le prix et la taxe viennent du serveur.
+ * Dictionnaire du tunnel de réservation (T037, T083, T084) : les six langues
+ * publiées doivent porter exactement les mêmes clés, aucune valeur vide, et
+ * aucun montant ni délai promis en dur — le prix et la taxe viennent du serveur.
  */
 function forme(valeur: unknown, prefixe = ""): string[] {
   if (Array.isArray(valeur)) {
@@ -42,20 +42,20 @@ function textes(
 }
 
 describe("dictionnaire de la réservation", () => {
-  it("couvre exactement les cinq langues", () => {
-    expect(Object.keys(RESERVATION).sort()).toEqual([...LANGUES].sort());
+  it("couvre exactement les six langues", () => {
+    expect(Object.keys(RESERVATION).sort()).toEqual([...LANGUES_PUBLIQUES].sort());
   });
 
-  it("présente les mêmes clés et la même forme dans les cinq langues", () => {
+  it("présente les mêmes clés et la même forme dans les six langues", () => {
     const reference = forme(RESERVATION.fr);
     expect(reference.length).toBeGreaterThan(80);
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(forme(RESERVATION[langue]), langue).toEqual(reference);
     }
   });
 
   it("n'a aucune valeur vide", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       const chaines = textes(RESERVATION[langue]);
       expect(chaines.length, langue).toBeGreaterThan(80);
       for (const { chemin, texte } of chaines) {
@@ -65,7 +65,7 @@ describe("dictionnaire de la réservation", () => {
   });
 
   it("n'invente ni montant ni symbole monétaire", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       for (const { chemin, texte } of textes(RESERVATION[langue])) {
         expect(texte, `${langue}.${chemin}`).not.toMatch(/[€$£]/);
       }
@@ -73,7 +73,7 @@ describe("dictionnaire de la réservation", () => {
   });
 
   it("n'annonce aucun délai de réponse chiffré", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       for (const { chemin, texte } of textes(RESERVATION[langue])) {
         expect(texte, `${langue}.${chemin}`).not.toMatch(
           /\b(\d+)\s?(h|heures?|hours?|ore|stunden|jours?|days?|giorni|días)\b.*(réponse|answer|respuesta|risposta|Antwort)/i,
@@ -83,7 +83,7 @@ describe("dictionnaire de la réservation", () => {
   });
 
   it("traduit réellement (aucune langue identique au français)", () => {
-    for (const langue of LANGUES.filter((code) => code !== "fr")) {
+    for (const langue of LANGUES_PUBLIQUES.filter((code) => code !== "fr")) {
       expect(RESERVATION[langue].titre, langue).not.toBe(RESERVATION.fr.titre);
       expect(RESERVATION[langue].delaiTitre, langue).not.toBe(
         RESERVATION.fr.delaiTitre,
@@ -92,7 +92,7 @@ describe("dictionnaire de la réservation", () => {
   });
 
   it("replie sur le français pour une langue inconnue ou absente", () => {
-    expect(traductionsReservation("nl")).toBe(RESERVATION.fr);
+    expect(traductionsReservation("pt")).toBe(RESERVATION.fr);
     expect(traductionsReservation("FR")).toBe(RESERVATION.fr);
     expect(traductionsReservation(null)).toBe(RESERVATION.fr);
     expect(traductionsReservation(undefined)).toBe(RESERVATION.fr);
@@ -101,7 +101,7 @@ describe("dictionnaire de la réservation", () => {
   });
 
   it("sert la langue demandée quand elle existe", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(traductionsReservation(langue)).toBe(RESERVATION[langue]);
     }
   });

@@ -12,7 +12,7 @@ test("contrat : lien signé, contenu du séjour et signature invalide", async ({
   const refResa = `ctr-resa-${suffix}`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -57,7 +57,7 @@ test("contrat : lien signé, contenu du séjour et signature invalide", async ({
   await expect(page.getByText(nomLogement, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(`Référence CT-${refResa}`)).toBeVisible();
   await expect(page.getByText("Camille Contrat")).toBeVisible();
-  await expect(page.getByText("01 décembre 2026")).toBeVisible();
+  await expect(page.getByText("01 décembre 2026", { exact: true })).toBeVisible();
   await expect(page.getByText("05 décembre 2026")).toBeVisible();
   await expect(page.getByText("500,00 €")).toBeVisible();
   await expect(page.getByText("Le voyageur — bon pour accord")).toBeVisible();

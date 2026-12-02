@@ -4,6 +4,14 @@ import type { StatutIncident } from "@/domain/incident";
 export const LANGUES = ["fr", "en", "it", "es", "de"] as const;
 export type Langue = (typeof LANGUES)[number];
 
+/**
+ * Langues servies à l'espace voyageur : les cinq du staff, plus le néerlandais
+ * publié côté site (FR-015). Le reste du fichier (préférences, staff) garde
+ * `LANGUES` ; seuls le dictionnaire voyageur et son repli s'ouvrent ici.
+ */
+export const LANGUES_VOYAGEUR = [...LANGUES, "nl"] as const;
+export type LangueVoyageur = (typeof LANGUES_VOYAGEUR)[number];
+
 export interface Traductions {
   langue: string;
   espaceVoyageur: string;
@@ -95,12 +103,14 @@ export interface Traductions {
   statutsIncident: Record<StatutIncident, string>;
 }
 
-export function langueDepuisParam(valeur?: string): Langue {
+export function langueDepuisParam(valeur?: string): LangueVoyageur {
   const code = valeur?.toLowerCase();
-  return LANGUES.includes(code as Langue) ? (code as Langue) : "fr";
+  return (LANGUES_VOYAGEUR as readonly string[]).includes(code ?? "")
+    ? (code as LangueVoyageur)
+    : "fr";
 }
 
-export function dictionnaire(langue: Langue): Traductions {
+export function dictionnaire(langue: LangueVoyageur): Traductions {
   return TRADUCTIONS[langue];
 }
 
@@ -696,10 +706,131 @@ const DE: Traductions = {
   },
 };
 
-const TRADUCTIONS: Record<Langue, Traductions> = {
+const NL: Traductions = {
+  langue: "Taal",
+  espaceVoyageur: "Gastenruimte",
+  votreSejour: "Uw verblijf",
+  ouvrirLien:
+    "Open de persoonlijke link die u per sms of e-mail hebt ontvangen om uw verblijf, uw gids en het incidentformulier te openen.",
+  besoinAide: "Hulp nodig?",
+  aideTexte:
+    "Als u uw link niet hebt ontvangen, neem dan contact op met uw gastheer. Bel bij een noodgeval het noodnummer dat in uw woning hangt.",
+  retourAccueil: "Terug naar home",
+  lienInvalide:
+    "Deze link is ongeldig of verlopen. Vraag uw gastheer om een nieuwe link.",
+  sejour: "Verblijf",
+  arrivee: "Aankomst",
+  depart: "Vertrek",
+  nuits: "Nachten",
+  voyageurs: "Gasten",
+  auNomDe: "Op naam van",
+  guideLogement: "Gids van de woning",
+  checkin: "Inchecken",
+  motDePasseWifi: "Wifi-wachtwoord",
+  urgence: "Noodgeval",
+  regles: "Huisregels",
+  bonnesAdresses: "Goede adressen",
+  guideACompleter: "De gids wordt door uw gastheer aangevuld.",
+  extras: "Extra's",
+  commandeEnregistree: "Bestelling geregistreerd. Uw gastheer bevestigt ze.",
+  commandeErreur: "De bestelling kon niet worden geregistreerd.",
+  aucunExtra: "Geen extra's beschikbaar voor dit verblijf.",
+  tourisme: "Goede adressen",
+  tousLesLieux: "Alles",
+  aucunLieu: "Geen adressen gedeeld voor deze woning.",
+  reserverExtra: "Boeken",
+  memoire: "Mijn voorkeuren",
+  memoireTexte:
+    "Facultatief: bewaar uw gewoonten voor volgende verblijven. Alleen een vingerafdruk van uw e-mail wordt bewaard, nooit het adres zelf. Altijd te wissen; automatische vervaldatum na 24 maanden.",
+  memoireConsentement:
+    "Ik aanvaard dat mijn voorkeuren 24 maanden worden bewaard.",
+  memoireEnregistrer: "Mijn voorkeuren opslaan",
+  memoireMettreAJour: "Bijwerken",
+  memoireOublier: "Mijn voorkeuren vergeten",
+  memoireOk: "Voorkeuren 24 maanden opgeslagen.",
+  memoireOublie: "Voorkeuren gewist.",
+  memoireErreur: "Uw voorkeuren konden niet worden opgeslagen.",
+  memoireNom: "Naam",
+  memoireChamp: "Voorkeuren (bedje, allergie, verdieping…)",
+  preferencesSejour: "Voorkeuren voor het verblijf",
+  preferencesTexte:
+    "Schoonmaakfrequentie, linnen en aankomsttijd — zichtbaar voor uw gastheer.",
+  menageFrequence: "Schoonmaak om de X dagen (0 = geen)",
+  lingeInclus: "Huishoudlinnen voorzien",
+  heureArrivee: "Verwachte aankomsttijd",
+  consignesSejour: "Aanwijzingen voor de gastheer",
+  preferencesEnregistrer: "Mijn voorkeuren opslaan",
+  preferencesOk: "Voorkeuren opgeslagen.",
+  preferencesErreur: "Uw voorkeuren konden niet worden opgeslagen.",
+  avis: "Uw beoordeling",
+  avisTexte:
+    "Uw feedback helpt de gastheer het verblijf te verbeteren. Ze wordt na goedkeuring gepubliceerd.",
+  avisNote: "Score",
+  avisCommentaire: "Commentaar",
+  avisEnvoyer: "Mijn beoordeling publiceren",
+  avisOk: "Bedankt voor uw beoordeling.",
+  avisErreur: "Uw beoordeling kon niet worden opgeslagen.",
+  avisDeja: "U hebt al een beoordeling voor dit verblijf achtergelaten.",
+  questionnaireLien: "De verblijfsvragenlijst beantwoorden",
+  departTitre: "Vertrek",
+  departTexte:
+    "Eén handeling om de gastheer te verwittigen: de woning is teruggegeven, de sleutels zijn afgegeven en de schoonmaak kan worden gepland.",
+  departCle: "Ik heb de sleutels afgegeven en de woning ordelijk achtergelaten.",
+  departChecklist: [
+    "Vuilnisbak geleegd en zakken buiten gezet",
+    "Vaisselle gewassen en opgeruimd",
+    "Ramen gesloten en lichten gedoofd",
+    "Sleutels afgegeven of code van het sleutelkastje teruggezet",
+  ],
+  departChecklistErreur:
+    "Vink alle stappen van het vertrek aan vóór u bevestigt.",
+  departNote: "Een woord voor de gastheer (facultatief)",
+  departBouton: "Mijn vertrek bevestigen",
+  departOk: "Vertrek bevestigd. Bedankt en tot binnenkort!",
+  departErreur:
+    "Het vertrek kon niet worden bevestigd. Probeer opnieuw of neem contact op met de gastheer.",
+  departDeja: "Vertrek bevestigd",
+  quantite: "Aantal",
+  commander: "Bestellen",
+  vosCommandes: "Uw bestellingen",
+  signalerIncident: "Een incident melden",
+  incidentTexte:
+    "Het formulier werkt zonder JavaScript. Bent u offline, dan wordt het in de wachtrij gezet en verstuurd zodra het netwerk terug is.",
+  vosSignalements: "Uw meldingen",
+  aucunSignalement: "Geen meldingen voor dit verblijf.",
+  incidentOk: "Melding verstuurd. Uw gastheer is verwittigd.",
+  incidentErreur:
+    "De melding kon niet worden verstuurd. Probeer opnieuw of neem contact op met de gastheer.",
+  queSestIlPasse: "Wat is er gebeurd?",
+  placeholderIncident: "Bijv. de sleutel werkt niet meer…",
+  decrivezProbleme:
+    "Beschrijf het probleem in enkele woorden (min. 5 tekens).",
+  signalementRefuse: "Melding geweigerd.",
+  horsLigne:
+    "Offline: melding in de wachtrij. Ze wordt verstuurd zodra het netwerk terug is.",
+  enAttente: "({n} in afwachting)",
+  signalementEnvoye: "Melding verstuurd. Uw gastheer is verwittigd.",
+  envoi: "Versturen…",
+  envoyer: "Versturen",
+  statutsCommande: {
+    demandee: "Aangevraagd",
+    confirmee: "Bevestigd",
+    refusee: "Geweigerd",
+    livree: "Geleverd",
+  },
+  statutsIncident: {
+    ouvert: "Open",
+    en_cours: "In behandeling",
+    resolu: "Opgelost",
+    annule: "Geannuleerd",
+  },
+};
+
+const TRADUCTIONS: Record<LangueVoyageur, Traductions> = {
   fr: FR,
   en: EN,
   it: IT,
   es: ES,
   de: DE,
+  nl: NL,
 };

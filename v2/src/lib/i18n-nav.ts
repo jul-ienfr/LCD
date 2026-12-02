@@ -70,6 +70,7 @@ export interface TraductionsNavigation {
   proprietaires: string;
   entite: string;
   integrations: string;
+  portes: string;
   audit: string;
   utilisateurs: string;
   securite: string;
@@ -146,6 +147,7 @@ const FR: TraductionsNavigation = {
   proprietaires: "Propriétaires",
   entite: "Entité",
   integrations: "Intégrations",
+  portes: "Portes et intercoms",
   audit: "Audit",
   utilisateurs: "Utilisateurs",
   securite: "Sécurité",
@@ -226,6 +228,7 @@ const EN: TraductionsNavigation = {
   proprietaires: "Owners",
   entite: "Entity",
   integrations: "Integrations",
+  portes: "Doors and intercoms",
   audit: "Audit",
   utilisateurs: "Users",
   securite: "Security",
@@ -306,6 +309,7 @@ const ES: TraductionsNavigation = {
   proprietaires: "Propietarios",
   entite: "Entidad",
   integrations: "Integraciones",
+  portes: "Puertas e intercomunicadores",
   audit: "Auditoría",
   utilisateurs: "Usuarios",
   securite: "Seguridad",
@@ -386,6 +390,7 @@ const IT: TraductionsNavigation = {
   proprietaires: "Proprietari",
   entite: "Entità",
   integrations: "Integrazioni",
+  portes: "Porte e citofoni",
   audit: "Audit",
   utilisateurs: "Utenti",
   securite: "Sicurezza",
@@ -466,6 +471,7 @@ const DE: TraductionsNavigation = {
   proprietaires: "Eigentümer",
   entite: "Einheit",
   integrations: "Integrationen",
+  portes: "Türen und Sprechanlagen",
   audit: "Audit",
   utilisateurs: "Benutzer",
   securite: "Sicherheit",

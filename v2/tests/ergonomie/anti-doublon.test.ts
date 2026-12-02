@@ -11,7 +11,7 @@ import {
   libelleAttente,
   rejeuTropRapide,
 } from "@/lib/client/soumissions";
-import { LANGUES } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
 import { traductionsPubliques } from "@/lib/i18n-public";
 
 /**
@@ -149,14 +149,17 @@ describe("verrou navigateur (FR-040)", () => {
     expect(rejeuTropRapide(10_000, 10_500, 200)).toBe(false);
   });
 
-  it("donne un libellé d'attente dans les cinq langues", () => {
-    expect(Object.keys(ATTENTE_SOUMISSION).sort()).toEqual([...LANGUES].sort());
-    for (const langue of LANGUES) {
+  it("donne un libellé d'attente dans les six langues", () => {
+    expect(Object.keys(ATTENTE_SOUMISSION).sort()).toEqual(
+      [...LANGUES_PUBLIQUES].sort(),
+    );
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(ATTENTE_SOUMISSION[langue]?.trim(), langue).toBeTruthy();
     }
     expect(libelleAttente("fr")).toBe(ATTENTE_SOUMISSION.fr);
     expect(libelleAttente("de")).toBe(ATTENTE_SOUMISSION.de);
-    expect(libelleAttente("nl")).toBe(ATTENTE_SOUMISSION.fr);
+    expect(libelleAttente("nl")).toBe(ATTENTE_SOUMISSION.nl);
+    expect(libelleAttente("pt")).toBe(ATTENTE_SOUMISSION.fr);
     expect(libelleAttente(null)).toBe(ATTENTE_SOUMISSION.fr);
   });
 
@@ -168,11 +171,19 @@ describe("verrou navigateur (FR-040)", () => {
     expect(CLIENT).toContain("setTimeout(");
     // Les champs nom/valeur du bouton doivent partir : désactivation différée.
     expect(CLIENT.indexOf("setTimeout(")).toBeGreaterThan(
-      CLIENT.indexOf("dernierEnvoi.set(form, maintenant)"),
+      CLIENT.indexOf("precedent.signature === signature"),
     );
     expect(CLIENT).toContain(`window.addEventListener("pageshow", onpageshow)`);
     expect(CLIENT).toContain("persisted");
     expect(CLIENT).toContain("data-libelle-initial");
+  });
+
+  it("ne refuse que le rejeu identique, pas une saisie corrigée", () => {
+    // Après un refus de validation (FR-041), la correction repart tout de
+    // suite : le verrou compare le contenu, pas seulement l'instant.
+    expect(CLIENT).toContain("signatureFormulaire(form)");
+    expect(CLIENT).toContain("precedent.signature === signature");
+    expect(CLIENT).toContain("new FormData(form)");
   });
 
   it("est installé par la racine et signale le doublon écarté", () => {
@@ -193,11 +204,15 @@ describe("verrou navigateur (FR-040)", () => {
     expect(CSS.slice(fin, fin + 400)).toContain("animation: none");
   });
 
-  it("traduit le message de doublon dans les cinq langues", () => {
-    const textes = LANGUES.map((langue) => traductionsPubliques(langue).doublon);
+  it("traduit le message de doublon dans les six langues", () => {
+    const textes = LANGUES_PUBLIQUES.map(
+      (langue) => traductionsPubliques(langue).doublon,
+    );
     for (const texte of textes) expect(texte.trim()).toBeTruthy();
     expect(new Set(textes).size).toBeGreaterThanOrEqual(4);
-    expect(traductionsPubliques("nl").doublon).toBe(traductionsPubliques("fr").doublon);
+    expect(traductionsPubliques("pt").doublon).toBe(
+      traductionsPubliques("fr").doublon,
+    );
   });
 });
 
@@ -222,17 +237,21 @@ describe("branchement serveur du doublon (FR-040)", () => {
   it("laisse les tentatives d'authentification se répéter", () => {
     // Se connecter deux fois dans la fenêtre courte est un usage normal ; le
     // filtre laissait sinon l'utilisateur sur `/login?doublon=1`, sans session.
-    expect(HOOKS).toContain("const CHEMINS_AUTH");
+    expect(HOOKS).toContain("const CHEMINS_REJOUABLES");
     for (const chemin of [
       "/login",
       "/logout",
       "/two-factor",
       "/mot-de-passe-oublie",
       "/reinitialiser-mot-de-passe",
+      // Le consentement de suivi ne fait que poser un cookie : le rejouer est
+      // sans effet de bord, et le bloquer laissait un visiteur sans choix
+      // enregistré quand deux visiteurs derrière la même adresse se suivent.
+      "/consentement",
     ]) {
       expect(HOOKS).toContain(`"${chemin}"`);
     }
-    expect(HOOKS).toContain("estCheminAuth(chemin)");
+    expect(HOOKS).toContain("estCheminRejouable(chemin)");
   });
 
   it("renvoie le doublon vers la page, sans cache ni réexécution", () => {

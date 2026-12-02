@@ -40,7 +40,7 @@ compte ou une certification ; `Hors v1` = volontairement non livré.
 | FR-012 | Trois templates | `src/lib/theme/` | tests ergonomie | Fait |
 | FR-013 | Domaine personnalisé + HTTPS | configuration Caddy | procédure VPS | Partiel (DNS à brancher) |
 | FR-014 | SEO, sitemap, JSON-LD | routes publiques | tests SEO | Fait |
-| FR-015 | Six langues publiques (dont `nl`) | `src/lib/i18n/public` | tests i18n | Partiel (5 langues) |
+| FR-015 | Six langues publiques (dont `nl`) | `src/lib/i18n/public` | tests i18n | Fait (6 langues) |
 | FR-016 | Widget embarquable script + iframe | `/api/widget` | test widget | Partiel (iframe) |
 | FR-017 | Paiement en ligne | `/reserver/[ref]/checkout`, `/api/stripe/webhook` | e2e paiement | Fait |
 | FR-018 | Échéancier configurable | `echeances_paiement` | tests application | Fait |

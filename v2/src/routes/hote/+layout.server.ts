@@ -52,12 +52,6 @@ export const load: LayoutServerLoad = async (event) => {
     langue,
     tNav: traductionsNavigation(langue),
     chemin: event.url.pathname,
-    /**
-     * Flag temporaire de bascule (T070). `ERGONOMIE_NAV=ancienne` restaure la
-     * navigation d'origine le temps de la recette (T071). À supprimer en T072.
-     */
-    navVersion:
-      process.env.ERGONOMIE_NAV === "ancienne" ? "ancienne" : "nouvelle",
     apercu: apercu
       ? { role: apercu.role, libelle: libelleRole(apercu.role) }
       : null,

@@ -8,6 +8,57 @@ Remplace / remplacé par : —
 Source de vérité : v2/scripts/ et runbook-production.md §9
 ```
 
+## Données ou configuration : deux besoins distincts
+
+| Besoin | Objet | Moyen | Réimportable ? |
+|---|---|---|---|
+| Récupérer après sinistre | **tout** (données, comptes, réglages) | `backup-vps.sh` / `npm run db:backup` → `backups/` | Oui, sur une base de même version |
+| Emporter les réglages | **configuration seule** (logements, zones, fiscalité, réglages, modules) | `/api/exports/configuration` → fichier JSON `lcd-configuration` v1 | Oui, sur **n'importe quelle** installation |
+
+Le dump PostgreSQL contient des identifiants de base : il se restaure sur une
+installation vierge, jamais « à côté » d'un espace existant. Le fichier de
+configuration, lui, ne contient **aucun identifiant** (les logements sont
+désignés par leur `code`, les zones par leur `nom`) : c'est ce qui le rend
+portable d'une machine à l'autre. Il ne contient ni compte, ni réservation, ni
+message, ni mot de passe Wi-Fi, ni code d'accès, ni clé API, ni thème publié.
+
+### Exporter et importer la configuration (FR-059)
+
+Écran : `/hote/reglages-groupe/configuration` (rôle `admin`), lié depuis
+`/hote/reglages-groupe`.
+
+1. **Exporter** : bouton « Télécharger la configuration » → GET
+   `/api/exports/configuration`, fichier
+   `lcd-configuration-<slug>-<AAAA-MM-JJ>.json`. L'action est tracée
+   (`configuration.exporter`).
+2. **Importer** : choisir le fichier → « Prévisualiser l'import ». Rien n'est
+   écrit : la réponse montre les logements à créer / modifier / inchangés, les
+   zones à créer, et si la fiscalité change.
+3. **Confirmer** : « Appliquer la configuration ». Le fichier est revalidé au
+   second temps, puis appliqué dans **une seule transaction** ; l'action est
+   tracée (`configuration.importer`) avec les compteurs.
+
+Options d'import, valeurs par défaut sûres :
+
+| Case | Défaut | Effet |
+|---|---|---|
+| Remplacer aussi la fiscalité | cochée | TVA, taxe de séjour, préfixe, mentions |
+| Appliquer aussi les modules | décochée | ouvre / ferme les modules de l'espace |
+| Appliquer aussi les réglages de plateforme | décochée | seuils d'alerte, cadences, escalade |
+| Mode strict | décochée | refuse un logement absent de l'espace au lieu de le créer |
+
+Un fichier est refusé (400, rien n'est écrit) s'il n'est pas un JSON valide,
+s'il n'est pas au format `lcd-configuration`, s'il vient d'une version plus
+récente, ou si une valeur est hors bornes (buffer 0-7 j, cutoff 0-365 j,
+TVA 0-10 000 pb, préfixe 2-8 caractères A-Z/0-9…). La limite de taille est de
+2 Mo : une configuration n'est pas un dump.
+
+Ce que ce mécanisme ne fait pas : il ne copie pas les données métier, et il
+n'exporte pas le thème publié (propriété de la plateforme, géré par
+`/supervision/apparence`). Pour une reprise complète sur une autre machine,
+restaurer le dump, puis réimporter la configuration si l'espace doit changer
+d'installation.
+
 ## Principe
 
 - dump PostgreSQL **logique** (`pg_dump`), compressé gzip, checksum SHA-256 ;

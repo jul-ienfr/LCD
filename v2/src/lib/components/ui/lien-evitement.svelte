@@ -11,7 +11,7 @@
    * lien aux lecteurs d'écran. Cette brique sert aux surfaces rendues hors
    * layout ou à un futur passage du layout sur la primitive.
    */
-  import type { Langue } from "@/lib/i18n";
+  import type { LanguePublique } from "@/domain/page-publique";
 
   let {
     cible = "#contenu",
@@ -22,15 +22,16 @@
     cible?: string;
     /** Texte du lien ; par défaut, traduction de `langue`. */
     libelle?: string;
-    langue?: Langue;
+    langue?: LanguePublique;
   } = $props();
 
-  const LIBELLES: Record<Langue, string> = {
+  const LIBELLES: Record<LanguePublique, string> = {
     fr: "Aller au contenu",
     en: "Skip to content",
     es: "Ir al contenido",
     it: "Vai al contenuto",
     de: "Zum Inhalt springen",
+    nl: "Naar de inhoud",
   };
 
   const texte = $derived(libelle ?? LIBELLES[langue]);

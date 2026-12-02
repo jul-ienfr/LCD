@@ -1,15 +1,28 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, lt, or, type SQL } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import type { RoleUtilisateur } from "@/domain/utilisateur";
 import type {
   CreerUtilisateurData,
+  FiltreUtilisateurs,
   UserRepository,
   UtilisateurTenant,
 } from "@/application/ports/user-repository";
 import { withTenant, db } from "../client";
 import { account, session, twoFactor } from "../auth-schema";
 import { users } from "../schema";
+
+/**
+ * Filtre de recherche des listes de comptes (FR-026) : `ilike` sur le nom et
+ * l'e-mail, jamais un filtrage en memoire. Une recherche vide ne filtre rien.
+ */
+function motifRecherche(recherche: string | undefined): SQL | undefined {
+  const terme = (recherche ?? "").trim();
+  if (!terme) return undefined;
+  // `%` et `_` sont des jokers SQL : echappes pour rester une recherche litterale.
+  const motif = `%${terme.replace(/[\\%_]/gu, (caractere) => `\\${caractere}`)}%`;
+  return or(ilike(users.name, motif), ilike(users.email, motif));
+}
 
 function versDomaine(row: typeof users.$inferSelect): UtilisateurTenant {
   return {
@@ -41,6 +54,93 @@ export class DrizzleUserRepository implements UserRepository {
         )
         .orderBy(asc(users.name));
       return rows.map(versDomaine);
+    });
+  }
+
+  /**
+   * FR-026 : liste bornee cote SQL. La recherche porte sur le nom et l'e-mail ;
+   * l'etat 2FA n'est lu que pour les lignes de la page.
+   */
+  async listerPage(
+    tenantId: string,
+    filtre: FiltreUtilisateurs,
+  ): Promise<UtilisateurTenant[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(users)
+        .where(and(eq(users.tenantId, tenantId), motifRecherche(filtre.recherche)))
+        // Ordre identique au calcul de rang : nom, puis e-mail pour departager
+        // deux homonymes — sinon la page affichee et le rang divergent.
+        .orderBy(asc(users.name), asc(users.email))
+        .limit(filtre.limite)
+        .offset(filtre.decalage);
+      const ids = rows.map((row) => row.id);
+      const facteurs =
+        ids.length === 0
+          ? []
+          : await tx
+              .select({ userId: twoFactor.userId })
+              .from(twoFactor)
+              .where(inArray(twoFactor.userId, ids));
+      const actifs = new Set(facteurs.map((facteur) => facteur.userId));
+      return rows.map((row) => ({
+        ...versDomaine(row),
+        deuxFacteurs: actifs.has(row.id),
+      }));
+    });
+  }
+
+  async compter(
+    tenantId: string,
+    filtre: { recherche?: string; actif?: boolean; role?: string } = {},
+  ): Promise<number> {
+    return withTenant(tenantId, async (tx) => {
+      const [ligne] = await tx
+        .select({ total: count() })
+        .from(users)
+        .where(
+          and(
+            eq(users.tenantId, tenantId),
+            motifRecherche(filtre.recherche),
+            filtre.actif === undefined ? undefined : eq(users.actif, filtre.actif),
+            filtre.role === undefined ? undefined : eq(users.role, filtre.role),
+          ),
+        );
+      return Number(ligne?.total ?? 0);
+    });
+  }
+
+  /**
+   * Rang du compte dans l'ordre (nom, e-mail). Compte en SQL les comptes qui
+   * le precedent : jamais la liste entiere en memoire.
+   */
+  async rangDuCompte(
+    tenantId: string,
+    id: string,
+    recherche?: string,
+  ): Promise<number | null> {
+    return withTenant(tenantId, async (tx) => {
+      const [cible] = await tx
+        .select({ name: users.name, email: users.email })
+        .from(users)
+        .where(and(eq(users.tenantId, tenantId), eq(users.id, id)))
+        .limit(1);
+      if (!cible) return null;
+      const [ligne] = await tx
+        .select({ avant: count() })
+        .from(users)
+        .where(
+          and(
+            eq(users.tenantId, tenantId),
+            motifRecherche(recherche),
+            or(
+              lt(users.name, cible.name),
+              and(eq(users.name, cible.name), lt(users.email, cible.email)),
+            ),
+          ),
+        );
+      return Number(ligne?.avant ?? 0);
     });
   }
 

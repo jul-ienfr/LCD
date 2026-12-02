@@ -16,7 +16,7 @@ test("missions : création staff, exécution prestataire", async ({
   const ref = `MIS-2026-${suffix}`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -42,17 +42,19 @@ test("missions : création staff, exécution prestataire", async ({
   const contextePresta = await browser.newContext();
   const pagePresta = await contextePresta.newPage();
   await pagePresta.goto("/login");
-  await pagePresta.fill('input[type="email"]', PRESTA_EMAIL);
+  await pagePresta.fill('input[name="email"][autocomplete="username"]', PRESTA_EMAIL);
   await pagePresta.fill('input[type="password"]', PRESTA_PASSWORD);
   await pagePresta.getByRole("button", { name: "Se connecter" }).click();
   await expect(pagePresta).toHaveURL(/\/presta$/);
   await expect(pagePresta.getByText(ref).first()).toBeVisible();
 
   const mission = pagePresta.locator("li").filter({ hasText: ref }).first();
-  await mission.getByRole("button", { name: "Commencer" }).click();
-  await expect(mission.getByText("en_cours", { exact: true })).toBeVisible();
-  await mission.getByRole("button", { name: "Terminer" }).click();
-  await expect(mission.getByText("terminee", { exact: true })).toBeVisible();
+  // Le pointage a remplacé le bouton « Commencer » : le prestataire pointe son
+  // début puis sa fin, et le statut de mission suit le pointage.
+  await mission.getByRole("button", { name: "Pointer le début" }).click();
+  await expect(mission.getByText("En cours", { exact: true })).toBeVisible();
+  await mission.getByRole("button", { name: "Pointer la fin" }).click();
+  await expect(mission.getByText("Terminée", { exact: true })).toBeVisible();
 
   await contextePresta.close();
 });

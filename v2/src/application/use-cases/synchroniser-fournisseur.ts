@@ -76,6 +76,11 @@ export interface ResultatSyncFournisseur {
   echecsConsecutifs?: number;
 }
 
+/** Un statut déjà dégradé n'est jamais remonté par une note supplémentaire. */
+function auMoinsPartiel(statut: StatutSyncFournisseur): StatutSyncFournisseur {
+  return statut === "ok" ? "partiel" : statut;
+}
+
 const importVide = (): ResultatImportReservationsFournisseur => ({
   total: 0,
   crees: 0,
@@ -295,7 +300,7 @@ export class SynchroniserFournisseur {
         restrictions: 0,
         import: resultatImport,
         empreinte: "",
-        disjoncteurOuvert: disjoncteur?.ouvert ?? false,
+        disjoncteurOuvert: Boolean(disjoncteur?.ouvert),
         echecsConsecutifs: disjoncteur?.echecsConsecutifs,
       };
     }
@@ -519,7 +524,7 @@ export class SynchroniserFournisseur {
         restrictions: 0,
         import: resultatImport,
         empreinte,
-        disjoncteurOuvert: disjoncteur?.ouvert ?? false,
+        disjoncteurOuvert: Boolean(disjoncteur?.ouvert),
         echecsConsecutifs: disjoncteur?.echecsConsecutifs,
       };
     }
@@ -540,7 +545,7 @@ export class SynchroniserFournisseur {
         notes.push(`Import local des réservations incomplet : ${erreurImport}`);
       }
       if (resultatImport.conflits > 0) {
-        statut = statut === "ok" ? "partiel" : statut;
+        statut = auMoinsPartiel(statut);
         notes.push(
           `${resultatImport.conflits} réservation(s) OTA en conflit : dates bloquées mais import local à arbitrer.`,
         );
@@ -590,7 +595,7 @@ export class SynchroniserFournisseur {
           tarifsAri.length > 0 &&
           jeuxPlans.length === 0
         ) {
-          statut = statut === "ok" ? "partiel" : statut;
+          statut = auMoinsPartiel(statut);
           notes.push(
             "Plan tarifaire Channex (rate_plan_id) manquant : tarifs non poussés.",
           );
@@ -621,7 +626,7 @@ export class SynchroniserFournisseur {
                   restriction.sejourMin !== undefined ||
                   restriction.sejourMax !== undefined,
               );
-            statut = statut === "ok" ? "partiel" : statut;
+            statut = auMoinsPartiel(statut);
             const ignorees = [
               ctaIgnorees ? "CTA/CTD" : null,
               stopSellIgnore ? "stop-sell" : null,
@@ -638,7 +643,7 @@ export class SynchroniserFournisseur {
           restrictionsAri.length > 0 &&
           jeuxPlans.length === 0
         ) {
-          statut = statut === "ok" ? "partiel" : statut;
+          statut = auMoinsPartiel(statut);
           notes.push(
             "Plan tarifaire Channex (rate_plan_id) manquant : restrictions non poussées.",
           );
@@ -656,7 +661,7 @@ export class SynchroniserFournisseur {
           restrictionsAri.length > 0 &&
           !fournisseur.capacites.ecritureRestrictions
         ) {
-          statut = statut === "ok" ? "partiel" : statut;
+          statut = auMoinsPartiel(statut);
           notes.push(
             "Ce fournisseur n’accepte pas les restrictions : règles de séjour non poussées.",
           );
@@ -666,7 +671,7 @@ export class SynchroniserFournisseur {
           (plan) => !plan.externalRatePlanId,
         );
         if (plansSansMapping.length > 0) {
-          statut = statut === "ok" ? "partiel" : statut;
+          statut = auMoinsPartiel(statut);
           notes.push(
             `${plansSansMapping.length} plan(s) tarifaire(s) sans rate_plan_id : ARI non poussé pour ces plans.`,
           );
@@ -700,11 +705,11 @@ export class SynchroniserFournisseur {
         }
 
         if (!fournisseur.capacites.ecritureDisponibilites) {
-          statut = statut === "ok" ? "partiel" : statut;
+          statut = auMoinsPartiel(statut);
           notes.push("Ce fournisseur n’accepte pas l’écriture des disponibilités.");
         }
         if (!fournisseur.capacites.ecritureTarifs) {
-          statut = statut === "ok" ? "partiel" : statut;
+          statut = auMoinsPartiel(statut);
           notes.push("Ce fournisseur n’accepte pas l’écriture des tarifs.");
         }
       }
@@ -729,7 +734,7 @@ export class SynchroniserFournisseur {
         restrictions: restrictionsPoussees,
         import: resultatImport,
         empreinte,
-        disjoncteurOuvert: disjoncteur?.ouvert ?? false,
+        disjoncteurOuvert: Boolean(disjoncteur?.ouvert),
         echecsConsecutifs: disjoncteur?.echecsConsecutifs,
       };
     } catch (erreur) {

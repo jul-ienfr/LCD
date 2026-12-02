@@ -34,13 +34,14 @@ export default defineConfig({
       // SC-013 (spec 006, FR-030) : périmètre mesuré = domaine + application.
       include: ["src/domain/**", "src/application/**"],
       reporter: ["text-summary", "json-summary"],
-      // Seuil appliqué en CI (FR-030) : 80 % partout, la mesure locale est
-      // au-dessus (90/91/96/84) ; le seuil arrête une régression, pas la marge.
+      // Seuil appliqué en CI (FR-030) : 100 % exigé sur le périmètre mesuré
+      // (domaine + application). Un pourcentage manquant fait échouer la CI :
+      // une fonction d'erreur non testée est une promesse non tenue.
       thresholds: {
-        lines: 80,
-        functions: 80,
-        statements: 80,
-        branches: 80,
+        lines: 100,
+        functions: 100,
+        statements: 100,
+        branches: 100,
       },
     },
   },

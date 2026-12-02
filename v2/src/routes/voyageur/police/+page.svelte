@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
@@ -32,7 +33,7 @@
         Une fiche par personne hébergée, avant l’arrivée.
       </p>
       <nav aria-label="Langue" class="flex flex-wrap gap-2 pt-1">
-        {#each ["fr", "en", "it", "es", "de"] as code}
+        {#each LANGUES_PUBLIQUES as code (code)}
           <a aria-current={code === data.langue ? "true" : undefined} class={code === data.langue ? "ui-etiquette bg-encre text-fond" : "ui-etiquette-ui"} href={`/voyageur/police?t=${encodeURIComponent(data.token)}&lang=${code}`}>
             {code.toUpperCase()}
           </a>

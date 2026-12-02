@@ -9,7 +9,7 @@
    */
   import type { PageData } from "./$types";
   import { page } from "$app/state";
-  import { LANGUES } from "@/lib/i18n";
+  import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
   import { traductionsVitrine } from "@/lib/i18n/public/vitrine";
   import SelecteurLangue from "@/lib/components/ui/selecteur-langue.svelte";
   import BarreActionMobile from "@/lib/components/ui/barre-action-mobile.svelte";
@@ -73,7 +73,7 @@
   <title>{titre}</title>
   <meta name="description" content={t.metaDescription} />
   <link rel="canonical" href={canonique} />
-  {#each LANGUES as code (code)}
+  {#each LANGUES_PUBLIQUES as code (code)}
     <link rel="alternate" hreflang={code} href={`${canonique}?lang=${code}`} />
   {/each}
   <link rel="alternate" hreflang="x-default" href={canonique} />

@@ -15,7 +15,7 @@ test("2FA : activation TOTP, connexion en deux étapes et désactivation", async
   const motDePasse = `DeuxFacteurs-${suffix}!`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -31,7 +31,7 @@ test("2FA : activation TOTP, connexion en deux étapes et désactivation", async
   const contexte = await browser.newContext();
   const page2 = await contexte.newPage();
   await page2.goto("/login");
-  await page2.fill('input[type="email"]', email);
+  await page2.fill('input[name="email"][autocomplete="username"]', email);
   await page2.fill('input[type="password"]', motDePasse);
   await page2.getByRole("button", { name: "Se connecter" }).click();
   await expect(page2).toHaveURL(/\/hote$/);
@@ -69,7 +69,7 @@ test("2FA : activation TOTP, connexion en deux étapes et désactivation", async
   await menuCompte.getByRole("button", { name: "Quitter" }).click();
   await expect(page2).toHaveURL(/\/login$/);
 
-  await page2.fill('input[type="email"]', email);
+  await page2.fill('input[name="email"][autocomplete="username"]', email);
   await page2.fill('input[type="password"]', motDePasse);
   await page2.getByRole("button", { name: "Se connecter" }).click();
   await expect(page2).toHaveURL(/\/two-factor$/);
@@ -90,16 +90,31 @@ test("2FA : activation TOTP, connexion en deux étapes et désactivation", async
   const sectionActive = page2
     .locator("section")
     .filter({ hasText: "Authentification à deux facteurs" });
+  // FR-039 : le mot de passe n'est demandé qu'après le premier geste, dans la
+  // zone de confirmation.
+  await sectionActive.getByRole("link", { name: "Désactiver la 2FA" }).click();
+  await expect(sectionActive.getByText("Confirmation requise")).toBeVisible();
   await sectionActive.locator('input[type="password"]').fill(motDePasse);
-  await sectionActive.getByRole("button", { name: "Désactiver la 2FA" }).click();
+  await sectionActive.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(sectionActive.getByText("2FA désactivée.")).toBeVisible();
 
   await contexte.close();
 
   // Nettoyage : le compte de test est désactivé.
   await page.goto("/hote/utilisateurs");
+  // La base de recette accumule les comptes des exécutions précédentes : la
+  // recherche (FR-026) borne la liste au compte du test, comme le ferait un
+  // administrateur, au lieu de dépendre de la page où il tombe. Le champ est
+  // visé dans le formulaire de la page : l'en-tête porte aussi un `q`.
+  const recherche = page.locator('main form[method="GET"]').filter({
+    has: page.locator('input[name="q"]'),
+  });
+  await recherche.locator('input[name="q"]').fill(email);
+  await recherche.getByRole("button", { name: "Rechercher", exact: true }).click();
   const ligne = page.locator("li").filter({ hasText: email });
-  await ligne.getByRole("button", { name: "Désactiver le compte" }).click();
+  await expect(ligne).toBeVisible();
+  await ligne.getByRole("link", { name: "Désactiver le compte" }).click();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(
     page.getByText(
       `Compte de ${email} désactivé. Ses sessions sont fermées.`,

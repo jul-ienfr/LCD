@@ -31,6 +31,7 @@
     it: "it-IT",
     es: "es-ES",
     de: "de-DE",
+    nl: "nl-NL",
   };
   const formatJour = $derived(
     new Intl.DateTimeFormat(LOCALES[data.langue] ?? "fr-FR", {

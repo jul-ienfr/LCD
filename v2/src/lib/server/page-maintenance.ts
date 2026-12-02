@@ -2,7 +2,7 @@ import type { EtatMaintenance } from "@/domain/maintenance";
 import type { Apparence } from "@/domain/apparence/types";
 import { themeResolu, styleTheme } from "@/lib/apparence";
 import { traductionsMaintenance } from "@/lib/i18n/public/maintenance";
-import type { Langue } from "@/lib/i18n";
+import type { LanguePublique } from "@/domain/page-publique";
 
 /**
  * FR-017 (spec 006) — page de maintenance globale, rendue par le serveur.
@@ -26,7 +26,7 @@ const echapper = (valeur: string): string =>
 export function pageMaintenance(input: {
   etat: EtatMaintenance;
   apparence: Apparence;
-  langue: Langue;
+  langue: LanguePublique;
   requestId: string;
 }): string {
   const t = traductionsMaintenance(input.langue);

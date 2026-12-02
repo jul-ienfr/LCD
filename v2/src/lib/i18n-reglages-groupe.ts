@@ -44,6 +44,7 @@ export interface TraductionsReglagesGroupe {
   lienPrix: string;
   lienPlanning: string;
   lienTableauBord: string;
+  lienConfigurationPortable: string;
   apercuAucunChangement: string;
   apercuModifies: (n: number) => string;
   resumeReglages: (
@@ -100,6 +101,7 @@ const FR: TraductionsReglagesGroupe = {
   lienPrix: "Prix et disponibilités",
   lienPlanning: "Planning",
   lienTableauBord: "Tableau de bord",
+  lienConfigurationPortable: "Exporter / importer la configuration",
   apercuAucunChangement:
     "Aucun changement : les logements ont déjà ces réglages.",
   apercuModifies: (n) => `${n} logement(s) seraient modifiés.`,
@@ -153,6 +155,7 @@ const EN: TraductionsReglagesGroupe = {
   lienPrix: "Prices & availability",
   lienPlanning: "Calendar",
   lienTableauBord: "Dashboard",
+  lienConfigurationPortable: "Export / import configuration",
   apercuAucunChangement:
     "No changes: the properties already have these settings.",
   apercuModifies: (n) => `${n} propert(y/ies) would be modified.`,
@@ -208,6 +211,7 @@ const ES: TraductionsReglagesGroupe = {
   lienPrix: "Precios y disponibilidad",
   lienPlanning: "Calendario",
   lienTableauBord: "Panel de control",
+  lienConfigurationPortable: "Exportar / importar la configuración",
   apercuAucunChangement:
     "Sin cambios: los alojamientos ya tienen estos ajustes.",
   apercuModifies: (n) => `${n} alojamiento(s) se modificarían.`,
@@ -263,6 +267,7 @@ const IT: TraductionsReglagesGroupe = {
   lienPrix: "Prezzi e disponibilità",
   lienPlanning: "Calendario",
   lienTableauBord: "Cruscotto",
+  lienConfigurationPortable: "Esporta / importa la configurazione",
   apercuAucunChangement:
     "Nessuna modifica: gli alloggi hanno già queste impostazioni.",
   apercuModifies: (n) => `${n} alloggio/i verrebbero modificati.`,
@@ -318,6 +323,7 @@ const DE: TraductionsReglagesGroupe = {
   lienPrix: "Preise & Verfügbarkeiten",
   lienPlanning: "Belegungsplan",
   lienTableauBord: "Übersicht",
+  lienConfigurationPortable: "Konfiguration exportieren / importieren",
   apercuAucunChangement:
     "Keine Änderungen: Die Unterkünfte haben bereits diese Einstellungen.",
   apercuModifies: (n) => `${n} Unterkunft(en) würden geändert.`,

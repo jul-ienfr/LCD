@@ -251,6 +251,9 @@
   </section>
 
   <nav class="flex flex-wrap gap-4 text-sm">
+    <a class="ui-lien-action" href="/hote/reglages-groupe/configuration"
+      >{t.lienConfigurationPortable}</a
+    >
     <a class="ui-lien-action" href="/hote/prix">{t.lienPrix}</a>
     <a class="ui-lien-action" href="/hote/planning">{t.lienPlanning}</a>
     <a class="ui-lien-action" href="/hote">{t.lienTableauBord}</a>

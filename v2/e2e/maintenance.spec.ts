@@ -56,6 +56,9 @@ test("le site se suspend proprement puis rouvre, sans redéploiement", async ({
 
     // Visiteur anonyme : page dédiée en 503, message affiché, robots noindex.
     await page.context().clearCookies();
+    // Le service worker précache `/` à l'installation : sans revalidation, le
+    // navigateur resservirait la page d'accueil alors que le site est suspendu.
+    // `max-age=0, must-revalidate` (FR-028) force la vérification serveur.
     const suspendu = await page.goto("/");
     expect(suspendu?.status()).toBe(503);
     await expect(
@@ -64,6 +67,10 @@ test("le site se suspend proprement puis rouvre, sans redéploiement", async ({
     await expect(
       page.getByText("Test e2e : suspension contrôlée."),
     ).toBeVisible();
+    // La page de maintenance ne doit jamais entrer dans un cache : elle
+    // disparaîtrait de l'écran d'un visiteur au premier rechargement hors ligne.
+    expect(suspendu?.headers()["cache-control"]).toBe("no-store");
+    expect(suspendu?.headers()["retry-after"]).toBe("120");
 
     // Une adresse profonde reçoit la même page, sans fuite de contenu.
     const profonde = await page.goto("/hote/factures");

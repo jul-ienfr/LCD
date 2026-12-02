@@ -12,7 +12,7 @@ test("rapprochement bancaire : import CSV, appariement et alertes", async ({
   const reference = `VIR-RAPP-${suffix}`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -29,7 +29,7 @@ test("rapprochement bancaire : import CSV, appariement et alertes", async ({
   await page.getByRole("button", { name: "Créer la facture" }).click();
   await expect(page.getByText(numero).first()).toBeVisible();
   await page.getByRole("button", { name: "Marquer émise" }).click();
-  await expect(page.getByText("emise").first()).toBeVisible();
+  await expect(page.getByText("Émise").first()).toBeVisible();
 
   await page.fill('input[name="montantEuros"]', "777.77");
   await page.fill('input[name="datePaiement"]', "2026-11-22");

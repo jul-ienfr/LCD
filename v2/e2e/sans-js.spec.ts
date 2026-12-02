@@ -27,15 +27,14 @@ test.describe("rendu sans JavaScript — routes publiques", () => {
   test("la page de login rend son formulaire sans JS", async ({ page }) => {
     const reponse = await page.goto("/login");
     expect(reponse?.status()).toBe(200);
-    // Le formulaire doit être présent et fonctionnel
-    const form = page.locator("form");
+    // Deux formulaires cohabitent sur /login (mot de passe, lien magique) :
+    // on vise celui des identifiants, qui seul porte le champ mot de passe.
+    const form = page.locator('form[action="?/connexion"]');
     await expect(form).toBeVisible();
-    // Un champ email ou identifiant doit exister
-    const emailInput = page.locator('input[type="email"], input[name="email"]');
-    await expect(emailInput).toBeVisible();
-    // Un champ mot de passe doit exister
-    const passwordInput = page.locator('input[type="password"]');
-    await expect(passwordInput).toBeVisible();
+    await expect(form.locator('input[name="email"]')).toBeVisible();
+    await expect(form.locator('input[type="password"]')).toBeVisible();
+    // Le second formulaire reste un simple envoi natif de lien magique.
+    await expect(page.locator('form[action="?/magic"]')).toBeVisible();
     // Pas d'hydratation JS
     const scripts = page.locator('script[src*="_app/immutable/entry"]');
     await expect(scripts).toHaveCount(0);
@@ -63,15 +62,14 @@ test.describe("rendu sans JavaScript — routes publiques", () => {
 
   test("les formulaires sont soumis nativement sans JS", async ({ page }) => {
     await page.goto("/login");
-    // Remplir le formulaire
-    const emailInput = page.locator('input[type="email"], input[name="email"]');
-    await emailInput.fill("test@lcd.test");
-    const passwordInput = page.locator('input[type="password"]');
-    await passwordInput.fill("ChangeMe-2026!");
+    // Remplir le formulaire de connexion (le seul qui porte un mot de passe)
+    const form = page.locator('form[action="?/connexion"]');
+    await form.locator('input[name="email"]').fill("test@lcd.test");
+    await form.locator('input[type="password"]').fill("ChangeMe-2026!");
     // Soumettre — même avec des identifiants faux, le POST doit partir
     const [reponse] = await Promise.all([
       page.waitForResponse((r) => r.request().method() === "POST"),
-      page.locator('button[type="submit"]').click(),
+      form.locator('button[type="submit"]').click(),
     ]);
     // On attend une réponse POST (peu importe le statut, le formulaire est natif)
     expect(reponse.request().method()).toBe("POST");

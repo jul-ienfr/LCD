@@ -108,10 +108,6 @@ function normaliserEntete(valeur: string): string {
     .replace(/[\s-]+/g, "_");
 }
 
-function compter(valeur: string, caractere: string): number {
-  return valeur.split(caractere).length - 1;
-}
-
 /** Détecte le séparateur sur la première ligne hors guillemets. */
 function detecterSeparateur(texte: string): "," | ";" {
   let dansGuillemets = false;
@@ -176,9 +172,10 @@ export function parserCsv(texte: string): ResultatParsingCsv {
       });
       return;
     }
+    // Les deux longueurs sont égales : chaque en-tête a sa valeur.
     const objet: Record<string, string> = {};
     champsEntetes.forEach((entete, index) => {
-      objet[entete] = valeurs[index] ?? "";
+      objet[entete] = valeurs[index]!;
     });
     lignes.push({ numero: numeroLigne, valeurs: objet });
   };
@@ -263,8 +260,10 @@ export function analyserLogementsCsv(texte: string): ResultatAnalyse<LogementImp
   }
 
   for (const ligne of parse.lignes) {
-    const code = ligne.valeurs.code?.trim().toLowerCase() ?? "";
-    const nom = ligne.valeurs.nom?.trim() ?? "";
+    // Les colonnes `code` et `nom` sont exigées dans l'en-tête et le parseur
+    // refuse une ligne au nombre de cellules différent : elles existent ici.
+    const code = ligne.valeurs.code!.trim().toLowerCase();
+    const nom = ligne.valeurs.nom!.trim();
     if (!codeLogementValide(code)) {
       erreurs.push({
         ligne: ligne.numero,
@@ -334,10 +333,12 @@ export function analyserReservationsCsv(
   }
 
   for (const ligne of parse.lignes) {
-    const ref = ligne.valeurs.ref?.trim() ?? "";
-    const logementCode = ligne.valeurs.logement?.trim().toLowerCase() ?? "";
-    const debut = ligne.valeurs.debut?.trim() ?? "";
-    const fin = ligne.valeurs.fin?.trim() ?? "";
+    // Les quatre colonnes sont exigées dans l'en-tête et le parseur refuse une
+    // ligne dont le nombre de cellules diffère : chaque clé existe ici.
+    const ref = ligne.valeurs.ref!.trim();
+    const logementCode = ligne.valeurs.logement!.trim().toLowerCase();
+    const debut = ligne.valeurs.debut!.trim();
+    const fin = ligne.valeurs.fin!.trim();
 
     if (!ref) {
       erreurs.push({ ligne: ligne.numero, message: "Référence vide." });

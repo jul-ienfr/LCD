@@ -12,7 +12,7 @@ test("phrases types : modèles, variables, édition et suppression", async ({
   const titreEdite = `Arrivée ${suffix}`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -59,9 +59,10 @@ test("phrases types : modèles, variables, édition et suppression", async ({
     .locator("li")
     .filter({ hasText: "Remerciement" })
     .first();
-  await carteRemerciement
-    .getByRole("button", { name: "Supprimer" })
-    .click();
+  // FR-039 : le premier geste est un lien, seul le second formulaire supprime.
+  await carteRemerciement.getByRole("link", { name: "Supprimer" }).click();
+  await expect(page.getByText("Confirmation requise")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(page.getByText("Phrase supprimée.")).toBeVisible();
   await expect(
     page.getByText("Remerciement", { exact: true }),

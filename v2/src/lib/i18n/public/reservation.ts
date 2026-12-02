@@ -1,9 +1,9 @@
-import { LANGUES, type Langue } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES, type LanguePublique } from "@/domain/page-publique";
 
 /**
  * Textes du tunnel de réservation directe (`/reserver`) et de la page de suivi
- * (`/reserver/[ref]`). Cinq langues, mêmes clés partout : le repli est le
- * français pour toute langue absente ou inconnue.
+ * (`/reserver/[ref]`). Six langues publiées, mêmes clés partout : le repli est
+ * le français pour toute langue absente ou inconnue.
  *
  * Aucun montant, aucun délai chiffré et aucune promesse commerciale ne sont
  * écrits ici : le prix, la taxe de séjour et les dates viennent du serveur.
@@ -853,16 +853,165 @@ const DE: TraductionsReservation = {
   actionMobileNom: "Aktionen der Anfrage",
 };
 
-/** Les cinq langues publiées, dans l'ordre de `LANGUES`. */
-export const RESERVATION: Record<Langue, TraductionsReservation> = {
+const NL: TraductionsReservation = {
+  filAriane: "Kruimelpad",
+  arianeAccueil: "Home",
+  arianeReserver: "Boeken",
+  surtitre: "Rechtstreeks boeken",
+  titre: "Boek uw verblijf",
+  intro:
+    "Aanvraag zonder online betaling: de gastheer controleert de beschikbaarheid en u ontvangt daarna de aankomstinstructies.",
+  etapesNom: "Stappen van de aanvraag",
+  etape1: "Data en woning",
+  etape2: "Gegevens en aanvraag",
+  titreEtape1: "1. Uw data en uw woning",
+  titreEtape2: "2. Uw gegevens",
+  aideEtape1:
+    "Kies een woning en daarna uw data: de prijs verschijnt vóór u gegevens invult.",
+  aideEtape2:
+    "Controleer het overzicht en verstuur uw aanvraag. Nu wordt geen betaling gevraagd.",
+  suiteTitre: "Wat daarna gebeurt",
+  suite1: "1. Uw aanvraag gaat naar de gastheer, zonder verplichting.",
+  suite2: "2. De gastheer controleert de beschikbaarheid en antwoordt per e-mail.",
+  suite3:
+    "3. Na akkoord ontvangt u de link naar uw verblijfsruimte en de aankomstinstructies.",
+  nosLogements: "Onze woningen",
+  aucunLogement:
+    "Op dit moment is geen enkele woning open voor reserveringen.",
+  voirDisponibilites: "Beschikbaarheid bekijken",
+  changerLogement: "Van woning veranderen",
+  avisTitre: "Beoordelingen van gasten",
+  avisSuffixe: "beoordelingen",
+  arrivee: "Aankomst",
+  depart: "Vertrek",
+  voyageurs: "Gasten",
+  calculerPrix: "De prijs berekenen",
+  aideDates:
+    "Een rechtstreeks verblijf is beperkt tot 60 nachten en 18 maanden vooruit.",
+  erreurArriveePasse: "Kies een aankomstdatum vanaf vandaag.",
+  erreurDepartAvantArrivee:
+    "De vertrekdatum moet na de aankomstdatum liggen.",
+  erreurArriveeLointaine:
+    "Aanvragen zijn open voor de komende 18 maanden: kies een dichtere datum.",
+  erreurDatesInvalides:
+    "Controleer beide datums: ze moeten geldig en samenhangend zijn.",
+  erreurSejourTropLong:
+    "Een rechtstreeks verblijf is beperkt tot 60 nachten: verkort het verblijf of neem contact op met de gastheer.",
+  erreurTarifManquant:
+    "De tarieven zijn nog niet open voor deze periode: kies andere data of raadpleeg de hulp.",
+  estimation: "Uw schatting",
+  nuit: "nacht",
+  nuits: "nachten",
+  estime: "geschat",
+  resumeTitre: "Uw aanvraag",
+  resumeLogement: "Woning",
+  resumeDates: "Data",
+  resumeVoyageurs: "Gasten",
+  dateDu: "Van",
+  dateAu: "tot",
+  modifierDates: "De data wijzigen",
+  detailNuits: "Detail van de nachten",
+  notePrixNuit: "Gemiddelde prijs per nacht; het detail staat hierboven.",
+  taxeDueAvant: "Geschatte toeristenbelasting:",
+  taxeDueApres:
+    "te betalen aan de gastheer; ze is niet in het totaal begrepen.",
+  taxeNonApplicable:
+    "Voor deze woning is geen toeristenbelasting ingesteld: ze wordt hier niet meegeteld.",
+  inclusTitre: "Inbegrepen in uw aanvraag",
+  inclusionNuitees: "Nachten tegen de hierboven getoonde tarieven.",
+  inclusionSansPaiement:
+    "Bij het versturen van de aanvraag wordt geen online betaling gevraagd.",
+  inclusionSansEngagement:
+    "De aanvraag verplicht tot niets zolang de gastheer niet heeft bevestigd.",
+  inclusionConfirmation:
+    "Bevestiging en aankomstinstructies per e-mail verzonden.",
+  nonInclusTitre: "Niet inbegrepen",
+  nonInclusExtras:
+    "Optionele diensten en eventuele extra's: vermeld op de factuur.",
+  delaiTitre: "Reactietijd",
+  delaiTexte:
+    "De gastheer controleert de beschikbaarheid en antwoordt op het opgegeven adres. U kunt uw aanvraag annuleren zolang ze niet bevestigd is.",
+  nomComplet: "Volledige naam",
+  email: "E-mail",
+  envoyerDemande: "De aanvraag versturen",
+  aucunPaiement:
+    "Nu wordt geen betaling gevraagd: de aanvraag wordt een reservering zodra de gastheer bevestigt.",
+  erreursTitre: "Te corrigeren vóór het versturen",
+  erreurNom: "Geef uw volledige naam op (minstens 2 tekens).",
+  erreurEmail: "Geef een geldig e-mailadres op.",
+  erreurGenerique: "De aanvraag kon niet worden verstuurd.",
+  erreurLogement:
+    "Deze woning is niet meer open voor reserveringen: kies een andere.",
+  erreurDatesRefusees:
+    "Deze data zijn niet beschikbaar voor deze woning: kies andere data.",
+  erreurSejour:
+    "Dit verblijf voldoet niet aan de regels van de gastheer: kies andere data.",
+  erreurCutoff:
+    "De gastheer vraagt een minimale aanmeldtermijn: kies een latere datum.",
+  erreurVoyageurs: "Geef een aantal gasten tussen 1 en 20 op.",
+  reessayer: "Opnieuw proberen",
+  revenirDates: "Terug naar de data",
+  contacterHote: "De hulp raadplegen",
+  demandeEnregistree: "Aanvraag geregistreerd",
+  demandeEnregistreeTexte:
+    "Na validatie door de gastheer ontvangt u een bevestigingsmail.",
+  ouvrirEspaceSejour: "Mijn verblijfsruimte openen",
+  voirRecapitulatif: "Het overzicht van mijn aanvraag bekijken",
+  referenceTitre: "Referentie van uw aanvraag",
+  referenceAide:
+    "Bewaar deze referentie: ze identificeert uw aanvraag. Selecteer ze om ze te kopiëren.",
+  prochaineEtapeTitre: "Volgende stap",
+  prochaineEtapeTexte:
+    "De gastheer controleert de beschikbaarheid en antwoordt per e-mail op het opgegeven adres.",
+  contactTitre: "Een vraag?",
+  contactTexte:
+    "Antwoord op de bevestigingsmail of raadpleeg de hulp: de gastheer volgt uw aanvraag tot aan de aankomst.",
+  echeancesTitre: "Vervaldata",
+  payer: "Betalen",
+  paiementOk: "Betaling bevestigd. Bedankt!",
+  paiementAnnule: "Betaling geannuleerd: u kunt het opnieuw proberen.",
+  paiementIndisponible:
+    "Online betaling is binnenkort beschikbaar voor dit verblijf: de gastheer laat u weten hoe u kunt betalen.",
+  introuvableTitre: "Reservering niet gevonden",
+  introuvableTexte:
+    "Deze reservering is niet gevonden. Controleer de ontvangen link of raadpleeg de hulp.",
+  titreSejour: "Uw verblijf",
+  sejourConfirme:
+    "Uw verblijf is bevestigd: de aankomstinstructies worden u per e-mail toegestuurd.",
+  totalSejour: "Totaal van het verblijf",
+  echeanceDu: "Vervaldatum",
+  cautionNote:
+    "Een waarborg wordt alleen afgeschreven bij vastgestelde schade.",
+  echeanceTypeAcompte: "Voorschot",
+  echeanceTypeSolde: "Saldo",
+  echeanceTypeCaution: "Waarborg",
+  echeanceStatutAPayer: "Te betalen",
+  echeanceStatutPaye: "Betaald",
+  echeanceStatutAnnule: "Geannuleerd",
+  echeanceStatutRembourse: "Terugbetaald",
+  indisponibleTitre: "Reservering niet beschikbaar",
+  indisponibleTexte:
+    "Deze reserveringsruimte bestaat niet of is niet geopend.",
+  retourAccueil: "Terug naar home",
+  ventesSuspenduesTitre: "Reserveringen tijdelijk opgeschort",
+  ventesSuspenduesTexte:
+    "De gastheer heeft de verkoop gepauzeerd: er kan momenteel geen aanvraag worden geregistreerd. Al bevestigde verblijven blijven geldig.",
+  lienIncomplet: "Onvolledige link: vermeld de site in het adres.",
+  siteIndisponible: "Site niet beschikbaar.",
+  actionMobileNom: "Acties van de aanvraag",
+};
+
+/** Les six langues publiées, dans l'ordre de `LANGUES_PUBLIQUES`. */
+export const RESERVATION: Record<LanguePublique, TraductionsReservation> = {
   fr: FR,
   en: EN,
   it: IT,
   es: ES,
   de: DE,
+  nl: NL,
 };
 
-const CONNUES = new Set<string>(LANGUES);
+const CONNUES = new Set<string>(LANGUES_PUBLIQUES);
 
 /**
  * Traductions du tunnel de réservation pour une langue quelconque.
@@ -872,6 +1021,6 @@ export function traductionsReservation(
   langue: unknown,
 ): TraductionsReservation {
   return typeof langue === "string" && CONNUES.has(langue)
-    ? RESERVATION[langue as Langue]
+    ? RESERVATION[langue as LanguePublique]
     : RESERVATION.fr;
 }

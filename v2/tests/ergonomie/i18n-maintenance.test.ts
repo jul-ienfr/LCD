@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LANGUES } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
 import {
   MAINTENANCE,
   traductionsMaintenance,
@@ -19,19 +19,19 @@ function forme(valeur: unknown, prefixe = ""): string[] {
 }
 
 describe("dictionnaire de la page de maintenance", () => {
-  it("couvre exactement les cinq langues", () => {
-    expect(Object.keys(MAINTENANCE).sort()).toEqual([...LANGUES].sort());
+  it("couvre exactement les six langues", () => {
+    expect(Object.keys(MAINTENANCE).sort()).toEqual([...LANGUES_PUBLIQUES].sort());
   });
 
-  it("présente les mêmes clés et la même forme dans les cinq langues", () => {
+  it("présente les mêmes clés et la même forme dans les six langues", () => {
     const reference = forme(MAINTENANCE.fr);
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(forme(MAINTENANCE[langue]), langue).toEqual(reference);
     }
   });
 
   it("n'a aucune valeur vide", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       for (const [cle, valeur] of Object.entries(MAINTENANCE[langue])) {
         expect(String(valeur).trim().length, `${langue}.${cle}`).toBeGreaterThan(
           0,
