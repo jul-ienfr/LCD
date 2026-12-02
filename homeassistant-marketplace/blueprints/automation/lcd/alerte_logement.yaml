@@ -1,0 +1,68 @@
+blueprint:
+  name: "LCD — alerte sur une nouvelle alerte de logement"
+  description: >
+    Notifie dès qu'un logement LCD remonte une alerte de plus qu'avant
+    (ménage en retard, conflit de réservation, etc.).
+
+    L'entité `sensor.<logement>_alertes` compte les alertes du logement. Le
+    blueprint alerte sur une **hausse du nombre**, pas sur un niveau absolu :
+    une alerte déjà connue ne renotifie pas à chaque rafraîchissement, et une
+    alerte qui disparaît ne déclenche rien.
+
+    Aucune action n'est exécutée sur les équipements : c'est une alerte.
+  domain: automation
+  author: "LCD"
+  homeassistant:
+    min_version: "2026.11.0"
+  source_url: https://github.com/jul-ienfr/lcd-ha-marketplace/blob/main/blueprints/automation/lcd/alerte_logement.yaml
+  input:
+    capteur_alertes:
+      name: "Capteur d'alertes du logement"
+      description: "Le sensor « alertes » créé par l'intégration LCD."
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+    notify_action:
+      name: "Action de notification"
+      default: persistent_notification.create
+      selector:
+        text:
+    titre:
+      name: "Titre de la notification"
+      default: "Nouvelle alerte LCD"
+      selector:
+        text:
+
+mode: queued
+max: 10
+
+variables:
+  capteur: !input capteur_alertes
+  action_notif: !input notify_action
+  titre_notif: !input titre
+
+triggers:
+  - trigger: state
+    entity_id: !input capteur_alertes
+
+conditions:
+  # Une valeur inconnue au démarrage de HA n'est pas une nouvelle alerte :
+  # sans cette garde, chaque redémarrage rejouerait toutes les alertes.
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none
+         and trigger.to_state is not none
+         and trigger.from_state.state not in ['unknown', 'unavailable']
+         and trigger.to_state.state not in ['unknown', 'unavailable']
+         and (trigger.to_state.state | int(-1)) > (trigger.from_state.state | int(-1)) }}
+
+actions:
+  - action: "{{ action_notif }}"
+    data:
+      title: "{{ titre_notif }}"
+      message: >-
+        {{ state_attr(capteur, 'logement_id') or capteur }} : passage de
+        {{ trigger.from_state.state }} à {{ trigger.to_state.state }} alerte(s).
+        {{ (state_attr(capteur, 'alertes_detail') or []) | join(' · ') }}
+    continue_on_error: true

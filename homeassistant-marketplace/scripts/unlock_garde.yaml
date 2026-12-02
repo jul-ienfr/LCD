@@ -1,0 +1,164 @@
+# homeassistant-marketplace/scripts/unlock_garde.yaml
+#
+# Script de garde d'ouverture — À INSTALLER DANS /config/scripts/ DE LA BOX.
+# Ce fichier n'est pas un blueprint : c'est le script que `lcd.ouvrir_porte`
+# appelle par son nom (`script_cible`). Il doit exister sous le nom exact
+# déclaré dans le modèle v2 (table `portes.script_cible`).
+#
+# POURQUOI CE FICHIER EXISTE
+# L'intégration LCD ne presse jamais un bouton Ring directement (R8). Elle
+# appelle un script, et c'est ce script qui porte la garde : confirmation,
+# kill-switch, cooldown, fenêtre horaire. La garde vit ici, pas dans LCD — la
+# dupliquer créerait deux vérités qui divergeraient.
+#
+# CE QU'IL FAUT ADAPTER SUR LA BOX
+#   - `entite_bouton` : le bouton Ring/Shelly réel (`button.intercom_hall`).
+#     C'est le SEUL endroit du projet où un entity_id d'appareil apparaît, et
+#     il est dans la configuration de la box, pas dans le code LCD ni dans v2
+#     (invariant I7 / SC-004).
+#   - `entite_kill_switch` : interrupteur d'exploitation de l'ouverture.
+#   - `cooldown_s` : cadence minimale entre deux ouvertures.
+#   - `fenetre_debut` / `fenetre_fin` : plage horaire autorisée.
+#
+# POURQUOI IL RETOURNE UN VERDICT AU LIEU DE LEVER UNE ERREUR
+# Mesuré dans Home Assistant : un script top-level qui fait `stop: error: true`
+# voit son `_AbortScript` AVALÉ par `helpers/script.py` (« Let the _AbortScript
+# bubble up if this is a sub-script »). L'appelant reçoit `None`, exactement
+# comme pour un succès. Un service qui se fierait à l'exception annoncerait
+# donc « porte ouverte » sur un refus — le pire des mensonges pour une serrure.
+#
+# La forme correcte est celle du contrat : chaque issue fait `stop` avec
+# `response_variable`, et le service lit le verdict. Sortie fermée :
+#   {"ok": true}                      → ouverture exécutée
+#   {"ok": false, "reason": "..."}    → refus, motif du vocabulaire v2
+# `reason` ∈ {confirmation_requise, cooldown_active, garde_refusee}.
+#
+# PRINCIPE : FERMER PAR DÉFAUT
+# Chaque garde doit être explicitement satisfaite. Une entité absente, un état
+# `unknown`/`unavailable`, un champ oublié : on refuse. Un garde qui s'ouvre par
+# accident est pire qu'un garde qui refuse par accident : le premier ouvre une
+# porte, le second se remarque tout de suite.
+
+unlock_garde:
+  alias: "LCD — ouverture gardée d'une porte"
+  description: >
+    Ouvre une porte après contrôle de la confirmation, du kill-switch, de la
+    fenêtre horaire et du cooldown. Appelé par `lcd.ouvrir_porte` uniquement.
+  # `error` et non `silent` : un second appel concurrent doit être REFUSÉ et
+  # remonté, pas ignoré. Avec `silent`, le service croirait à une ouverture.
+  mode: single
+  max_exceeded: error
+  fields:
+    porte:
+      description: Code de la porte (ex. `hall`)
+      example: hall
+      required: true
+      selector:
+        text:
+    logement:
+      description: Logement demandeur (traçabilité)
+      example: log1
+      required: false
+      selector:
+        text:
+    source:
+      description: Origine de la demande
+      example: manuel
+      required: false
+      selector:
+        select:
+          options: [manuel, automation]
+    actor:
+      description: Qui demande l'ouverture
+      example: personne_02
+      required: false
+      selector:
+        text:
+    confirme:
+      description: Confirmation explicite. Doit valoir true.
+      example: true
+      required: true
+      selector:
+        boolean:
+  variables:
+    # --- À ADAPTER SUR LA BOX -------------------------------------------
+    entite_bouton: "button.intercom_hall"
+    entite_kill_switch: "input_boolean.lcd_ouverture_activee"
+    cooldown_s: 30
+    fenetre_debut: "07:00:00"
+    fenetre_fin: "22:00:00"
+    # --------------------------------------------------------------------
+    maintenant: "{{ now().timestamp() }}"
+    heure: "{{ now().strftime('%H:%M:%S') }}"
+    derniere: >-
+      {{ state_attr('script.unlock_garde', 'last_triggered') }}
+  sequence:
+    # 1. Confirmation explicite — la première garde, et la seule qu'on ne peut
+    #    pas déléguer : un appel direct au script doit aussi la respecter.
+    - if:
+        - condition: template
+          value_template: >-
+            {{ not (confirme is boolean and confirme)
+               or (porte | default('')) | trim == '' }}
+      then:
+        - variables:
+            verdict: { ok: false, reason: confirmation_requise }
+        - stop: confirmation
+          response_variable: verdict
+
+    # 2. Kill-switch — FERMÉ PAR DÉFAUT. L'entité doit exister ET valoir `on`.
+    #    `is_state` renvoie false si l'entité est absente ou unavailable, donc
+    #    un kill-switch non installé bloque l'ouverture au lieu de l'autoriser.
+    - if:
+        - condition: template
+          value_template: "{{ not is_state(entite_kill_switch, 'on') }}"
+      then:
+        - variables:
+            verdict: { ok: false, reason: garde_refusee }
+        - stop: disabled
+          response_variable: verdict
+
+    # 3. Fenêtre horaire.
+    - if:
+        - condition: template
+          value_template: "{{ not (fenetre_debut <= heure <= fenetre_fin) }}"
+      then:
+        - variables:
+            verdict: { ok: false, reason: garde_refusee }
+        - stop: outside_schedule
+          response_variable: verdict
+
+    # 4. Cooldown. Approximation honnête tant que RING T101 n'est pas fait :
+    #    le cooldown est porté par le script, donc global, pas par porte
+    #    (specs/007-intercom-ring-lcd/data-model.md §8).
+    - if:
+        - condition: template
+          value_template: >-
+            {{ derniere is not none
+               and (maintenant - as_timestamp(derniere)) < cooldown_s }}
+      then:
+        - variables:
+            verdict: { ok: false, reason: cooldown_active }
+        - stop: cooldown
+          response_variable: verdict
+
+    # 5. Ouverture réelle. Un échec de presse ne doit pas être avalé.
+    - action: button.press
+      target:
+        entity_id: "{{ entite_bouton }}"
+      continue_on_error: false
+
+    # 6. Trace locale (le journal LCD côté v2 est écrit par le service).
+    - action: logbook.log
+      data:
+        name: "LCD ouverture"
+        message: >-
+          Porte {{ porte }} ouverte (logement={{ logement | default('-') }},
+          source={{ source | default('manuel') }}, actor={{ actor | default('-') }})
+        entity_id: "{{ entite_bouton }}"
+
+    # 7. Verdict de succès — TOUJOURS retourné, jamais implicite.
+    - variables:
+        verdict: { ok: true }
+    - stop: ouverture_executee
+      response_variable: verdict

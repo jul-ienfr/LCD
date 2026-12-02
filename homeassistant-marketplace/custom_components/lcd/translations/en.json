@@ -1,0 +1,138 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Passerelle parc LCD",
+        "description": "Adresse de la passerelle parc LCD (`custom/passerelle-parc`, port 8443). Accessible depuis la box en LAN ou en WireGuard — jamais par Internet.",
+        "data": {
+          "base_url": "Adresse de la passerelle",
+          "token": "Jeton d'accès (facultatif)",
+          "verify_ssl": "Vérifier le certificat TLS"
+        },
+        "data_description": {
+          "base_url": "Ex. `https://parc.exemple.fr` ou `http://10.99.0.1:8443`.",
+          "token": "Laissez vide tant que la passerelle n'exige pas d'authentification machine.",
+          "verify_ssl": "À décocher uniquement pour un certificat auto-signé de test."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Ré-authentification",
+        "description": "La passerelle a refusé le jeton enregistré. Saisissez-en un nouveau.",
+        "data": {
+          "token": "Jeton d'accès"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Passerelle injoignable. Vérifiez l'adresse, le port et le réseau WireGuard.",
+      "auth": "Jeton refusé par la passerelle.",
+      "not_ready": "La passerelle répond mais n'est pas prête : `boxes.yaml` vide ou sans endpoints.",
+      "url_vide": "L'adresse ne peut pas être vide.",
+      "unknown": "Erreur inattendue, voir le journal."
+    },
+    "abort": {
+      "already_configured": "Cette passerelle est déjà configurée.",
+      "reauth_successful": "Ré-authentification réussie."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options LCD",
+        "data": {
+          "scan_interval": "Intervalle de rafraîchissement (secondes)",
+          "verify_ssl": "Vérifier le certificat TLS",
+          "qui": "Compte humain pour les écritures",
+          "site_code": "Code du site (pour les événements de porte)",
+          "webhook_url": "URL du webhook v2 (événements de porte)",
+          "webhook_secret": "Secret de signature du webhook"
+        },
+        "data_description": {
+          "scan_interval": "Entre 60 et 3600. La passerelle a son propre cache de 90 s : inutile de descendre plus bas.",
+          "qui": "Identifiant d'une personne de `custom/acces.yaml` (ex. `personne_02`). Obligatoire pour utiliser les boutons d'action : la passerelle refuse les comptes machine.",
+          "site_code": "Le code du site tel que déclaré dans v2 (table `sites`), ex. `site_santa_severa`. Nécessaire pour que l'ouverture d'une porte soit rattachée au bon site.",
+          "webhook_url": "Ex. `https://api.exemple.fr/api/ha/evenements`. Vide = aucun événement envoyé (la porte s'ouvre quand même, mais v2 n'en garde pas de trace).",
+          "webhook_secret": "Le même `HA_WEBHOOK_SECRET` que côté v2. Il signe chaque événement en HMAC-SHA256."
+        }
+      }
+    }
+  },
+  "services": {
+    "ouvrir_porte": {
+      "name": "Ouvrir une porte",
+      "description": "Exécute le script de garde d'une porte, puis envoie un événement signé à v2. Ne décide pas de l'autorisation : celle-ci est tranchée par v2 avant l'appel.",
+      "fields": {
+        "porte": {
+          "name": "Porte",
+          "description": "Code de la porte, ex. `hall`."
+        },
+        "script_cible": {
+          "name": "Script de garde",
+          "description": "Nom du script HA à appeler, ex. `unlock_garde`. Jamais un entity_id."
+        },
+        "logement_id": {
+          "name": "Logement",
+          "description": "Logement demandeur, pour la traçabilité."
+        },
+        "actor": {
+          "name": "Auteur",
+          "description": "Qui demande l'ouverture."
+        },
+        "source": {
+          "name": "Origine",
+          "description": "`manuel` ou `automation`."
+        },
+        "confirme": {
+          "name": "Confirmation",
+          "description": "Doit valoir `true`. Absent ou `false` : l'ouverture est refusée et tracée."
+        }
+      }
+    },
+    "evenement_porte": {
+      "name": "Signaler un événement de porte",
+      "description": "Envoie à v2 un événement d'ouverture survenu côté box (ouverture faite hors LCD).",
+      "fields": {
+        "porte": {
+          "name": "Porte",
+          "description": "Code de la porte."
+        },
+        "logement_id": {
+          "name": "Logement",
+          "description": "Logement concerné, si connu."
+        },
+        "outcome": {
+          "name": "Résultat",
+          "description": "`performed`, `refused` ou `failed`."
+        },
+        "reason": {
+          "name": "Motif",
+          "description": "Motif fermé (ex. `cooldown_active`), vide si exécuté."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "alertes": {
+        "name": "Alertes"
+      },
+      "occupation": {
+        "name": "Occupation"
+      },
+      "age_donnees": {
+        "name": "Âge des données"
+      },
+      "prix_direct": {
+        "name": "Prix direct"
+      }
+    },
+    "binary_sensor": {
+      "box_injoignable": {
+        "name": "Box injoignable"
+      },
+      "copro_verifiee": {
+        "name": "Copro vérifiée"
+      }
+    }
+  }
+}

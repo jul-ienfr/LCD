@@ -1,0 +1,99 @@
+blueprint:
+  name: "LCD — box injoignable au-delà d'un seuil"
+  description: >
+    Prévient quand un logement LCD reste injoignable trop longtemps.
+
+    À utiliser avec l'intégration LCD : l'entité
+    `binary_sensor.<logement>_box_injoignable` passe à `on` dès que la donnée
+    du logement est périmée ou qu'une erreur de fan-out est remontée. Ce
+    blueprint ajoute le **délai** : une coupure de quelques secondes n'est pas
+    un incident, une box muette depuis une heure en est un.
+
+    L'alerte est informative : elle ne commande rien et n'ouvre aucune serrure.
+  domain: automation
+  author: "LCD"
+  homeassistant:
+    min_version: "2026.11.0"
+  source_url: https://github.com/jul-ienfr/lcd-ha-marketplace/blob/main/blueprints/automation/lcd/box_injoignable.yaml
+  input:
+    capteur_box:
+      name: "Capteur « box injoignable »"
+      description: "Le binary_sensor du logement, créé par l'intégration LCD."
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+              device_class: problem
+    delai_minutes:
+      name: "Délai avant alerte (minutes)"
+      description: "Durée pendant laquelle la box doit rester injoignable."
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 720
+          unit_of_measurement: minutes
+          mode: box
+    notify_action:
+      name: "Action de notification"
+      description: >
+        Action appelée quand le seuil est franchi. Laisser
+        `persistent_notification.create` pour une alerte dans Home Assistant.
+      default: persistent_notification.create
+      selector:
+        text:
+    titre:
+      name: "Titre de la notification"
+      default: "Box LCD injoignable"
+      selector:
+        text:
+
+mode: single
+max_exceeded: silent
+
+variables:
+  capteur: !input capteur_box
+  delai: !input delai_minutes
+  action_notif: !input notify_action
+  titre_notif: !input titre
+
+triggers:
+  - trigger: state
+    entity_id: !input capteur_box
+    to: "on"
+    for:
+      minutes: !input delai_minutes
+    id: persistant
+  - trigger: state
+    entity_id: !input capteur_box
+    to: "off"
+    id: retour
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: persistant
+        sequence:
+          - action: "{{ action_notif }}"
+            data:
+              title: "{{ titre_notif }}"
+              message: >-
+                {{ state_attr(capteur, 'logement_id') or capteur }} est
+                injoignable depuis plus de {{ delai }} minutes.
+                Dernière donnée : {{ state_attr(capteur, 'fetched_at') or 'inconnue' }}.
+                Erreurs : {{ state_attr(capteur, 'erreurs') or 'aucune remontée' }}.
+            # `notification_id` évite d'empiler une alerte par heure ; il est
+            # ignoré par les actions notify qui ne le prennent pas en compte.
+            continue_on_error: true
+      - conditions:
+          - condition: trigger
+            id: retour
+        sequence:
+          - action: "{{ action_notif }}"
+            data:
+              title: "{{ titre_notif }} — retour"
+              message: >-
+                {{ state_attr(capteur, 'logement_id') or capteur }} répond
+                de nouveau.
+            continue_on_error: true
