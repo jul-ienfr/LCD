@@ -90,6 +90,18 @@ describe("ouvrirPorte — le seul chemin d'ouverture", () => {
       "unlock_front",
       expect.objectContaining({ objet: "log1_ouvrir_hall", porte: "hall" }),
     );
+    // Contrat de `lcd.ouvrir_porte` : il exige `confirme` et `script_cible`,
+    // et refuse un appel sans confirmation. Sans ces deux champs, toute
+    // ouverture serait refusée côté HA.
+    expect(b.executer).toHaveBeenCalledWith(
+      "box-sud",
+      "unlock_front",
+      expect.objectContaining({
+        confirme: true,
+        script_cible: "unlock_front",
+        logement_id: "log1",
+      }),
+    );
     expect(journal.entrees).toHaveLength(1);
     expect(journal.entrees[0]!).toMatchObject({
       outcome: "performed",
