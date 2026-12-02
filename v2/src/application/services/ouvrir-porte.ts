@@ -120,9 +120,20 @@ export function creerOuvrirPorte(deps: DependancesOuverture) {
     //      `scriptCible` est un nom logique, jamais un entity_id.
     try {
       // 5. Appel. Pas de réessai : voir l'en-tête.
+      //
+      // Payload au format attendu par `lcd.ouvrir_porte` (intégration
+      // `homeassistant-marketplace`) : c'est ce service qui exécute le script
+      // de garde ET pousse l'événement signé vers `/api/ha/evenements`. Il
+      // porte les deux noms, `logement_id`/`confirme` (service) et
+      // `logement`/`confirmed` (script), pour rester compatible avec un
+      // `scriptCible` pointant directement le script de garde.
       await deps.box.executer(resolue.site.boxId, resolue.porte.scriptCible, {
         porte: resolue.porte.code,
+        logement_id: logementCode,
         logement: logementCode,
+        script_cible: resolue.porte.scriptCible,
+        confirme: true,
+        confirmed: true,
         objet: logementCode
           ? objetLogique(logementCode, resolue.porte.code)
           : null,
