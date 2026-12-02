@@ -285,6 +285,14 @@ const NAVIGATION_BRUT: NavigationStaff = {
               roles: ["super_admin", "admin"],
             },
             {
+              // Spec 007 : appairage logement → box → intercom → porte, et
+              // ouverture. Un hôte y accède pour ouvrir sa porte ; seul un
+              // admin déclare le matériel.
+              href: "/hote/portes",
+              cle: "portes",
+              roles: ["super_admin", "admin", "hote"],
+            },
+            {
               href: "/hote/audit",
               cle: "audit",
               roles: ["super_admin", "admin"],
