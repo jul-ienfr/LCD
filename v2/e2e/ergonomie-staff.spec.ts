@@ -17,8 +17,8 @@ async function connexion(page: Page) {
     if (reponse && reponse.status() < 500) break;
     await page.waitForTimeout(1000);
   }
-  await expect(page.locator('input[type="email"]')).toBeVisible();
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await expect(page.locator('input[name="email"][autocomplete="username"]')).toBeVisible();
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);

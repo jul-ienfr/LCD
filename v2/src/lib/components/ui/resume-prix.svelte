@@ -7,7 +7,7 @@
    * `Intl.NumberFormat` (devise et séparateurs de la langue), à partir de
    * centimes entiers — jamais de flottant, jamais de calcul dans le navigateur.
    */
-  import type { Langue } from "@/lib/i18n";
+  import type { LanguePublique } from "@/domain/page-publique";
 
   let {
     nuits,
@@ -33,19 +33,20 @@
     inclusions?: string[];
     /** Code ISO 4217 de la devise. */
     devise?: string;
-    langue?: Langue;
+    langue?: LanguePublique;
   } = $props();
 
-  const LOCALES: Record<Langue, string> = {
+  const LOCALES: Record<LanguePublique, string> = {
     fr: "fr-FR",
     en: "en-GB",
     es: "es-ES",
     it: "it-IT",
     de: "de-DE",
+    nl: "nl-NL",
   };
 
   const LIBELLES: Record<
-    Langue,
+    LanguePublique,
     {
       nuits: (n: number) => string;
       voyageurs: (n: number) => string;
@@ -100,6 +101,15 @@
       total: "Gesamt",
       inclus: "Im Preis enthalten",
       devis: "Richtwert, vor der Zahlung bestätigt.",
+    },
+    nl: {
+      nuits: (n) => (n > 1 ? "Nachten" : "Nacht"),
+      voyageurs: (n) => (n > 1 ? "Gasten" : "Gast"),
+      prixNuit: "Prijs per nacht",
+      taxe: "Toeristenbelasting",
+      total: "Totaal",
+      inclus: "Inbegrepen in de prijs",
+      devis: "Indicatief bedrag, bevestigd vóór betaling.",
     },
   };
 

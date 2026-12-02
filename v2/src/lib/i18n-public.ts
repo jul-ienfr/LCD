@@ -1,10 +1,16 @@
 import { LANGUES, type Langue } from "./i18n";
+import {
+  LANGUES_PUBLIQUES,
+  type LanguePublique,
+} from "@/domain/page-publique";
 
 export type { Langue } from "./i18n";
+export type { LanguePublique } from "@/domain/page-publique";
+export { LANGUES_PUBLIQUES } from "@/domain/page-publique";
 
 /**
  * Dictionnaire des surfaces publiques (vitrine, réservation, aide).
- * Toute nouvelle clé doit être présente dans les cinq langues : le test
+ * Toute nouvelle clé doit être présente dans les six langues publiées : le test
  * `tests/ergonomie/i18n-public.test.ts` échoue sinon.
  */
 export interface TraductionsPubliques {
@@ -133,19 +139,53 @@ const DE: TraductionsPubliques = {
   notifRegion: "Aktionsbenachrichtigungen",
 };
 
-const DICTIONNAIRES: Record<Langue, TraductionsPubliques> = {
+const NL: TraductionsPubliques = {
+  allerAuContenu: "Naar de inhoud",
+  ouvrirMenu: "Menu openen",
+  fermerMenu: "Menu sluiten",
+  navigationPrincipale: "Hoofdnavigatie",
+  sejours: "Verblijven",
+  aide: "Hulp",
+  proprietaires: "Eigenaars",
+  seConnecter: "Inloggen",
+  reserver: "Boeken",
+  accueil: "Home",
+  mentionsLegales: "Juridische informatie",
+  langue: "Taal",
+  choisirLangue: "Taal kiezen",
+  doublon: "Verzending al geregistreerd: het duplicaat is genegeerd.",
+  notifSucces: "Actie opgeslagen.",
+  notifEchec: "De actie is niet gelukt. Corrigeer de gemarkeerde velden en probeer het opnieuw.",
+  notifFermer: "Melding sluiten",
+  notifRegion: "Actiemeldingen",
+};
+
+const DICTIONNAIRES: Record<LanguePublique, TraductionsPubliques> = {
   fr: FR,
   en: EN,
   es: ES,
   it: IT,
   de: DE,
+  nl: NL,
 };
 
-export const estLangue = (valeur: string | null | undefined): valeur is Langue =>
-  typeof valeur === "string" && LANGUES.includes(valeur as Langue);
+/**
+ * Langue servie par une surface publique : les six langues publiées (dont le
+ * néerlandais), jamais les cinq de l'espace staff. Un code inconnu est refusé
+ * ici, et `traductionsPubliques` replie alors sur le français.
+ */
+export const estLangue = (
+  valeur: string | null | undefined,
+): valeur is LanguePublique =>
+  typeof valeur === "string" &&
+  (LANGUES_PUBLIQUES as readonly string[]).includes(valeur);
+
+/** Vrai si le code est une langue staff (espace hôte, prestataire). */
+export const estLangueStaff = (
+  valeur: string | null | undefined,
+): valeur is Langue =>
+  typeof valeur === "string" && (LANGUES as readonly string[]).includes(valeur);
 
 export const traductionsPubliques = (
   langue: string | null | undefined,
 ): TraductionsPubliques => DICTIONNAIRES[estLangue(langue) ? langue : "fr"];
-
-export const LANGUES_PUBLIQUES = LANGUES;

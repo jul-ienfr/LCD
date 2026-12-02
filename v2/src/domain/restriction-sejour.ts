@@ -28,6 +28,8 @@ export function datesPlage(
   const debutMs = Date.parse(`${debut}T00:00:00.000Z`);
   const finMs = Date.parse(`${fin}T00:00:00.000Z`);
   const nombreJours = Math.round((finMs - debutMs) / JOUR_MS) + 1;
+  // Le plafond est vérifié avant la boucle : une plage trop longue est
+  // refusée sans construire un tableau de dizaines de milliers de dates.
   if (nombreJours > PLAGE_JOURS_MAX) {
     throw new ErreurMetier(
       "RESTRICTION_SEJOUR_INVALIDE",
@@ -35,11 +37,7 @@ export function datesPlage(
     );
   }
   const filtres = new Set(joursSemaine);
-  if (
-    [...filtres].some(
-      (jour) => !Number.isInteger(jour) || jour < 1 || jour > 7,
-    )
-  ) {
+  if ([...filtres].some((jour) => !Number.isInteger(jour) || jour < 1 || jour > 7)) {
     throw new ErreurMetier(
       "RESTRICTION_SEJOUR_INVALIDE",
       "Les jours de semaine sont invalides.",
@@ -133,11 +131,9 @@ function nuitsValides(
   libelle: string,
 ): number | null {
   if (valeur === null) return null;
-  if (
-    !Number.isInteger(valeur) ||
-    valeur < 1 ||
-    valeur > SEJOUR_NUITS_MAX
-  ) {
+  // `Number.isInteger` est nécessaire : 1,5 nuit est refusé même s'il tombe
+  // dans les bornes.
+  if (!Number.isInteger(valeur) || valeur < 1 || valeur > SEJOUR_NUITS_MAX) {
     throw new ErreurMetier(
       "RESTRICTION_SEJOUR_INVALIDE",
       `${libelle} doit être comprise entre 1 et ${SEJOUR_NUITS_MAX} nuits.`,

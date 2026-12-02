@@ -1,11 +1,11 @@
-import type { Langue } from "@/lib/i18n";
+import type { LanguePublique } from "@/domain/page-publique";
 
 /**
  * Dictionnaire du retour qualitatif (`/retour`, tâche T094 du plan 004).
  *
  * Contrat :
- * - les cinq langues de `LANGUES` sont présentes avec exactement les mêmes
- *   clés et aucune valeur vide ;
+ * - les six langues de `LANGUES_PUBLIQUES` sont présentes avec exactement les
+ *   mêmes clés et aucune valeur vide ;
  * - aucun texte libre n'est collecté : seules des listes fermées sont
  *   proposées, donc aucune donnée personnelle ne peut être saisie ;
  * - le repli se fait sur le français pour toute langue inconnue.
@@ -38,7 +38,7 @@ export interface TraductionsRetour {
   erreurNoteBornes: string;
 }
 
-const PARCOURS: Record<Langue, Record<string, string>> = {
+const PARCOURS: Record<LanguePublique, Record<string, string>> = {
   fr: {
     "P-RESA": "Réserver un séjour",
     "P-SEJOUR": "Consulter mon séjour",
@@ -79,9 +79,17 @@ const PARCOURS: Record<Langue, Record<string, string>> = {
     "P-RECHERCHE": "Im Gastgeberbereich suchen",
     "P-PRESTA": "Auftrag für Dienstleister",
   },
+  nl: {
+    "P-RESA": "Een verblijf boeken",
+    "P-SEJOUR": "Mijn verblijf bekijken",
+    "P-INCIDENT": "Een incident melden",
+    "P-HOTE-5": "Taken in de eigenaarsruimte",
+    "P-RECHERCHE": "Zoeken in de eigenaarsruimte",
+    "P-PRESTA": "Opdracht voor een dienstverlener",
+  },
 };
 
-const OBSTACLES: Record<Langue, Record<string, string>> = {
+const OBSTACLES: Record<LanguePublique, Record<string, string>> = {
   fr: {
     information_introuvable: "Je n'ai pas trouvé l'information",
     formulaire_long: "Le formulaire était trop long",
@@ -127,9 +135,18 @@ const OBSTACLES: Record<Langue, Record<string, string>> = {
     lenteur: "Es war zu langsam",
     autre: "Andere Schwierigkeit",
   },
+  nl: {
+    information_introuvable: "Ik vond de informatie niet",
+    formulaire_long: "Het formulier was te lang",
+    affichage: "Weergaveprobleem op mijn scherm",
+    langue: "De taal was niet geschikt",
+    erreur_bloquante: "Een fout hield me tegen",
+    lenteur: "Het was te traag",
+    autre: "Andere moeilijkheid",
+  },
 };
 
-const DICTIONNAIRES: Record<Langue, TraductionsRetour> = {
+const DICTIONNAIRES: Record<LanguePublique, TraductionsRetour> = {
   fr: {
     titre: "Votre avis sur votre parcours",
     intro:
@@ -280,13 +297,49 @@ const DICTIONNAIRES: Record<Langue, TraductionsRetour> = {
     erreurNote: "Wählen Sie eine Bewertung zwischen 1 und 7.",
     erreurNoteBornes: "Die Bewertung muss eine ganze Zahl zwischen 1 und 7 sein.",
   },
+  nl: {
+    titre: "Uw mening over uw parcours",
+    intro:
+      "Vertel ons in een paar klikken hoe uw ervaring was. Alleen het parcours en de score zijn verplicht.",
+    sansPii:
+      "Er worden geen persoonsgegevens gevraagd of opgeslagen: alleen gesloten keuzes, anoniem.",
+    parcours: "Betrokken parcours",
+    choisirParcours: "Kies het parcours",
+    note: "Algemene eenvoud",
+    noteAide:
+      "1 = zeer moeilijk, 7 = zeer eenvoudig. Het is dezelfde schaal die het team gebruikt voor kwaliteit.",
+    noteBasse: "1 · zeer moeilijk",
+    noteHaute: "7 · zeer eenvoudig",
+    obstacles: "Wat hinderde u?",
+    obstaclesAide: "Meerdere keuzes mogelijk, geen enkele verplicht.",
+    support: "Op welk toestel?",
+    supportTelephone: "Telefoon",
+    supportTablette: "Tablet",
+    supportOrdinateur: "Computer",
+    supportNon: "Ik geef liever geen antwoord",
+    envoyer: "Mijn mening versturen",
+    retourAide: "Terug naar de hulp",
+    merci: "Bedankt, uw mening is opgeslagen.",
+    merciTexte:
+      "Ze is anoniem en dient alleen om de schermen te verbeteren. Er wordt niets meer gevraagd.",
+    erreurParcours: "Kies het betrokken parcours.",
+    erreurParcoursInconnu: "Dit parcours is niet bekend.",
+    erreurNote: "Kies een score tussen 1 en 7.",
+    erreurNoteBornes: "De score moet een geheel getal tussen 1 en 7 zijn.",
+  },
 };
 
-export function libelleParcoursRetour(langue: Langue, id: string): string {
+export function libelleParcoursRetour(
+  langue: LanguePublique,
+  id: string,
+): string {
   return PARCOURS[langue]?.[id] ?? PARCOURS.fr[id] ?? id;
 }
 
-export function libelleObstacleRetour(langue: Langue, id: string): string {
+export function libelleObstacleRetour(
+  langue: LanguePublique,
+  id: string,
+): string {
   return OBSTACLES[langue]?.[id] ?? OBSTACLES.fr[id] ?? id;
 }
 

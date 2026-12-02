@@ -35,7 +35,7 @@ test.describe("assistant contextualisé par un fil", () => {
   test("génère un brouillon dans le fil avec audit et coût", async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto("/login");
-    await page.fill('input[type="email"]', ADMIN_EMAIL);
+    await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
     await page.fill('input[type="password"]', ADMIN_PASSWORD);
     await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page).toHaveURL(/\/hote$/);

@@ -14,7 +14,7 @@ test("accès : registre nominatif, session courante protégée et révocation", 
   test.setTimeout(60_000);
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -30,7 +30,7 @@ test("accès : registre nominatif, session courante protégée et révocation", 
   const contexteHote = await browser.newContext();
   const pageHote = await contexteHote.newPage();
   await pageHote.goto("/login");
-  await pageHote.fill('input[type="email"]', emailHote);
+  await pageHote.fill('input[name="email"][autocomplete="username"]', emailHote);
   await pageHote.fill('input[type="password"]', motDePasse);
   await pageHote.getByRole("button", { name: "Se connecter" }).click();
   await expect(pageHote).toHaveURL(/\/hote$/);

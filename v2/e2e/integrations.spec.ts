@@ -10,7 +10,7 @@ test("intégrations : créer, valider et supprimer un webhook", async ({
   const libelle = `HA E2E ${suffix}`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -37,7 +37,10 @@ test("intégrations : créer, valider et supprimer un webhook", async ({
   ).toBeVisible();
 
   // Suppression.
+  // FR-039 : lien de confirmation, puis second geste explicite.
   const ligneASupprimer = page.locator("li").filter({ hasText: libelle }).first();
-  await ligneASupprimer.getByRole("button", { name: "Supprimer" }).click();
+  await ligneASupprimer.getByRole("link", { name: "Supprimer" }).click();
+  await expect(page.getByText("Confirmation requise")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(page.getByText(libelle)).toHaveCount(0);
 });

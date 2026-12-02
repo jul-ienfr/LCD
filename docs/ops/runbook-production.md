@@ -335,6 +335,26 @@ Restauration réelle :
 **RPO 24 h, RTO 30 min.** Si la restauration dépasse 30 min, corriger la
 procédure avant la bascule.
 
+### Emporter la configuration d'un espace (FR-059)
+
+Le dump sauvegarde **tout** et se restaure sur une installation vierge. Pour
+transporter les **réglages** d'un espace d'une machine à l'autre (recette,
+nouvelle installation, second espace), utiliser le fichier de configuration :
+
+1. `/hote/reglages-groupe/configuration` → « Télécharger la configuration »
+   (ou `GET /api/exports/configuration` avec une session `admin`) ;
+2. sur la cible, même écran → choisir le fichier → « Prévisualiser l'import » :
+   la réponse liste ce qui serait créé, modifié, inchangé, et si la fiscalité
+   change — **rien n'est écrit** ;
+3. « Appliquer la configuration » : transaction unique, tracée dans le journal
+   d'audit (`configuration.importer`).
+
+Le fichier ne contient ni identifiant de base, ni donnée personnelle, ni
+secret (voir `v2/BACKUPS.md` § « Données ou configuration »). Il reste
+relisible : le format et sa version sont dans le fichier (`lcd-configuration`
+v1), et un fichier d'une version plus récente est refusé plutôt que
+partiellement appliqué.
+
 ## 10. Déploiement courant et rollback
 
 Le script `deployer.sh` enchaîne verrou, sauvegarde, build, migrations,

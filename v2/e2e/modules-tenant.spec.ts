@@ -84,7 +84,7 @@ test("un module se ferme et se rouvre par espace, sans redéploiement", async ({
   try {
     // --- Super-admin : création de l'espace (FR-018) ------------------------
     await page.goto("/login");
-    await page.fill('input[type="email"]', email);
+    await page.fill('input[name="email"][autocomplete="username"]', email);
     await page.fill('input[type="password"]', motDePasse);
     await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page).toHaveURL(/\/hote/);
@@ -115,7 +115,7 @@ test("un module se ferme et se rouvre par espace, sans redéploiement", async ({
     const contexte = await browser.newContext();
     const pageAdmin = await contexte.newPage();
     await pageAdmin.goto("/login");
-    await pageAdmin.fill('input[type="email"]', adminEmail);
+    await pageAdmin.fill('input[name="email"][autocomplete="username"]', adminEmail);
     await pageAdmin.fill('input[type="password"]', adminMotDePasse);
     await pageAdmin.getByRole("button", { name: "Se connecter" }).click();
     await expect(pageAdmin).toHaveURL(/\/hote$/);

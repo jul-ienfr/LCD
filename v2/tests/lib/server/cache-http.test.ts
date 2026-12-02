@@ -28,25 +28,35 @@ const contexte = (
 });
 
 describe("cache des pages SSR publiques (FR-028)", () => {
-  it("accueil anonyme : cache public court, navigateur et CDN", () => {
+  it("accueil anonyme : cache CDN, navigateur toujours revalidé", () => {
     const entete = enteteCacheHtml(contexte());
-    expect(entete).toBe(
-      "public, max-age=60, s-maxage=300, stale-while-revalidate=86400",
-    );
+    expect(entete).toBe("public, max-age=0, s-maxage=300, must-revalidate");
     expect(cachePublic(entete)).toBe(true);
   });
 
   it("site publié : même politique que l'accueil", () => {
-    expect(
-      enteteCacheHtml(contexte({ chemin: "/site/maison-aurea" })),
-    ).toContain("public, max-age=60");
+    expect(enteteCacheHtml(contexte({ chemin: "/site/maison-aurea" }))).toBe(
+      "public, max-age=0, s-maxage=300, must-revalidate",
+    );
   });
 
-  it("contenu documentaire : cache public plus long", () => {
+  it("contenu documentaire : cache CDN plus long, jamais figé côté navigateur", () => {
     for (const chemin of ["/aide", "/legales", "/design", "/developpeurs", "/tarifs"]) {
-      expect(enteteCacheHtml(contexte({ chemin }))).toContain(
-        "public, max-age=300, s-maxage=3600",
+      expect(enteteCacheHtml(contexte({ chemin }))).toBe(
+        "public, max-age=0, s-maxage=3600, must-revalidate",
       );
+    }
+  });
+
+  it("ne laisse jamais le navigateur servir une page périmée sans revalider", () => {
+    // Le mode maintenance (FR-017) doit s'appliquer au visiteur suivant, même
+    // s'il est déjà venu : `max-age>0` ou `stale-while-revalidate` le
+    // laisseraient sur une page mise en cache alors que le site est suspendu.
+    for (const chemin of ["/", "/site/maison-aurea", "/aide", "/tarifs"]) {
+      const entete = enteteCacheHtml(contexte({ chemin })) ?? "";
+      expect(entete, chemin).toContain("max-age=0");
+      expect(entete, chemin).toContain("must-revalidate");
+      expect(entete, chemin).not.toContain("stale-while-revalidate");
     }
   });
 

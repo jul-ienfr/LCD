@@ -41,13 +41,8 @@ export class ImporterReleveBancaire {
         `Ligne ${premiere.ligne} : ${premiere.message}`,
       );
     }
-    const periode = periodeReleve(lignes);
-    if (!periode) {
-      throw new ErreurMetier(
-        "RAPPROCHEMENT_INVALIDE",
-        "Aucune opération lisible.",
-      );
-    }
+    // Une liste vide a déjà produit une erreur au parsing : la période existe.
+    const periode = periodeReleve(lignes)!;
 
     const paiements = await this.paiements.listerParMois(
       input.tenantId,

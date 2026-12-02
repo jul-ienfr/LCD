@@ -26,7 +26,6 @@ export interface ResultatParsingIcs {
 
 interface ProprieteIcs {
   nom: string;
-  params: Record<string, string>;
   valeur: string;
 }
 
@@ -74,16 +73,12 @@ function parserPropriete(ligne: string): ProprieteIcs | null {
   if (separateur < 0) return null;
   const gauche = ligne.slice(0, separateur);
   const valeur = ligne.slice(separateur + 1);
-  const [nom, ...parametres] = gauche.split(";");
+  // Les paramètres (`;VALUE=DATE`, `;TZID=…`) ne sont pas exploités : les
+  // formats de date acceptés le sont directement sur la valeur.
+  const [nom] = gauche.split(";");
   if (!nom) return null;
 
-  const params: Record<string, string> = {};
-  for (const parametre of parametres) {
-    const [cle, ...reste] = parametre.split("=");
-    if (cle) params[cle.toUpperCase()] = reste.join("=");
-  }
-
-  return { nom: nom.toUpperCase(), params, valeur };
+  return { nom: nom.toUpperCase(), valeur };
 }
 
 function desechapper(valeur: string): string {
@@ -125,6 +120,11 @@ function dureeEnJours(duree: string): number | null {
   const heures = /^PT(\d+)H$/.exec(duree);
   if (heures) return Math.max(1, Math.ceil(Number(heures[1]) / 24));
   return null;
+}
+
+/** Durée d'un événement sans DTEND : DURATION lisible, sinon un jour. */
+function joursDeDuree(duree: string): number {
+  return dureeEnJours(duree.trim().toUpperCase()) ?? 1;
 }
 
 function estBloque(resume: string, description: string | null): boolean {
@@ -169,9 +169,9 @@ function extraireMontant(description: string | null): number {
     description,
   );
   if (!trouve?.[1]) return 0;
-  const nombre = Number(trouve[1].replace(",", "."));
-  if (!Number.isFinite(nombre) || nombre < 0) return 0;
-  return Math.round(nombre * 100);
+  // La regex n'accepte que chiffres, point et virgule : la valeur est
+  // toujours finie et positive, aucun garde supplémentaire n'est utile.
+  return Math.round(Number(trouve[1].replace(",", ".")) * 100);
 }
 
 function hash32(texte: string): string {
@@ -209,13 +209,14 @@ function construireEvenement(
   if (!debutDate) return null;
 
   const finBrute = valeur("DTEND");
-  let finDate = finBrute ? dateDepuisValeur(finBrute) : null;
-  if (!finDate) {
-    const duree = valeur("DURATION");
-    const jours = duree ? dureeEnJours(duree.trim().toUpperCase()) : null;
-    finDate = ajouterJours(debutDate, jours ?? 1);
+  const finDate = finBrute ? dateDepuisValeur(finBrute) : null;
+  // Une fin absente ou illisible est calculée depuis DURATION, sinon un jour.
+  const dureeBrute = valeur("DURATION");
+  let fin = finDate;
+  if (!fin) {
+    fin = ajouterJours(debutDate, dureeBrute ? joursDeDuree(dureeBrute) : 1);
   }
-  if (!finDate || !dateIsoValide(finDate) || finDate <= debutDate) return null;
+  if (!dateIsoValide(fin) || fin <= debutDate) return null;
 
   const resume = desechapper(valeur("SUMMARY") ?? "Import ICS").trim();
   const descriptionBrute = valeur("DESCRIPTION");
@@ -225,14 +226,14 @@ function construireEvenement(
   const bloque = estBloque(resume, description);
   const uid =
     valeur("UID")?.trim() ||
-    `${debutDate}-${finDate}-${hash32(`${resume}-${description ?? ""}`)}`;
+    `${debutDate}-${fin}-${hash32(`${resume}-${description ?? ""}`)}`;
 
   return {
     uid,
     ref: refDepuisUid(uid),
     type: bloque ? "blocage" : "reservation",
     debut: debutDate,
-    fin: finDate,
+    fin,
     resume,
     description,
     clientNom: extraireClient(description, resume, bloque),

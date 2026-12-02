@@ -17,7 +17,7 @@ test("import CSV puis réservation test guidée", async ({ page }) => {
   const nom = `Import ${suffix}`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -76,6 +76,9 @@ test("import CSV puis réservation test guidée", async ({ page }) => {
   await aller(page, "/hote/onboarding/reservation-test");
   await page.waitForLoadState("networkidle");
   const ligneASupprimer = page.locator("li").filter({ hasText: "TEST-" }).first();
-  await ligneASupprimer.getByRole("button", { name: "Annuler" }).click();
+  // FR-039 : lien de confirmation, puis second geste explicite.
+  await ligneASupprimer.getByRole("link", { name: "Annuler" }).click();
+  await expect(page.getByText("Confirmation requise")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(page.getByText("Réservation test annulée.")).toBeVisible();
 });

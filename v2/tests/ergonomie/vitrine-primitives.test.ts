@@ -46,13 +46,14 @@ describe("lien-evitement", () => {
 });
 
 describe("selecteur-langue", () => {
-  it("rend cinq liens GET qui conservent le chemin", () => {
+  it("rend six liens GET qui conservent le chemin", () => {
     const { body } = render(SelecteurLangue, {
       props: { langue: "fr", chemin: "/aide" },
     });
-    expect(occurrences(body, "?lang=")).toBe(5);
+    expect(occurrences(body, "?lang=")).toBe(6);
     expect(body).toContain('href="/aide?lang=fr"');
     expect(body).toContain('href="/aide?lang=de"');
+    expect(body).toContain('href="/aide?lang=nl"');
     expect(body).toContain('hreflang="it"');
   });
 
@@ -60,7 +61,7 @@ describe("selecteur-langue", () => {
     const { body } = render(SelecteurLangue, { props: { langue: "es" } });
     expect(occurrences(body, 'aria-current="true"')).toBe(1);
     expect(occurrences(body, "ui-puce-active")).toBe(1);
-    expect(occurrences(body, "ui-puce")).toBe(5);
+    expect(occurrences(body, "ui-puce")).toBe(6);
     expect(body).toContain('href="?lang=es"');
   });
 

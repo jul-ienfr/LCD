@@ -16,7 +16,7 @@ test("support : ticket propriétaire, réponse et résolution admin", async ({
   const ctxProprio = await browser.newContext();
   const pageProprio = await ctxProprio.newPage();
   await pageProprio.goto("/login");
-  await pageProprio.fill('input[type="email"]', PROPRIO_EMAIL);
+  await pageProprio.fill('input[name="email"][autocomplete="username"]', PROPRIO_EMAIL);
   await pageProprio.fill('input[type="password"]', PROPRIO_PASSWORD);
   await pageProprio.getByRole("button", { name: "Se connecter" }).click();
   await expect(pageProprio).toHaveURL(/\/proprio$/);
@@ -31,7 +31,7 @@ test("support : ticket propriétaire, réponse et résolution admin", async ({
   const ctxAdmin = await browser.newContext();
   const pageAdmin = await ctxAdmin.newPage();
   await pageAdmin.goto("/login");
-  await pageAdmin.fill('input[type="email"]', ADMIN_EMAIL);
+  await pageAdmin.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await pageAdmin.fill('input[type="password"]', ADMIN_PASSWORD);
   await pageAdmin.getByRole("button", { name: "Se connecter" }).click();
   await expect(pageAdmin).toHaveURL(/\/hote$/);
@@ -54,7 +54,7 @@ test("support : ticket propriétaire, réponse et résolution admin", async ({
   await ctxAdmin.clearCookies();
 
   await pageAdmin.goto("/login");
-  await pageAdmin.fill('input[type="email"]', emailHote);
+  await pageAdmin.fill('input[name="email"][autocomplete="username"]', emailHote);
   await pageAdmin.fill('input[type="password"]', motDePasseHote);
   await pageAdmin.getByRole("button", { name: "Se connecter" }).click();
   await expect(pageAdmin).toHaveURL(/\/hote$/);
@@ -68,14 +68,14 @@ test("support : ticket propriétaire, réponse et résolution admin", async ({
   await expect(pageAdmin.getByText("Réponse envoyée.")).toBeVisible();
 
   await pageAdmin.getByRole("button", { name: "Prendre en charge" }).click();
-  await expect(pageAdmin.getByText("en_cours").first()).toBeVisible();
+  await expect(pageAdmin.getByText("En cours").first()).toBeVisible();
   await pageAdmin.getByRole("button", { name: "Marquer résolu" }).click();
-  await expect(pageAdmin.getByText("resolu").first()).toBeVisible();
+  await expect(pageAdmin.getByText("Résolu").first()).toBeVisible();
 
   await pageProprio.reload();
   await pageProprio.getByRole("link", { name: sujet }).first().click();
   await expect(pageProprio.getByText("Nous regardons cela.")).toBeVisible();
-  await expect(pageProprio.getByText("resolu").first()).toBeVisible();
+  await expect(pageProprio.getByText("Résolu").first()).toBeVisible();
 
   await ctxProprio.close();
   await ctxAdmin.close();

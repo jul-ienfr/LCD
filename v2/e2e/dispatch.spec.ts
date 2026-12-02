@@ -18,7 +18,7 @@ test("dispatch : proposition, acceptation prestataire et assignation", async ({
   const aujourdHui = new Date().toISOString().slice(0, 10);
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -94,7 +94,7 @@ test("dispatch : proposition, acceptation prestataire et assignation", async ({
   const contextePresta = await browser.newContext();
   const pagePresta = await contextePresta.newPage();
   await pagePresta.goto("/login");
-  await pagePresta.fill('input[type="email"]', emailPresta);
+  await pagePresta.fill('input[name="email"][autocomplete="username"]', emailPresta);
   await pagePresta.fill('input[type="password"]', motDePasse);
   await pagePresta.getByRole("button", { name: "Se connecter" }).click();
   await expect(pagePresta).toHaveURL(/\/presta$/);

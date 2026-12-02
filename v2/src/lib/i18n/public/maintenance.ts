@@ -1,11 +1,11 @@
-import type { Langue } from "@/lib/i18n";
+import type { LanguePublique } from "@/domain/page-publique";
 
 /**
  * Dictionnaire de la page de maintenance globale (FR-017, spec 006).
  *
  * Contrat (même forme que les autres dictionnaires publics) :
- * - les cinq langues de `LANGUES` sont présentes avec exactement les mêmes
- *   clés et aucune valeur vide (`tests/ergonomie/i18n-maintenance.test.ts`) ;
+ * - les six langues de `LANGUES_PUBLIQUES` sont présentes avec exactement les
+ *   mêmes clés et aucune valeur vide (`tests/ergonomie/i18n-maintenance.test.ts`) ;
  * - `traductionsMaintenance()` replie sur le français pour toute langue
  *   inconnue ;
  * - aucun JavaScript n'est requis : la page est rendue par le serveur, avec
@@ -28,7 +28,7 @@ export interface TraductionsMaintenance {
   lienAide: string;
 }
 
-export const MAINTENANCE: Record<Langue, TraductionsMaintenance> = {
+export const MAINTENANCE: Record<LanguePublique, TraductionsMaintenance> = {
   fr: {
     metaTitre: "Maintenance en cours",
     metaDescription:
@@ -83,6 +83,17 @@ export const MAINTENANCE: Record<Langue, TraductionsMaintenance> = {
       "Wir führen derzeit eine Wartung durch. Ihre Daten und Buchungen sind sicher; die Website ist wieder erreichbar, sobald die Wartung abgeschlossen ist.",
     consigne: "Bitte versuchen Sie es in einigen Minuten erneut.",
     lienAide: "Hilfe ansehen",
+  },
+  nl: {
+    metaTitre: "Onderhoud bezig",
+    metaDescription:
+      "De site is tijdelijk buiten gebruik voor een onderhoudsoperatie.",
+    surtitre: "Onderhoud",
+    titre: "De site is tijdelijk buiten gebruik.",
+    texteDefaut:
+      "We voeren een onderhoudsoperatie uit. Uw gegevens en reserveringen zijn veilig; de site is weer bereikbaar zodra de operatie is afgerond.",
+    consigne: "Probeer het over enkele minuten opnieuw.",
+    lienAide: "Help bekijken",
   },
 };
 

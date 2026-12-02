@@ -955,6 +955,12 @@ samp {
     box-shadow: none;
     border-color: #cccccc;
   }
+
+  /* Les sections repliables doivent être entièrement visibles à l'impression,
+     y compris si l'utilisateur les a refermées avant d'imprimer. */
+  details[data-section-repliable]:not([open]) > :not(summary) {
+    display: block !important;
+  }
 }
 
 /* Mode léger : désactive les effets coûteux pour les appareils modestes. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LANGUES } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
 import { AIDE, traductionsAide } from "@/lib/i18n/public/aide";
 
 /** Chemins de toutes les feuilles : listes dépliées par index, objets par clé. */
@@ -35,20 +35,20 @@ function textes(
 }
 
 describe("dictionnaire de l'aide", () => {
-  it("couvre exactement les cinq langues", () => {
-    expect(Object.keys(AIDE).sort()).toEqual([...LANGUES].sort());
+  it("couvre exactement les six langues", () => {
+    expect(Object.keys(AIDE).sort()).toEqual([...LANGUES_PUBLIQUES].sort());
   });
 
-  it("présente les mêmes clés et la même forme dans les cinq langues", () => {
+  it("présente les mêmes clés et la même forme dans les six langues", () => {
     const reference = forme(AIDE.fr);
     expect(reference.length).toBeGreaterThan(50);
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(forme(AIDE[langue]), langue).toEqual(reference);
     }
   });
 
   it("n'a aucune valeur vide", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       const chaines = textes(AIDE[langue]);
       expect(chaines.length, langue).toBeGreaterThan(50);
       for (const { chemin, texte } of chaines) {
@@ -58,7 +58,7 @@ describe("dictionnaire de l'aide", () => {
   });
 
   it("documente les 7 rôles et les 5 limites, traduits", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(AIDE[langue].roles, langue).toHaveLength(7);
       expect(AIDE[langue].limites, langue).toHaveLength(5);
       expect(AIDE[langue].rolesEntetes, langue).toHaveLength(2);
@@ -69,7 +69,7 @@ describe("dictionnaire de l'aide", () => {
 
   it("conserve les chemins techniques identiques d'une langue à l'autre", () => {
     const chemins = AIDE.fr.espaces.map((ligne) => ligne.chemin);
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(AIDE[langue].espaces.map((ligne) => ligne.chemin), langue).toEqual(
         chemins,
       );
@@ -81,13 +81,13 @@ describe("dictionnaire de l'aide", () => {
   });
 
   it("garde le gabarit {nom} du titre SEO (remplacé par l'identité)", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(AIDE[langue].metaTitre, langue).toContain("{nom}");
     }
   });
 
   it("replie sur le français pour une langue inconnue ou absente", () => {
-    expect(traductionsAide("nl")).toBe(AIDE.fr);
+    expect(traductionsAide("pt")).toBe(AIDE.fr);
     expect(traductionsAide("FR")).toBe(AIDE.fr);
     expect(traductionsAide(null)).toBe(AIDE.fr);
     expect(traductionsAide(undefined)).toBe(AIDE.fr);
@@ -96,7 +96,7 @@ describe("dictionnaire de l'aide", () => {
   });
 
   it("sert la langue demandée quand elle existe", () => {
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(traductionsAide(langue)).toBe(AIDE[langue]);
     }
   });

@@ -183,8 +183,11 @@ describe("application au rendu serveur (FR-043)", () => {
   });
 
   it("lit les préférences tôt et les passe au style et aux notifications", () => {
-    expect(LAYOUT_SERVEUR).toContain("preferencesDepuis(event.cookies)");
-    expect(LAYOUT_SERVEUR).toContain("preferences: { ...preferencesDepuis");
+    expect(LAYOUT_SERVEUR).toContain("preferences: preferencesDepuis(event.cookies)");
+    // FR-015 : la langue de la page vient de `langueRequetePublique` (six
+    // langues publiées) et n'écrase plus la langue staff des préférences.
+    expect(LAYOUT_SERVEUR).toContain("langueRequetePublique(event)");
+    expect(LAYOUT_SERVEUR).not.toContain("preferences: { ...preferencesDepuis");
     expect(LAYOUT).toContain("mode: data.preferences.mode");
     expect(LAYOUT).toContain("densite: data.preferences.densite");
     expect(LAYOUT).toContain("const notificationsActives = $derived(data.preferences.notifications)");

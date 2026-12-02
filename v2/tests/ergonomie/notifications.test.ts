@@ -7,7 +7,7 @@ import {
   resultatDepuisUrl,
   signatureResultat,
 } from "@/lib/client/notifications";
-import { LANGUES } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
 import { traductionsPubliques } from "@/lib/i18n-public";
 
 /**
@@ -142,14 +142,14 @@ describe("branchement dans la racine (FR-042)", () => {
     expect(CSS).toContain(".notification-fermer");
   });
 
-  it("traduit les notifications dans les cinq langues", () => {
-    for (const langue of LANGUES) {
+  it("traduit les notifications dans les six langues", () => {
+    for (const langue of LANGUES_PUBLIQUES) {
       const t = traductionsPubliques(langue);
       for (const cle of ["notifSucces", "notifEchec", "notifFermer", "notifRegion"] as const) {
         expect(t[cle], `${langue}.${cle}`).toBeTruthy();
       }
     }
-    expect(traductionsPubliques("nl").notifSucces).toBe(
+    expect(traductionsPubliques("pt").notifSucces).toBe(
       traductionsPubliques("fr").notifSucces,
     );
   });

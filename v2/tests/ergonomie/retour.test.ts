@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LANGUES } from "../../src/lib/i18n";
+import { LANGUES_PUBLIQUES } from "../../src/domain/page-publique";
 import {
   libelleObstacleRetour,
   libelleParcoursRetour,
@@ -77,9 +77,9 @@ describe("retour qualitatif (T094)", () => {
     }
   });
 
-  it("expose les cinq langues avec les mêmes clés et aucun libellé vide", () => {
+  it("expose les six langues avec les mêmes clés et aucun libellé vide", () => {
     const reference = Object.keys(traductionsRetour("fr")).sort();
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       const traductions = traductionsRetour(langue);
       expect(Object.keys(traductions).sort()).toEqual(reference);
       for (const valeur of Object.values(traductions)) {

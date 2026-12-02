@@ -19,7 +19,7 @@
    */
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
-  import { traductionsPubliques, type Langue } from "@/lib/i18n-public";
+  import { traductionsPubliques, type LanguePublique } from "@/lib/i18n-public";
   import SelecteurLangue from "@/lib/components/ui/selecteur-langue.svelte";
 
   interface LienEntete {
@@ -50,7 +50,7 @@
     /** Contenu additionnel rendu en fin de navigation (bouton, formulaire). */
     actions?: Snippet;
     /** Langue des libellés ; active aussi le sélecteur de langue. */
-    langue?: Langue;
+    langue?: LanguePublique;
     /** Force ou masque le sélecteur de langue. */
     afficherLangue?: boolean;
     /** Affiche l'accès discret à l'espace propriétaire. */

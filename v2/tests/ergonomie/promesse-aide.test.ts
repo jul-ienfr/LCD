@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { LANGUES } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
 import { AIDE } from "@/lib/i18n/public/aide";
 
 /**
@@ -106,7 +106,7 @@ describe("promesse publique de l'aide (FR-037)", () => {
     for (const ligne of AIDE.fr.roles) {
       expect(identifiantRole(ligne.role), ligne.role).toBeDefined();
     }
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       // Le titre dit un nombre : il doit dire le bon.
       const annonce = AIDE[langue].rolesTitre.match(/\d+/)?.[0];
       expect(Number(annonce), `${langue}.rolesTitre`).toBe(
@@ -125,11 +125,11 @@ describe("promesse publique de l'aide (FR-037)", () => {
     );
   });
 
-  it("les cinq langues promettent exactement les mêmes espaces", () => {
+  it("les six langues promettent exactement les mêmes espaces", () => {
     const reference = AIDE.fr.espaces.map((ligne) => ligne.chemin);
     expect(reference).toContain("/presta");
     expect(reference).toContain("/proprio");
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       expect(
         AIDE[langue].espaces.map((ligne) => ligne.chemin),
         langue,

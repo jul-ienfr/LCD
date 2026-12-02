@@ -5,7 +5,7 @@ const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe-2026!";
 
 async function connexion(page: import("@playwright/test").Page) {
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -100,7 +100,7 @@ test("facture : fiscalité auto, Factur-X, compta et export CSV", async ({
 
   // 5. Statut émis puis deux paiements (partiel, puis solde).
   await page.getByRole("button", { name: "Marquer émise" }).click();
-  await expect(page.getByText("emise").first()).toBeVisible();
+  await expect(page.getByText("Émise").first()).toBeVisible();
 
   await page.fill('input[name="montantEuros"]', "200");
   await page.fill('input[name="datePaiement"]', "2026-11-22");
@@ -117,7 +117,7 @@ test("facture : fiscalité auto, Factur-X, compta et export CSV", async ({
   await page.selectOption('select[name="mode"]', "cb");
   await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
   await expect(page.getByText("Facture soldée.")).toBeVisible();
-  await expect(page.getByText("payee").first()).toBeVisible();
+  await expect(page.getByText("Payée").first()).toBeVisible();
 
   // 6. Lien client public, sans compte et sans JavaScript, à 320 px.
   const lienClient = await page
@@ -196,7 +196,7 @@ test("facture : fiscalité auto, Factur-X, compta et export CSV", async ({
 
   // 7b. Relance d'une facture émise non soldée.
   await page.getByRole("button", { name: "Marquer émise" }).click();
-  await expect(page.getByText("emise").first()).toBeVisible();
+  await expect(page.getByText("Émise").first()).toBeVisible();
   await page.getByRole("button", { name: "Relancer par email" }).click();
   await expect(
     page.getByText("Relance envoyée à relance@example.com."),
@@ -279,7 +279,7 @@ test("relances groupées : facture échue relancée une seule fois par jour", as
   await page.getByRole("button", { name: "Créer la facture" }).click();
   await expect(page.getByText(numero).first()).toBeVisible();
   await page.getByRole("button", { name: "Marquer émise" }).click();
-  await expect(page.getByText("emise").first()).toBeVisible();
+  await expect(page.getByText("Émise").first()).toBeVisible();
 
   await page.goto("/hote/factures");
   await expect(

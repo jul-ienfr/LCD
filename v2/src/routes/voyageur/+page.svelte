@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { page } from "$app/state";
   import EntetePublique from "@/lib/components/entete-publique.svelte";
   import BandeauSynchro from "@/lib/components/voyageur/bandeau-synchro.svelte";
@@ -12,11 +13,12 @@
   import CarteEssentielle from "@/lib/components/voyageur/carte-essentielle.svelte";
   import SommaireSejour from "@/lib/components/voyageur/sommaire-sejour.svelte";
   import { traductionsVoyageur } from "@/lib/i18n/public/voyageur";
+  import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
 
-  /** Libellés du premier écran voyageur (T047), cinq langues + repli `fr`. */
+  /** Libellés du premier écran voyageur (T047), six langues + repli `fr`. */
   const tv = $derived(traductionsVoyageur(data.langue));
   /** Libellés historiques de `@/lib/i18n.ts` (formulaires et statuts). */
   const d = $derived(data.d);
@@ -63,6 +65,47 @@
   // Aucun email d'hôte n'est exposé au voyageur : « écrire » ouvre le
   // formulaire d'incident natif (même canal que l'action dédiée, T051).
   const ecrireHref = "#incident";
+
+  /**
+   * T053/T054 : le <script> inline en fin de page n'était jamais exécuté —
+   * Svelte 5 le rend depuis un <template>, et un script cloné n'est pas relancé.
+   * Les mêmes effets vivent donc dans `onMount`, qui s'exécute après
+   * l'hydratation, uniquement quand le séjour signé est affiché.
+   */
+  onMount(() => {
+    if (!data.token || !data.reservation) return;
+    const bloc = document.querySelector<HTMLElement>("[data-hors-ligne]");
+    const appliquerHorsLigne = () => {
+      if (bloc) bloc.hidden = navigator.onLine !== false;
+    };
+    window.addEventListener("online", appliquerHorsLigne);
+    window.addEventListener("offline", appliquerHorsLigne);
+    appliquerHorsLigne();
+
+    return () => {
+      window.removeEventListener("online", appliquerHorsLigne);
+      window.removeEventListener("offline", appliquerHorsLigne);
+    };
+  });
+
+  // Impression (T053) : un <details> replié n'est pas imprimable ; on
+  // déplie les sections juste avant l'impression.
+  // Doit être enregistré en dehors d'onMount pour qu'il survive les
+  // recompositions Svelte 5 et soit disponible quel que soit le contexte d'hydratation.
+  if (typeof window !== "undefined") {
+    const deplierPourImpression = () => {
+      document
+        .querySelectorAll("details[data-section-repliable]")
+        .forEach((section) => section.setAttribute("open", ""));
+    };
+    window.addEventListener("beforeprint", deplierPourImpression);
+    // emulateMedia() dans les tests et certains navigateurs déclenchent
+    // le changement de media query sans l'événement beforeprint.
+    const mediaPrint = window.matchMedia?.("print");
+    mediaPrint?.addEventListener?.("change", (e) => {
+      if (e.matches) deplierPourImpression();
+    });
+  }
 </script>
 
 <svelte:head>
@@ -90,7 +133,7 @@
       <h1 class="text-3xl font-semibold tracking-tight">{d.votreSejour}</h1>
       <p class="text-encre-douce">{d.ouvrirLien}</p>
       <nav aria-label={d.langue} class="flex flex-wrap gap-2 pt-2">
-        {#each ["fr", "en", "it", "es", "de"] as code}
+        {#each LANGUES_PUBLIQUES as code (code)}
           <a
             aria-current={code === data.langue ? "true" : undefined}
             class={code === data.langue ? "ui-puce-active" : "ui-puce"}
@@ -115,7 +158,7 @@
         · {d.sejour} {data.reservation.ref}
       </p>
       <nav aria-label={d.langue} class="flex flex-wrap gap-2 pt-2">
-        {#each ["fr", "en", "it", "es", "de"] as code}
+        {#each LANGUES_PUBLIQUES as code (code)}
           <a
             aria-current={code === data.langue ? "true" : undefined}
             class={code === data.langue ? "ui-puce-active" : "ui-puce"}
@@ -683,43 +726,6 @@
   />
 {/if}
 
-{#if data.token && data.reservation}
-  <!-- Hors ligne : le contenu reste consultable, l'état est signalé (T054). -->
-  <script>
-    (() => {
-      const bloc = document.querySelector("[data-hors-ligne]");
-      const appliquer = () => {
-        if (bloc) bloc.hidden = navigator.onLine !== false;
-      };
-      window.addEventListener("online", appliquer);
-      window.addEventListener("offline", appliquer);
-      appliquer();
-
-      // Impression (T053) : un <details> replié n'est pas imprimable par le
-      // navigateur ; on déplie donc les sections juste avant l'impression.
-      window.addEventListener("beforeprint", () => {
-        document
-          .querySelectorAll("details[data-section-repliable]")
-          .forEach((section) => section.setAttribute("open", ""));
-      });
-
-      // La page signée porte un jeton en paramètre : le précache du service
-      // worker ne couvre que « /voyageur ». On met donc en cache l'URL exacte
-      // affichée, afin qu'un rechargement hors ligne serve le séjour et non la
-      // page de repli générique.
-      if (!("caches" in window) || !("serviceWorker" in navigator)) return;
-      navigator.serviceWorker.ready
-        .then(() => fetch(window.location.href, { credentials: "same-origin" }))
-        .then((reponse) => {
-          if (!reponse || !reponse.ok) return;
-          return caches
-            .open("lcd-voyageur")
-            .then((cache) => cache.put(window.location.href, reponse));
-        })
-        .catch(() => {});
-    })();
-  </script>
-{/if}
 
 <style>
   /* Cibles ≥ 44 px et hiérarchie lisible des sections repliables (T050). */

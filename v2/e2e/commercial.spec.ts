@@ -12,7 +12,7 @@ test("commercial : prospect, pipeline et offre", async ({ page }) => {
   const titre = `Forfait FULL ${suffix}`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', COMMERCIAL_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', COMMERCIAL_EMAIL);
   await page.fill('input[type="password"]', COMMERCIAL_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/commercial$/);

@@ -130,7 +130,8 @@ function memeContenu(
   }
   return (
     (enregistrement.motif ?? null) ===
-    (evenement.motif ?? evenement.resume ?? null)
+    // Un événement sans motif explicite porte son résumé (texte du flux OTA).
+    (evenement.motif ?? (evenement.resume || null))
   );
 }
 
@@ -240,10 +241,7 @@ export function calculerPlanReconciliationIcs(input: {
   }
 
   const occupation: OccupationCalendrier[] = [];
-  const idsOccupation = new Set<string>();
   const ajouterOccupation = (enregistrement: EnregistrementCalendrier) => {
-    if (idsOccupation.has(enregistrement.id)) return;
-    idsOccupation.add(enregistrement.id);
     occupation.push({
       id: enregistrement.id,
       ref: enregistrement.ref,
@@ -319,15 +317,16 @@ export function calculerPlanReconciliationIcs(input: {
     // Deux déplacements qui se chevauchent sont refusés ensemble : sinon le
     // premier pourrait être écrit alors que le second est en conflit, créant
     // un chevauchement réel en base.
+    // `actifs` est figé au début de ce tour : un rejet pendant la boucle ne
+    // retire pas l'entrée de la liste, elle est donc filtrée ici.
     const actifs = propositions.filter(
       (proposition) => !conflits.has(proposition.evenement.ref),
     );
     for (let i = 0; i < actifs.length; i += 1) {
-      const premier = actifs[i];
-      if (!premier || conflits.has(premier.evenement.ref)) continue;
+      const premier = actifs[i]!;
+      if (conflits.has(premier.evenement.ref)) continue;
       for (let j = i + 1; j < actifs.length; j += 1) {
-        const second = actifs[j];
-        if (!second || conflits.has(second.evenement.ref)) continue;
+        const second = actifs[j]!;
         if (!chevauche(premier.evenement, second.evenement)) continue;
         rejeter(premier.evenement, second.evenement);
         rejeter(second.evenement, premier.evenement);

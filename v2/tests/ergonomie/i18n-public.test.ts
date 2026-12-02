@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { LANGUES } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
 import { traductionsPubliques } from "@/lib/i18n-public";
 
 describe("dictionnaire public", () => {
-  it("fournit toutes les clés dans les cinq langues", () => {
+  it("fournit toutes les clés dans les six langues", () => {
     const reference = Object.keys(traductionsPubliques("fr")).sort();
-    for (const langue of LANGUES) {
+    for (const langue of LANGUES_PUBLIQUES) {
       const traductions = traductionsPubliques(langue);
       expect(Object.keys(traductions).sort(), langue).toEqual(reference);
       for (const [cle, valeur] of Object.entries(traductions)) {
@@ -15,7 +15,7 @@ describe("dictionnaire public", () => {
   });
 
   it("replie sur le français pour une langue inconnue", () => {
-    expect(traductionsPubliques("nl").allerAuContenu).toBe("Aller au contenu");
+    expect(traductionsPubliques("pt").allerAuContenu).toBe("Aller au contenu");
     expect(traductionsPubliques(null).allerAuContenu).toBe("Aller au contenu");
   });
 });

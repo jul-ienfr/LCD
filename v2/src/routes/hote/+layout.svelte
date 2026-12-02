@@ -23,8 +23,6 @@
   } = $props();
 
   const roleLibelle = $derived(data.tNav.roles);
-  const estAdmin = $derived(data.utilisateur.role === "admin" || data.superAdmin);
-  const ancienne = $derived(data.navVersion === "ancienne");
 
   const libelle = (cle: CleNavigation) => libelleNavigation(data.tNav, cle);
   const actif = (href: string) => lienActif(data.chemin, href);
@@ -38,82 +36,6 @@
     );
   const plusActif = $derived(navigation.domaines.some(domaineActif));
   const elementsAriane = $derived(filArianeStaff(data.chemin, data.tNav));
-
-  /* --- Navigation d'origine, conservée derrière ERGONOMIE_NAV=ancienne --- */
-
-  const principaux = $derived([
-    { href: "/hote", libelle: data.tNav.tableau },
-    { href: "/hote/logements", libelle: data.tNav.logements },
-    { href: "/hote/planning", libelle: data.tNav.planning },
-    { href: "/hote/planning/canaux", libelle: data.tNav.canaux },
-    { href: "/hote/menage", libelle: data.tNav.menage },
-    { href: "/hote/factures", libelle: data.tNav.factures },
-    { href: "/hote/compta", libelle: data.tNav.compta },
-    { href: "/hote/depenses", libelle: data.tNav.depenses },
-    { href: "/hote/rapports", libelle: data.tNav.rapports },
-    { href: "/hote/messages", libelle: data.tNav.messages },
-  ]);
-
-  const operations = $derived([
-    { href: "/hote/messages/fils", libelle: data.tNav.filsVoyageurs },
-    { href: "/hote/automatisations", libelle: data.tNav.automatisations },
-    { href: "/hote/notifications", libelle: data.tNav.notifications },
-    { href: "/hote/installation", libelle: data.tNav.installation },
-    { href: "/hote/demandes", libelle: data.tNav.demandes },
-    { href: "/hote/demandes-extra", libelle: data.tNav.demandesExtra },
-    { href: "/hote/prix", libelle: data.tNav.prix },
-    { href: "/hote/promotions", libelle: data.tNav.promotions },
-    { href: "/hote/etats-des-lieux", libelle: data.tNav.etatsDesLieux },
-    { href: "/hote/entretien", libelle: data.tNav.entretien },
-    { href: "/hote/missions", libelle: data.tNav.missions },
-    { href: "/hote/dispatch", libelle: data.tNav.dispatch },
-    { href: "/hote/zones", libelle: data.tNav.zones },
-    { href: "/hote/cautions", libelle: data.tNav.cautions },
-    { href: "/hote/extras", libelle: data.tNav.extras },
-    { href: "/hote/stocks", libelle: data.tNav.stocks },
-    { href: "/hote/inventaire", libelle: data.tNav.inventaire },
-    { href: "/hote/logements", libelle: data.tNav.guides },
-  ]);
-
-  const relation = $derived([
-    { href: "/hote/assistant", libelle: data.tNav.assistant },
-    { href: "/hote/avis", libelle: data.tNav.avis },
-    { href: "/hote/avis-voyageur", libelle: data.tNav.avisVoyageur },
-    { href: "/hote/questionnaires", libelle: data.tNav.questionnaires },
-    { href: "/hote/objets-trouves", libelle: data.tNav.objetsTrouves },
-    { href: "/hote/sinistres", libelle: data.tNav.sinistres },
-    { href: "/hote/tranquillite", libelle: data.tNav.tranquillite },
-    { href: "/hote/tourisme", libelle: data.tNav.tourisme },
-    { href: "/hote/phrases", libelle: data.tNav.phrases },
-  ]);
-
-  const conformite = $derived([
-    { href: "/hote/annonce", libelle: data.tNav.annonce },
-    { href: "/hote/onboarding", libelle: data.tNav.onboarding },
-    { href: "/hote/formation", libelle: data.tNav.formation },
-    { href: "/hote/police", libelle: data.tNav.police },
-    { href: "/hote/rgpd", libelle: data.tNav.rgpd },
-  ]);
-
-  const administration = $derived([
-    { href: "/hote/recherche", libelle: data.tNav.recherche },
-    { href: "/hote/acces", libelle: data.tNav.acces },
-    { href: "/hote/proprietaires", libelle: data.tNav.proprietaires },
-    { href: "/hote/entite", libelle: data.tNav.entite },
-    { href: "/hote/integrations", libelle: data.tNav.integrations },
-    { href: "/hote/audit", libelle: data.tNav.audit },
-    { href: "/hote/utilisateurs", libelle: data.tNav.utilisateurs },
-    { href: "/hote/securite", libelle: data.tNav.securite },
-  ]);
-
-  const groupeActif = (liens: { href: string }[]) =>
-    liens.some((lien) => actif(lien.href));
-  const plusActifAncien = $derived(
-    groupeActif(operations) ||
-      groupeActif(relation) ||
-      groupeActif(conformite) ||
-      (estAdmin && groupeActif(administration)),
-  );
 </script>
 
 <div class="min-h-dvh bg-fond text-encre" lang={data.langue}>
@@ -162,107 +84,46 @@
         aria-label={data.tNav.navigationPrincipale}
       >
         <ul class="flex flex-wrap items-center gap-1">
-          {#if ancienne}
-            {#each principaux as lien (lien.href)}
-              <li>
-                <a
-                  class="ui-nav-lien whitespace-nowrap"
-                  href={lien.href}
-                  aria-current={actif(lien.href) ? "page" : undefined}
-                >
-                  {lien.libelle}
-                </a>
-              </li>
-            {/each}
-            <li class="shrink-0">
-              <details class="ui-menu">
-                <summary
-                  class="ui-bouton ui-bouton--petit {plusActifAncien
-                    ? 'ui-bouton--primaire'
-                    : 'ui-bouton--secondaire'}"
-                >
-                  {data.tNav.plus}
-                </summary>
-                <div class="ui-menu-panneau">
-                  <div class="ui-menu-groupe">
-                    <p class="ui-menu-titre">{data.tNav.exploitation}</p>
-                    {#each operations as lien (lien.href)}
-                      <a class="ui-menu-lien" href={lien.href} aria-current={actif(lien.href) ? "page" : undefined}>
-                        {lien.libelle}
-                      </a>
-                    {/each}
-                  </div>
-                  <div class="ui-menu-groupe">
-                    <p class="ui-menu-titre">{data.tNav.relation}</p>
-                    {#each relation as lien (lien.href)}
-                      <a class="ui-menu-lien" href={lien.href} aria-current={actif(lien.href) ? "page" : undefined}>
-                        {lien.libelle}
-                      </a>
-                    {/each}
-                  </div>
-                  <div class="ui-menu-groupe">
-                    <p class="ui-menu-titre">{data.tNav.conformite}</p>
-                    {#each conformite as lien (lien.href)}
-                      <a class="ui-menu-lien" href={lien.href} aria-current={actif(lien.href) ? "page" : undefined}>
-                        {lien.libelle}
-                      </a>
-                    {/each}
-                  </div>
-                  {#if estAdmin}
+          {#each navigation.principal as lien (lien.href)}
+            <li>
+              <a
+                class="ui-nav-lien whitespace-nowrap"
+                href={lien.href}
+                aria-current={actif(lien.href) ? "page" : undefined}
+              >
+                {libelle(lien.cle)}
+              </a>
+            </li>
+          {/each}
+          <li class="shrink-0">
+            <details class="ui-menu">
+              <summary
+                class="ui-bouton ui-bouton--petit {plusActif
+                  ? 'ui-bouton--primaire'
+                  : 'ui-bouton--secondaire'}"
+              >
+                {data.tNav.plus}
+              </summary>
+              <div class="ui-menu-panneau">
+                {#each navigation.domaines as domaine (domaine.id)}
+                  {#each domaine.groupes as groupe (groupe.id)}
                     <div class="ui-menu-groupe">
-                      <p class="ui-menu-titre">{data.tNav.administration}</p>
-                      {#each administration as lien (lien.href)}
-                        <a class="ui-menu-lien" href={lien.href} aria-current={actif(lien.href) ? "page" : undefined}>
-                          {lien.libelle}
+                      <p class="ui-menu-titre">{libelle(groupe.cle)}</p>
+                      {#each groupe.liens as lien (lien.href)}
+                        <a
+                          class="ui-menu-lien"
+                          href={lien.href}
+                          aria-current={actif(lien.href) ? "page" : undefined}
+                        >
+                          {libelle(lien.cle)}
                         </a>
                       {/each}
                     </div>
-                  {/if}
-                </div>
-              </details>
-            </li>
-          {:else}
-            {#each navigation.principal as lien (lien.href)}
-              <li>
-                <a
-                  class="ui-nav-lien whitespace-nowrap"
-                  href={lien.href}
-                  aria-current={actif(lien.href) ? "page" : undefined}
-                >
-                  {libelle(lien.cle)}
-                </a>
-              </li>
-            {/each}
-            <li class="shrink-0">
-              <details class="ui-menu">
-                <summary
-                  class="ui-bouton ui-bouton--petit {plusActif
-                    ? 'ui-bouton--primaire'
-                    : 'ui-bouton--secondaire'}"
-                >
-                  {data.tNav.plus}
-                </summary>
-                <div class="ui-menu-panneau">
-                  {#each navigation.domaines as domaine (domaine.id)}
-                    {#each domaine.groupes as groupe (groupe.id)}
-                      <div class="ui-menu-groupe">
-                        <p class="ui-menu-titre">{libelle(groupe.cle)}</p>
-                        {#each groupe.liens as lien (lien.href)}
-                          <a
-                            class="ui-menu-lien"
-                            href={lien.href}
-                            aria-current={actif(lien.href) ? "page" : undefined}
-                          >
-                            {libelle(lien.cle)}
-                          </a>
-                        {/each}
-                      </div>
-                    {/each}
                   {/each}
-                </div>
-              </details>
-            </li>
-          {/if}
+                {/each}
+              </div>
+            </details>
+          </li>
         </ul>
       </nav>
 

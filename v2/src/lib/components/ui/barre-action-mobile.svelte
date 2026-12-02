@@ -20,7 +20,7 @@
    * basculer sur cette brique partagée sans changer son appel.
    */
   import type { Snippet } from "svelte";
-  import type { Langue } from "@/lib/i18n";
+  import type { LanguePublique } from "@/domain/page-publique";
 
   interface ActionBarre {
     href: string;
@@ -46,7 +46,7 @@
     actions?: Snippet;
     /** Nom accessible du repère `nav` ; par défaut, traduction de `langue`. */
     libelle?: string;
-    langue?: Langue;
+    langue?: LanguePublique;
     /** Lien `tel:` (mode « actions nommées »). */
     appelerHref?: string;
     appelerLibelle?: string;
@@ -62,12 +62,13 @@
     desktop?: boolean;
   } = $props();
 
-  const LIBELLES: Record<Langue, string> = {
+  const LIBELLES: Record<LanguePublique, string> = {
     fr: "Actions",
     en: "Actions",
     es: "Acciones",
     it: "Azioni",
     de: "Aktionen",
+    nl: "Acties",
   };
 
   function construireActions(): ActionBarre[] {

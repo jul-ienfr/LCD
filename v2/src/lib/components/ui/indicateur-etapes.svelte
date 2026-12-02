@@ -13,7 +13,7 @@
    * 44 px) ; l'étape inactive n'est pas cliquable et reste neutre, sans
    * affordance de survol trompeuse.
    */
-  import type { Langue } from "@/lib/i18n";
+  import type { LanguePublique } from "@/domain/page-publique";
 
   interface EtapeIndicateur {
     /** Identifiant stable, comparé à `active`. */
@@ -31,17 +31,18 @@
     etapes: EtapeIndicateur[];
     /** `id` de l'étape en cours ; aucune si l'identifiant est inconnu. */
     active: string;
-    langue?: Langue;
+    langue?: LanguePublique;
     /** Nom accessible de la liste ; par défaut, traduction de `langue`. */
     libelle?: string;
   } = $props();
 
-  const LIBELLES: Record<Langue, { nom: string; enCours: string }> = {
+  const LIBELLES: Record<LanguePublique, { nom: string; enCours: string }> = {
     fr: { nom: "Étapes du parcours", enCours: "étape en cours" },
     en: { nom: "Progress steps", enCours: "current step" },
     es: { nom: "Etapas del proceso", enCours: "etapa actual" },
     it: { nom: "Fasi del percorso", enCours: "fase attuale" },
     de: { nom: "Schritte", enCours: "aktueller Schritt" },
+    nl: { nom: "Stappen", enCours: "huidige stap" },
   };
 
   const mots = $derived(LIBELLES[langue]);

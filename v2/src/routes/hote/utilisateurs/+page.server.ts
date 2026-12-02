@@ -5,6 +5,7 @@ import { CreerUtilisateur } from "@/application/use-cases/creer-utilisateur";
 import { ReinitialiserDeuxFacteurs } from "@/application/use-cases/reinitialiser-deux-facteurs";
 import { ReinitialiserMotDePasse } from "@/application/use-cases/reinitialiser-mot-de-passe";
 import { ErreurMetier } from "@/domain/erreurs";
+import { bornerPage, nombreDePages } from "@/domain/pagination";
 import {
   LIBELLES_ROLE,
   ROLES_UTILISATEUR,
@@ -48,16 +49,92 @@ function emailDejaUtilise(error: unknown): boolean {
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin"]);
   const tenantId = tenantIdDeSession(session);
-  const utilisateurs = await new DrizzleUserRepository().listerParTenant(
-    tenantId,
-  );
+  const params = event.url.searchParams;
+  const recherche = (params.get("q") ?? "").trim().slice(0, 100);
+  // FR-026 : la liste des comptes est bornee cote SQL. Aucun ecran ne charge
+  // le tenant entier — 750 comptes de recette suffisaient a figer la page.
+  const borne = bornerPage(Number.parseInt(params.get("page") ?? "1", 10));
+  const repo = new DrizzleUserRepository();
+  // Un compte ciblé (créé, modifié, ou venant d'une autre page) est ramené
+  // sous les yeux de l'admin : les actions redirigent ici avec son `compte=`,
+  // et la page contenant ce compte est affichée à sa place. Sans quoi un
+  // nouvel arrivant se perdrait en page 12 d'une liste de 750 comptes.
+  const cible = (params.get("compte") ?? "").trim() || null;
+  // FR-039 : une confirmation en cours porte `cible=<id>` dans l'URL. La ligne
+  // visée doit être affichée pour que la zone de confirmation apparaisse sous
+  // les yeux de l'admin, même si le compte est en page 12 sur 16.
+  const visee = cible ?? ((params.get("cible") ?? "").trim() || null);
+  const rang = visee ? await repo.rangDuCompte(tenantId, visee, recherche || undefined) : null;
+  const [total, actifs, admins] = await Promise.all([
+    repo.compter(tenantId, recherche ? { recherche } : {}),
+    repo.compter(tenantId, { actif: true }),
+    repo.compter(tenantId, { actif: true, role: "admin" }),
+  ]);
+  const pages = nombreDePages(total, borne.taille);
+  const pageVisee =
+    rang === null ? borne.page : Math.floor(rang / borne.taille) + 1;
+  const pageCourante = Math.min(Math.max(1, pageVisee), pages);
+  const utilisateurs = await repo.listerPage(tenantId, {
+    recherche: recherche || undefined,
+    limite: borne.taille,
+    decalage: (pageCourante - 1) * borne.taille,
+  });
+  // Le compte cible (juste cree, ou vise par une action) remonte en tete de
+  // la page affichee : visible sans chercher, meme en page 12 sur 750.
   const tries = [...utilisateurs].sort((a, b) => {
     const soiA = a.id === session.user.id ? 0 : 1;
     const soiB = b.id === session.user.id ? 0 : 1;
-    return soiA - soiB || a.name.localeCompare(b.name);
+    const viseeA = visee && a.id === visee ? 0 : 1;
+    const viseeB = visee && b.id === visee ? 0 : 1;
+    return (
+      soiA - soiB ||
+      viseeA - viseeB ||
+      a.name.localeCompare(b.name) ||
+      a.email.localeCompare(b.email)
+    );
   });
   const aujourdHui = new Date().toISOString().slice(0, 10);
   const langue = langueRequete(event);
+  // Message rejoue apres la redirection d'une action (FR-026 : la page qui
+  // contient le compte vise est reaffichee, pas la page 1, et le message de
+  // l'action doit survivre au rechargement — d'ou `ok=<geste>` dans l'URL).
+  const compteVise = cible
+    ? (tries.find((utilisateur) => utilisateur.id === cible) ?? null)
+    : null;
+  function messageRejoue(): string | null {
+    if (!compteVise) return null;
+    const email = compteVise.email;
+    switch (params.get("ok")) {
+      case "creation":
+        return `Compte créé pour ${email}.`;
+      case "actif":
+        return `Compte de ${email} réactivé.`;
+      case "desactiver":
+        return `Compte de ${email} désactivé. Ses sessions sont fermées.`;
+      case "role":
+        // Le rôle se lit ici comme un nom commun : « changé en comptable ».
+        return `Rôle de ${email} changé en ${libelleRole(compteVise.role).toLowerCase()}.`;
+      case "motdepasse":
+        return `Mot de passe réinitialisé pour ${email}. Ses sessions ont été fermées.`;
+      case "rc":
+        return compteVise.rcExpireLe
+          ? `RC de ${email} valable jusqu’au ${compteVise.rcExpireLe}.`
+          : `RC retirée pour ${email} : dispatch bloqué.`;
+      default:
+        return null;
+    }
+  }
+  const message = messageRejoue();
+
+  function lien(numero: number): string {
+    const query = new URLSearchParams();
+    if (recherche) query.set("q", recherche);
+    // Le compte cible reste dans l'URL : un rechargement ou un changement de
+    // page continue de le ramener sous les yeux de l'admin.
+    if (cible) query.set("compte", cible);
+    query.set("page", String(numero));
+    return `/hote/utilisateurs?${query.toString()}`;
+  }
 
   return {
     langue,
@@ -75,10 +152,16 @@ export const load: PageServerLoad = async (event) => {
       rcValide: assuranceRcValide(utilisateur.rcExpireLe, aujourdHui),
       rcJours: joursAvantExpirationRc(utilisateur.rcExpireLe, aujourdHui),
     })),
-    actifs: utilisateurs.filter((utilisateur) => utilisateur.actif).length,
-    admins: utilisateurs.filter(
-      (utilisateur) => utilisateur.actif && utilisateur.role === "admin",
-    ).length,
+    total,
+    actifs,
+    admins,
+    recherche,
+    compte: cible,
+    message,
+    pages,
+    pageCourante,
+    lienPrecedent: pageCourante > 1 ? lien(pageCourante - 1) : null,
+    lienSuivant: pageCourante < pages ? lien(pageCourante + 1) : null,
     roles: ROLES_UTILISATEUR.map((role) => ({
       id: role,
       label: LIBELLES_ROLE[role],
@@ -112,7 +195,12 @@ export const actions = {
           payload: { role: utilisateur.role },
         }),
       );
-      return { ok: true, message: `Compte créé pour ${utilisateur.email}.` };
+      // La liste est paginee (FR-026) : redirection vers la page qui contient
+      // le compte cree, le message etant rejoue par le load (`ok=creation`).
+      redirect(
+        303,
+        `/hote/utilisateurs?compte=${utilisateur.id}&ok=creation`,
+      );
     } catch (error) {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) return fail(400, { message: error.message });
@@ -162,13 +250,10 @@ export const actions = {
           payload: { role: utilisateur.role },
         }),
       );
-      return {
-        ok: true,
-        userId: utilisateur.id,
-        message: actif
-          ? `Compte de ${utilisateur.email} réactivé.`
-          : `Compte de ${utilisateur.email} désactivé. Ses sessions sont fermées.`,
-      };
+      redirect(
+        303,
+        `/hote/utilisateurs?compte=${id}&ok=${actif ? "actif" : "desactiver"}`,
+      );
     } catch (error) {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) return fail(400, { message: error.message });
@@ -201,11 +286,7 @@ export const actions = {
           payload: { role: utilisateur.role },
         }),
       );
-      return {
-        ok: true,
-        userId: utilisateur.id,
-        message: `Rôle de ${utilisateur.email} changé en ${libelleRole(utilisateur.role)}.`,
-      };
+      redirect(303, `/hote/utilisateurs?compte=${id}&ok=role`);
     } catch (error) {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) return fail(400, { message: error.message });
@@ -247,11 +328,7 @@ export const actions = {
           payload: { role: utilisateur.role },
         }),
       );
-      return {
-        ok: true,
-        userId: utilisateur.id,
-        message: `Mot de passe réinitialisé pour ${utilisateur.email}. Ses sessions ont été fermées.`,
-      };
+      redirect(303, `/hote/utilisateurs?compte=${id}&ok=motdepasse`);
     } catch (error) {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) return fail(400, { message: error.message });
@@ -286,13 +363,7 @@ export const actions = {
           payload: { rcExpireLe },
         }),
       );
-      return {
-        ok: true,
-        userId: utilisateur.id,
-        message: utilisateur.rcExpireLe
-          ? `RC de ${utilisateur.email} valable jusqu’au ${utilisateur.rcExpireLe}.`
-          : `RC retirée pour ${utilisateur.email} : dispatch bloqué.`,
-      };
+      redirect(303, `/hote/utilisateurs?compte=${id}&ok=rc`);
     } catch (error) {
       if (isRedirect(error)) throw error;
       logErreur("utilisateurs.rc", error, { tenantId, id });
@@ -328,6 +399,8 @@ export const actions = {
       logErreur("utilisateurs.2fa", error, { tenantId, id });
       return fail(500, { message: "Erreur inattendue." });
     }
-    redirect(303, "/hote/utilisateurs?deuxfacteurs=ok");
+    // Le compte vise reste dans l'URL : la confirmation s'affiche sur la page
+    // qui le contient, et la ligne reste sous les yeux de l'admin ensuite.
+    redirect(303, `/hote/utilisateurs?compte=${id}&deuxfacteurs=ok`);
   },
 } satisfies Actions;

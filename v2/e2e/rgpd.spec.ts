@@ -11,13 +11,16 @@ const CODES = [
   "memoire",
   "objets_trouves",
   "tranquillite",
+  "depenses",
+  "pointages",
+  "validations",
 ];
 
 test("registre RGPD : complétude, persistance et traitement désactivé", async ({
   page,
 }) => {
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -38,7 +41,7 @@ test("registre RGPD : complétude, persistance et traitement désactivé", async
 
   await expect(page.getByText("Registre enregistré.")).toBeVisible();
   await expect(
-    page.getByText("7 / 7 traitements actifs documentés · 100 %"),
+    page.getByText("10 / 10 traitements actifs documentés · 100 %"),
   ).toBeVisible();
   await expect(page.getByText("Registre complet")).toBeVisible();
 
@@ -53,7 +56,7 @@ test("registre RGPD : complétude, persistance et traitement désactivé", async
   await page.getByRole("button", { name: "Enregistrer le registre" }).click();
   await expect(page.getByText("Registre enregistré.")).toBeVisible();
   await expect(
-    page.getByText("6 / 6 traitements actifs documentés · 100 %"),
+    page.getByText("9 / 9 traitements actifs documentés · 100 %"),
   ).toBeVisible();
 
   await page.fill('input[name="dpoContact"]', "");
@@ -63,6 +66,14 @@ test("registre RGPD : complétude, persistance et traitement désactivé", async
 
   await page.fill('input[name="dpoContact"]', "dpo@lcd.test");
   await page.locator('input[name="actif-avis"]').check();
+  // Ce dernier envoi remet le formulaire exactement dans l'état du premier
+  // (contact renseigné, avis actif) : l'empreinte anti-doublon (FR-040) serait
+  // identique et le serveur écarterait un envoi pourtant légitime. Une note
+  // propre au test rend la soumission distincte, comme le ferait un humain
+  // qui retouche le registre entre deux enregistrements.
+  await page
+    .locator('input[name="notes-validations"]')
+    .fill("Enregistré depuis l’e2e.");
   await page.getByRole("button", { name: "Enregistrer le registre" }).click();
   await expect(page.getByText("Registre complet")).toBeVisible();
 });

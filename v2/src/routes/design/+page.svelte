@@ -274,7 +274,7 @@
     <h2 class="text-xl font-semibold">Sélecteur de langue</h2>
     <SelecteurLangue langue="fr" />
     <p class="text-sm text-encre-douce">
-      Cinq liens GET <code>?lang=xx</code> qui conservent le chemin courant,
+      Six liens GET <code>?lang=xx</code> qui conservent le chemin courant,
       avec <code>hreflang</code>, <code>lang</code>, un seul
       <code>aria-current</code> et des cibles 44 px. Fonctionne sans
       JavaScript.

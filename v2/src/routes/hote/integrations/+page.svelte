@@ -37,9 +37,9 @@
       {data.ok === "supprime" ? t.okSupprime : t.okEnregistre(data.libelle)}
     </p>
   {/if}
-  {#if data.erreur}
+  {#if erreur}
     <p class="ui-alerte ui-alerte--danger" role="alert">
-      {data.erreur === "inattendu" ? t.erreurInattendue : data.erreur}
+      {erreur === "inattendu" ? t.erreurInattendue : erreur}
     </p>
   {/if}
 

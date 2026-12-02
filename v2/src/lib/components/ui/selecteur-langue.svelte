@@ -2,8 +2,8 @@
   /**
    * Sélecteur de langue public (T035).
    *
-   * Cinq liens GET `?lang=xx` : aucun JavaScript, aucun menu déroulant dépendant
-   * du client, la langue est résolue côté serveur (`langueRequete`). Chaque lien
+   * Six liens GET `?lang=xx` : aucun JavaScript, aucun menu déroulant dépendant
+   * du client, la langue est résolue côté serveur (`langueRequetePublique`). Chaque lien
    * conserve le chemin courant (`chemin`), porte `hreflang`, et la langue active
    * est signalée par `aria-current="true"` — jamais par la seule couleur.
    *
@@ -13,21 +13,24 @@
    * puce garantissent le contraste du texte (`--accent-fonce` sur
    * `--accent-douce`) relevé par axe en T080.
    */
-  import { LANGUES, type Langue } from "@/lib/i18n";
+  import {
+    LANGUES_PUBLIQUES,
+    type LanguePublique,
+  } from "@/domain/page-publique";
 
   let {
     langue,
     libelle = "Choisir la langue",
-    langues = LANGUES,
+    langues = LANGUES_PUBLIQUES,
     chemin = "",
     classes = "flex flex-wrap items-center gap-1",
   }: {
     /** Langue affichée par la page. */
-    langue: Langue;
+    langue: LanguePublique;
     /** Nom accessible du repère `nav`. */
     libelle?: string;
     /** Langues proposées, dans l'ordre d'affichage. */
-    langues?: readonly Langue[];
+    langues?: readonly LanguePublique[];
     /** Chemin conservé par les liens (par défaut : URL courante, requête ôtée). */
     chemin?: string;
     /** Classes du conteneur : la page décide de la place du sélecteur. */
@@ -35,12 +38,13 @@
   } = $props();
 
   /** Noms natifs : un lien de langue se lit dans la langue qu'il propose. */
-  const NOMS: Record<Langue, string> = {
+  const NOMS: Record<LanguePublique, string> = {
     fr: "Français",
     en: "English",
     es: "Español",
     it: "Italiano",
     de: "Deutsch",
+    nl: "Nederlands",
   };
 </script>
 

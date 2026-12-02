@@ -1,7 +1,13 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { COOKIE_LANGUE, LANGUE_DEFAUT, langueRequete } from "@/lib/server/langue";
+import {
+  COOKIE_LANGUE,
+  LANGUE_DEFAUT,
+  langueRequete,
+  langueRequeteDocument,
+  langueRequetePublique,
+} from "@/lib/server/langue";
 
 /**
  * Langue demandée (spec 006, FR-046).
@@ -42,6 +48,53 @@ describe("résolution de la langue (FR-046)", () => {
   it("ignore une langue inconnue sans casser le repli", () => {
     expect(langueRequete(evenement("lang=xx"))).toBe(LANGUE_DEFAUT);
     expect(langueRequete(evenement("lang=xx", "de"))).toBe("de");
+  });
+});
+
+describe("résolution de la langue publique (FR-015)", () => {
+  const evenement = (recherche: string, cookie?: string) =>
+    ({
+      url: new URL(`https://exemple.test/aide?${recherche}`),
+      cookies: { get: (nom: string) => (nom === COOKIE_LANGUE ? cookie : undefined) },
+    }) as unknown as Parameters<typeof langueRequetePublique>[0];
+
+  it("sert le néerlandais sur les surfaces publiques", () => {
+    expect(langueRequetePublique(evenement("lang=nl"))).toBe("nl");
+    expect(langueRequetePublique(evenement("", "nl"))).toBe("nl");
+  });
+
+  it("garde la priorité ?lang= puis cookie, et le repli français", () => {
+    expect(langueRequetePublique(evenement("lang=de", "nl"))).toBe("de");
+    expect(langueRequetePublique(evenement(""))).toBe(LANGUE_DEFAUT);
+    expect(langueRequetePublique(evenement("lang=xx"))).toBe(LANGUE_DEFAUT);
+  });
+
+  it("ne sert pas le néerlandais au staff, qui garde cinq langues", () => {
+    expect(langueRequete(evenement("lang=nl"))).toBe(LANGUE_DEFAUT);
+    expect(langueRequete(evenement("", "nl"))).toBe(LANGUE_DEFAUT);
+  });
+});
+
+describe("langue du document rendu", () => {
+  const evenement = (chemin: string, cookie?: string) =>
+    ({
+      url: new URL(`https://exemple.test${chemin}`),
+      cookies: { get: (nom: string) => (nom === COOKIE_LANGUE ? cookie : undefined) },
+    }) as unknown as Parameters<typeof langueRequeteDocument>[0];
+
+  it("annonce une page publique en néerlandais", () => {
+    expect(langueRequeteDocument(evenement("/?lang=nl"))).toBe("nl");
+    expect(langueRequeteDocument(evenement("/aide", "nl"))).toBe("nl");
+  });
+
+  it("n'annonce jamais un écran staff en néerlandais", () => {
+    expect(langueRequeteDocument(evenement("/hote", "nl"))).toBe("fr");
+    expect(langueRequeteDocument(evenement("/hote/planning?lang=nl"))).toBe("fr");
+    expect(langueRequeteDocument(evenement("/supervision/journaux", "nl"))).toBe("fr");
+  });
+
+  it("garde les cinq langues staff quand elles sont demandées", () => {
+    expect(langueRequeteDocument(evenement("/hote?lang=de", "nl"))).toBe("de");
   });
 });
 

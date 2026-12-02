@@ -1,6 +1,7 @@
-import { LANGUES, type Langue } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES, type LanguePublique } from "@/domain/page-publique";
 
 export type { Langue } from "@/lib/i18n";
+export type { LanguePublique } from "@/domain/page-publique";
 
 /**
  * Dictionnaire de l'espace voyageur (US3, T047-T056).
@@ -10,7 +11,7 @@ export type { Langue } from "@/lib/i18n";
  * (essentiel, sommaire, sections repliables, cartes d'action, barre mobile,
  * bandeau de dernière mise à jour, mode hors ligne).
  *
- * Contrat de type : les cinq langues sont obligatoires et complètes. Une clé
+ * Contrat de type : les six langues publiées sont obligatoires et complètes. Une clé
  * oubliée casse la compilation ou le test `tests/ergonomie/i18n-voyageur.test.ts`,
  * jamais l'écran (data-model.md §1).
  */
@@ -371,12 +372,70 @@ const DE: TraductionsVoyageur = {
   actionsRapides: "Schnellaktionen",
 };
 
-const TRADUCTIONS: Record<Langue, TraductionsVoyageur> = {
+const NL: TraductionsVoyageur = {
+  titre: "Uw verblijf",
+  sousTitre: "Alles wat u nodig hebt om rustig aan te komen, te verblijven en te vertrekken.",
+  essentiel: "Het belangrijkste in één oogopslag",
+  datesSejour: "Data van het verblijf",
+  nuits: "Nachten",
+  voyageurs: "Gasten",
+  sommaire: "Inhoud van het verblijf",
+  sommaireLien: "Naar de sectie",
+  adresse: "Adres",
+  adresseAbsente: "Uw gastheer deelt het adres bij aankomst.",
+  itineraire: "Route",
+  itineraireCarte: "Route openen",
+  reseauWifi: "Wifi-netwerk",
+  motDePasseWifi: "Wifi-wachtwoord",
+  horaires: "Tijden",
+  arrivee: "Aankomst",
+  depart: "Vertrek",
+  heureArrivee: "Inchecken vanaf",
+  heureDepart: "Uitchecken voor",
+  urgence: "Noodgeval",
+  appelerUrgence: "Het noodnummer bellen",
+  guideLogement: "Gids van de woning",
+  guideResume: "Aankomst, voorzieningen en instructies van de woning.",
+  guideACompleter: "Uw gastheer vult deze gids aan.",
+  guidePartenaire: "Partnergids",
+  ouvrirGuidePartenaire: "De partnergids openen",
+  regles: "Huisregels",
+  adresses: "Goede adressen",
+  extras: "Extra's",
+  actions: "Wat wilt u doen?",
+  actionIncidentTitre: "Een probleem melden",
+  actionIncidentTexte: "Iets mis in de woning? Beschrijf het, uw gastheer wordt verwittigd.",
+  actionIncidentLien: "Een probleem melden",
+  actionExtraTitre: "Een extra bestellen",
+  actionExtraTexte: "Schoonmaak, linnen, late aankomst: vraag het met één tik.",
+  actionExtraLien: "De extra's bekijken",
+  actionDepartTitre: "Mijn vertrek voorbereiden",
+  actionDepartTexte: "Vink de vertreklijst af en bevestig in enkele seconden.",
+  actionDepartLien: "Mijn vertrek voorbereiden",
+  actionAvisTitre: "Een beoordeling achterlaten",
+  actionAvisTexte: "Uw feedback helpt uw gastheer het verblijf te verbeteren.",
+  actionAvisLien: "Een beoordeling achterlaten",
+  preparerDepart: "Het vertrek voorbereiden",
+  laisserAvis: "Een beoordeling achterlaten",
+  signalerIncident: "Een probleem melden",
+  preferencesSejour: "Voorkeuren voor het verblijf",
+  memoireVoyageur: "Mijn voorkeuren onthouden",
+  fichePolice: "Politieformulier",
+  derniereMiseAJour: "Laatst bijgewerkt",
+  horsLigneTitre: "U bent offline: de getoonde informatie blijft beschikbaar.",
+  appeler: "Bellen",
+  ecrire: "Schrijven",
+  guide: "Gids",
+  actionsRapides: "Snelle acties",
+};
+
+const TRADUCTIONS: Record<LanguePublique, TraductionsVoyageur> = {
   fr: FR,
   en: EN,
   es: ES,
   it: IT,
   de: DE,
+  nl: NL,
 };
 
 /**
@@ -385,7 +444,7 @@ const TRADUCTIONS: Record<Langue, TraductionsVoyageur> = {
  */
 export function traductionsVoyageur(langue?: string | null): TraductionsVoyageur {
   const code = langue?.toLowerCase() ?? "";
-  return LANGUES.includes(code as Langue)
-    ? TRADUCTIONS[code as Langue]
+  return (LANGUES_PUBLIQUES as readonly string[]).includes(code)
+    ? TRADUCTIONS[code as LanguePublique]
     : TRADUCTIONS.fr;
 }

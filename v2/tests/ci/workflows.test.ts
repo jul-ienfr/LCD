@@ -79,13 +79,13 @@ describe("v2-ci : build avant tests et couverture mesurée", () => {
     expect(iBuild).toBeLessThan(iTests);
   });
 
-  it("la couverture est mesurée avec un seuil de 80 % (SC-013)", () => {
+  it("la couverture est mesurée avec un seuil de 100 % (SC-013)", () => {
     const config = readFileSync(new URL("vitest.config.mts", racineV2), "utf8");
     expect(config).toContain("thresholds");
-    expect(config).toMatch(/lines:\s*80/);
-    expect(config).toMatch(/functions:\s*80/);
-    expect(config).toMatch(/statements:\s*80/);
-    expect(config).toMatch(/branches:\s*80/);
+    expect(config).toMatch(/lines:\s*100/);
+    expect(config).toMatch(/functions:\s*100/);
+    expect(config).toMatch(/statements:\s*100/);
+    expect(config).toMatch(/branches:\s*100/);
     expect(config).toContain("src/domain");
     expect(config).toContain("src/application");
   });

@@ -43,7 +43,7 @@ test("utilisateurs : création, connexion, réinitialisation et désactivation",
   const nouveauMotDePasse = `Nouveau-${suffix}!`;
 
   await page.goto("/login");
-  await page.fill('input[type="email"]', ADMIN_EMAIL);
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
   await page.fill('input[type="password"]', ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/hote$/);
@@ -64,7 +64,7 @@ test("utilisateurs : création, connexion, réinitialisation et désactivation",
   const contexte1 = await browser.newContext();
   const page1 = await contexte1.newPage();
   await page1.goto("/login");
-  await page1.fill('input[type="email"]', email);
+  await page1.fill('input[name="email"][autocomplete="username"]', email);
   await page1.fill('input[type="password"]', motDePasse);
   await page1.getByRole("button", { name: "Se connecter" }).click();
   await expect(page1).toHaveURL(/\/hote$/);
@@ -102,7 +102,7 @@ test("utilisateurs : création, connexion, réinitialisation et désactivation",
   const contexte2 = await browser.newContext();
   const page2 = await contexte2.newPage();
   await page2.goto("/login");
-  await page2.fill('input[type="email"]', email);
+  await page2.fill('input[name="email"][autocomplete="username"]', email);
   await page2.fill('input[type="password"]', nouveauMotDePasse);
   await page2.getByRole("button", { name: "Se connecter" }).click();
   await expect(page2).toHaveURL(/\/hote$/);
@@ -130,13 +130,16 @@ test("utilisateurs : création, connexion, réinitialisation et désactivation",
   await page2.goto("/hote");
   await expect(page2).toHaveURL(/\/login$/);
   await page2.goto("/login");
-  await page2.fill('input[type="email"]', email);
+  await page2.fill('input[name="email"][autocomplete="username"]', email);
   await page2.fill('input[type="password"]', nouveauMotDePasse);
   await page2.getByRole("button", { name: "Se connecter" }).click();
   await expect(page2).toHaveURL(/\/hote$/);
 
   // Désactivation : sessions fermées et connexion refusée.
-  await ligne.getByRole("button", { name: "Désactiver le compte" }).click();
+  // FR-039 : lien de confirmation, puis second geste explicite.
+  await ligne.getByRole("link", { name: "Désactiver le compte" }).click();
+  await expect(page.getByText("Confirmation requise")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(
     page.getByText(
       `Compte de ${email} désactivé. Ses sessions sont fermées.`,
@@ -152,13 +155,15 @@ test("utilisateurs : création, connexion, réinitialisation et désactivation",
   const contexte3 = await browser.newContext();
   const page3 = await contexte3.newPage();
   await page3.goto("/login");
-  await page3.fill('input[type="email"]', email);
+  await page3.fill('input[name="email"][autocomplete="username"]', email);
   await page3.fill('input[type="password"]', nouveauMotDePasse);
   await page3.getByRole("button", { name: "Se connecter" }).click();
   await expect(
     page3.getByText("Compte désactivé. Contactez un administrateur."),
   ).toBeVisible();
-  await expect(page3).toHaveURL(/\/login$/);
+  // Une connexion refusée reste sur /login (SvelteKit garde `?/connexion` dans
+  // l'URL après une action nommée en échec).
+  await expect(page3).toHaveURL(/\/login(\?\/connexion)?$/);
   await contexte3.close();
 
   // Réactivation.

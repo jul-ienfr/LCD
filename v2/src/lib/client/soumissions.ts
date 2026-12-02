@@ -18,6 +18,7 @@ export const ATTENTE_SOUMISSION: Record<string, string> = {
   es: "Enviando…",
   it: "Invio…",
   de: "Senden…",
+  nl: "Versturen…",
 };
 
 const FENETRE_MS = 2_000;
@@ -35,6 +36,20 @@ export function rejeuTropRapide(
   fenetreMs: number = FENETRE_MS,
 ): boolean {
   return precedent !== undefined && maintenant - precedent < fenetreMs;
+}
+
+/**
+ * Empreinte courte du contenu d'un formulaire prêt à partir. Deux envois
+ * identiques sont un doublon ; un envoi corrigé après un refus de validation
+ * n'en est pas un, même dans la fenêtre de deux secondes.
+ */
+function signatureFormulaire(form: HTMLFormElement): string {
+  const morceaux: string[] = [];
+  for (const [nom, valeur] of new FormData(form)) {
+    morceaux.push(`${nom}=${typeof valeur === "string" ? valeur : valeur.name}`);
+  }
+  morceaux.sort();
+  return morceaux.join("\u0000");
 }
 
 /** Libellé d'attente dans la langue de la page, français par défaut. */
@@ -74,16 +89,28 @@ function appliquerChamp(champ: Element, valeur: unknown): boolean {
     if (TYPES_SANS_VALEUR.has(champ.type)) return false;
     if (champ.type === "checkbox" || champ.type === "radio") {
       champ.checked = listeValeurs(valeur).includes(champ.value);
-    } else {
-      champ.value = texteUnique(valeur);
+      return true;
     }
+    // Un champ retouché par la personne garde sa frappe : sur une page lente,
+    // la restauration après refus arrive après le début de la correction.
+    if (champ.value !== champ.defaultValue) return false;
+    champ.value = texteUnique(valeur);
     return true;
   }
   if (champ instanceof HTMLTextAreaElement) {
+    if (champ.value !== champ.defaultValue) return false;
     champ.value = texteUnique(valeur);
     return true;
   }
   if (champ instanceof HTMLSelectElement) {
+    // Même règle pour les listes : une valeur choisie par la personne depuis
+    // l'affichage de la page n'est pas écrasée par la restauration.
+    const indexDefaut = [...champ.options].findIndex(
+      (option) => option.defaultSelected,
+    );
+    if (champ.selectedIndex !== (indexDefaut === -1 ? 0 : indexDefaut)) {
+      return false;
+    }
     const retenues = new Set(listeValeurs(valeur));
     for (const option of champ.options) option.selected = retenues.has(option.value);
     return true;
@@ -190,7 +217,12 @@ function restaurer(element: HTMLElement): void {
 export function installerVerrouSoumissions(
   racine: Document = document,
 ): () => void {
-  let dernierEnvoi = new WeakMap<HTMLFormElement, number>();
+  // Dernier envoi par formulaire : instant et contenu. Un second envoi
+  // identique dans la fenêtre est un doublon ; un envoi corrigé passe.
+  let dernierEnvoi = new WeakMap<
+    HTMLFormElement,
+    { instant: number; signature: string }
+  >();
 
   function onsubmit(evenement: Event): void {
     const evt = evenement as SubmitEvent;
@@ -199,11 +231,20 @@ export function installerVerrouSoumissions(
     if (!doitVerrouiller(form.getAttribute("method"))) return;
 
     const maintenant = Date.now();
-    if (rejeuTropRapide(dernierEnvoi.get(form), maintenant)) {
+    const signature = signatureFormulaire(form);
+    const precedent = dernierEnvoi.get(form);
+    // Le refus ne doit viser que le même contenu : après un échec de
+    // validation (FR-041), la saisie corrigée doit pouvoir repartir sans
+    // attendre, sinon le bouton semble mort et la correction est perdue.
+    if (
+      precedent &&
+      rejeuTropRapide(precedent.instant, maintenant) &&
+      precedent.signature === signature
+    ) {
       evt.preventDefault();
       return;
     }
-    dernierEnvoi.set(form, maintenant);
+    dernierEnvoi.set(form, { instant: maintenant, signature });
 
     form.setAttribute("aria-busy", "true");
     form.classList.add("soumission-en-attente");

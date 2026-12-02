@@ -26,11 +26,13 @@
     <p role="status" class="ui-alerte ui-alerte--succes">{t.deuxfaOk}</p>
   {/if}
   {#if form?.message}
-    <p class:ui-alerte--danger={!form.ok} class:ui-alerte--succes={form.ok} class="ui-alerte" role={form.ok ? "status" : "alert"}>{form.message}</p>
+    <p class="ui-alerte ui-alerte--danger" role="alert">{form.message}</p>
+  {:else if data.message}
+    <p class="ui-alerte ui-alerte--succes" role="status">{data.message}</p>
   {/if}
 
   <section class="grid gap-4 sm:grid-cols-3">
-    <div class="ui-carte"><p class="text-sm text-encre-faine">{t.comptes}</p><p class="mt-1 text-2xl font-semibold">{data.utilisateurs.length}</p></div>
+    <div class="ui-carte"><p class="text-sm text-encre-faine">{t.comptes}</p><p class="mt-1 text-2xl font-semibold">{data.total}</p></div>
     <div class="ui-carte"><p class="text-sm text-encre-faine">{t.actifs}</p><p class="mt-1 text-2xl font-semibold">{data.actifs}</p></div>
     <div class="ui-carte"><p class="text-sm text-encre-faine">{t.admins}</p><p class="mt-1 text-2xl font-semibold">{data.admins}</p></div>
   </section>
@@ -57,6 +59,10 @@
       <h2 class="text-lg font-semibold">{t.equipe}</h2>
       <p class="text-xs text-encre-faine">{t.desactivationNote}</p>
     </div>
+    <form method="GET" class="flex flex-wrap items-end gap-3">
+      <label class="ui-champ-groupe flex-1"><span class="ui-label">{t.rechercher}</span><input class="ui-champ" type="search" name="q" defaultValue={data.recherche} placeholder={t.recherchePlaceholder} maxlength="100" /></label>
+      <button class="ui-bouton ui-bouton--secondaire" type="submit">{t.rechercher}</button>
+    </form>
     {#if data.utilisateurs.length === 0}
       <p class="ui-carte border-dashed text-encre-douce">{t.aucunUtilisateur}</p>
     {:else}
@@ -184,6 +190,13 @@
           </li>
         {/each}
       </ul>
+      {#if data.pages > 1}
+        <nav aria-label={t.equipe} class="flex flex-wrap items-center gap-3 text-sm">
+          {#if data.lienPrecedent}<a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.lienPrecedent}>{t.precedent}</a>{/if}
+          <span class="text-encre-faine">{t.page} {data.pageCourante} / {data.pages}</span>
+          {#if data.lienSuivant}<a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.lienSuivant}>{t.suivant}</a>{/if}
+        </nav>
+      {/if}
     {/if}
   </section>
 </main>

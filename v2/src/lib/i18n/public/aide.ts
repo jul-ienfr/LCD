@@ -1,12 +1,12 @@
-import { LANGUES, type Langue } from "@/lib/i18n";
+import { LANGUES_PUBLIQUES, type LanguePublique } from "@/domain/page-publique";
 
 /**
  * Dictionnaire de la page d'aide publique (`/aide`).
  *
  * Contrat (tâche T042 du plan 004) :
- * - les cinq langues de `LANGUES` sont présentes, avec **exactement les mêmes
- *   clés et la même forme** (listes de même longueur) et aucune valeur vide
- *   (`tests/ergonomie/i18n-aide.test.ts`) ;
+ * - les six langues de `LANGUES_PUBLIQUES` sont présentes, avec **exactement
+ *   les mêmes clés et la même forme** (listes de même longueur) et aucune
+ *   valeur vide (`tests/ergonomie/i18n-aide.test.ts`) ;
  * - `traductionsAide()` replie sur le français pour toute langue inconnue ;
  * - aucun JavaScript n'est requis : le serveur rend la langue demandée.
  */
@@ -201,7 +201,7 @@ const EN: TraductionsAide = {
   surtitre: "Help centre",
   titre: "How the platform works",
   intro:
-    "One system for the host, the guest, the owner and the service provider. Public pages and the guest area stay readable without JavaScript; forms are real HTML forms.",
+    "One system for the host, the guest, the owner and the service provider. Public pages and the guest area remain readable without JavaScript; forms are real HTML forms.",
   rolesTitre: "The 7 roles",
   rolesEntetes: ["Role", "Access"],
   roles: [
@@ -213,72 +213,74 @@ const EN: TraductionsAide = {
     {
       role: "Administrator",
       acces:
-        "Property settings, users, security, integrations, billing and full operational control.",
+        "Property settings, users, security, integrations, billing and full management.",
     },
     {
       role: "Host",
       acces:
-        "Listings, calendar, prices, cleaning, messages, reviews, inspections and day-to-day operations.",
+        "Properties, calendar, prices, cleaning, messages, reviews, condition reports and day-to-day operations.",
     },
     {
       role: "Accountant",
       acces:
-        "Invoices, payments, accounting exports and tax settings, with no access to other modules.",
+        "Invoices, payments, accounting exports and tax settings, without access to other modules.",
     },
     {
       role: "Service provider",
       acces:
-        "Assigned jobs, time tracking, before/after photos and job completion.",
+        "Assigned jobs, time tracking, before/after photos and closing of interventions.",
     },
     {
       role: "Owner",
       acces:
-        "Statement of their properties, costs, commissions and documents, read-only, plus, according to the visibility set for each property by the mandate: no shared interventions if evidence is hidden; a summary of interventions (date, type, evidence status) if the level is summary; full details (actual timings, duration/differences and refusal reason when shown) and proof photos if the level is full details and photos.",
+        "Statement for their properties, costs, commissions and documents, read-only, plus, depending on the visibility set for each property by the mandate: no shared interventions if evidence is hidden; a summary of interventions (date, type, evidence status) if the level is summary; full details (actual times, duration/deviations and refusal reason where applicable) and evidence photos if the level is detail and photos.",
     },
     {
       role: "Sales",
       acces:
-        "Leads, pipeline, profitability simulator and quotes, with no access to operations.",
+        "Prospects, pipeline, profitability simulator and offers, without access to operations.",
     },
   ],
   rolesNote:
-    "A user may hold several roles. Rights are checked again on every server-side action, not only in the interface.",
+    "A user may hold several roles. Rights are rechecked on every server-side action, not only in the interface.",
   espacesTitre: "The areas",
   espacesEntetes: ["Address", "Roles", "Content"],
   espaces: [
     {
       chemin: "/hote",
       roles: "Administrator, host, accountant",
-      contenu: "Dashboard: key figures, arrivals and departures, today's tasks, shortcuts.",
+      contenu:
+        "Dashboard: key figures, arrivals and departures, today's tasks, shortcuts.",
     },
     {
       chemin: "/hote/logements",
       roles: "Administrator, host",
       contenu:
-        "Property records, equipment, access, owners and listing compliance.",
+        "Property profiles, amenities, access, owners and listing compliance.",
     },
     {
       chemin: "/hote/planning",
       roles: "Administrator, host",
-      contenu: "Stay calendar, blocks, ICS imports and conflict resolution.",
+      contenu:
+        "Stay calendar, blocks, ICS imports and conflict resolution.",
     },
     {
       chemin: "/hote/menage",
       roles: "Administrator, host",
       contenu:
-        "Cleanings to do, checklists, photo evidence, tracked time and sign-off.",
+        "Cleaning to do, checklists, photo evidence, tracked time and closing.",
     },
     {
       chemin: "/presta",
       roles: "Administrator, host, service provider",
       contenu:
-        "Assigned jobs: start and end time tracking, before/after photos, submitting the evidence and following up rejected jobs.",
+        "Assigned jobs: clocking start and end, before/after photos, evidence submission and follow-up of refusals to fix.",
     },
     {
       chemin: "/proprio",
       roles: "Administrator, host, owner",
       contenu:
-        "Mandate statement and archived statements, plus the property's jobs — and their photos — when the mandate's visibility setting opens them. Read-only.",
+        "Mandate statement and archived statements, plus the property's interventions — and their photos — when the visibility set by the mandate opens them. Read-only.",
     },
     {
       chemin: "/reserver",
@@ -289,7 +291,7 @@ const EN: TraductionsAide = {
       chemin: "/voyageur",
       roles: "Guest (signed link)",
       contenu:
-        "Stay guide, access, messages, incidents and check-out survey, without an account.",
+        "Stay guide, access, messages, incidents and departure questionnaire, without an account.",
     },
     {
       chemin: "/supervision/apparence",
@@ -300,15 +302,15 @@ const EN: TraductionsAide = {
   ],
   horsLigneTitre: "Offline and old phones",
   horsLigneTexte1:
-    "The guest area and the public pages are rendered on the server: they display without JavaScript and without installation. Once the page is open, content already loaded stays readable if the network drops; replayable writes are queued with a stable reference so that nothing is duplicated when the network returns.",
+    "The guest area and public pages are rendered on the server: they display without JavaScript and without installation. Once the page is open, the content already loaded stays readable if the network drops; replayable writes are queued with a stable reference to avoid duplicates when the network returns.",
   horsLigneTexte2:
     "Sensitive documents (contracts, invoices, guest links) rely on signed links with a limited lifetime: do not forward them to third parties.",
   limitesTitre: "What is real — and the limits",
   limites: [
-    "Bookings, contracts, invoices, payments, cleanings and incidents are stored in the database and traced in the audit log.",
-    "Nothing is written automatically to booking platforms: ICS calendars are imported read-only and conflicts are reported.",
-    "No card payment is collected by the platform: deposits and payments are tracked, not charged.",
-    "Sending e-mails depends on the property configuration; it can be disabled.",
+    "Bookings, contracts, invoices, payments, cleaning and incidents are stored in the database and traced in the audit log.",
+    "Nothing is written automatically to booking platforms: ICS calendars are imported read-only and conflicts are flagged.",
+    "The platform does not collect card payments: deposits and payments are tracked, not charged.",
+    "Email sending depends on the property's configuration; it can be disabled.",
     "The instance is single-property and does not yet use a two-way synchronisation channel with OTAs.",
   ],
   piedMentions: "Legal notice & terms",
@@ -330,24 +332,24 @@ const ES: TraductionsAide = {
   surtitre: "Centro de ayuda",
   titre: "Cómo funciona la plataforma",
   intro:
-    "Un solo sistema para el anfitrión, el viajero, el propietario y el proveedor. Las páginas públicas y el espacio del viajero siguen consultándose sin JavaScript; los formularios son formularios HTML reales.",
+    "Un solo sistema para el anfitrión, el huésped, el propietario y el proveedor. Las páginas públicas y el área del huésped siguen siendo consultables sin JavaScript; los formularios son formularios HTML reales.",
   rolesTitre: "Los 7 roles",
   rolesEntetes: ["Rol", "Acceso"],
   roles: [
     {
       role: "Superadministrador",
       acces:
-        "Apariencia global, supervisión de la plataforma y registro de auditoría, además de los permisos de administración.",
+        "Apariencia global, supervisión de la plataforma y registro de auditoría, además de los derechos de administración.",
     },
     {
       role: "Administrador",
       acces:
-        "Configuración del establecimiento, usuarios, seguridad, integraciones, facturación y control completo.",
+        "Configuración del establecimiento, usuarios, seguridad, integraciones, facturación y gestión completa.",
     },
     {
       role: "Anfitrión",
       acces:
-        "Alojamientos, calendario, precios, limpieza, mensajes, opiniones, inventarios y operaciones diarias.",
+        "Alojamientos, calendario, precios, limpieza, mensajes, opiniones, actas de estado y operaciones diarias.",
     },
     {
       role: "Contable",
@@ -357,21 +359,21 @@ const ES: TraductionsAide = {
     {
       role: "Proveedor",
       acces:
-        "Tareas asignadas, registro horario, fotos antes/después y cierre de las intervenciones.",
+        "Misiones asignadas, fichaje, fotos antes/después y cierre de las intervenciones.",
     },
     {
       role: "Propietario",
       acces:
-        "Extracto de sus alojamientos, gastos, comisiones y documentos, solo lectura, además, según la visibilidad configurada para cada alojamiento en el mandato: ninguna intervención compartida si las pruebas están ocultas; un resumen de las intervenciones (fecha, tipo, estado de la prueba) si el nivel es resumen; el detalle completo (horarios reales, duración/diferencias y motivo de rechazo si procede) y las fotos de prueba si el nivel es detalle y fotos.",
+        "Estado de sus alojamientos, gastos, comisiones y documentos, en solo lectura, y además, según la visibilidad fijada para cada alojamiento por el mandato: ninguna intervención compartida si las pruebas están ocultas; un resumen de las intervenciones (fecha, tipo, estado de la prueba) si el nivel es resumen; el detalle completo (fichajes reales, duración/desviaciones y motivo de rechazo en su caso) y las fotos de prueba si el nivel es detalle y fotos.",
     },
     {
       role: "Comercial",
       acces:
-        "Prospectos, pipeline, simulador de rentabilidad y ofertas, sin acceso a la operación.",
+        "Prospectos, pipeline, simulador de rentabilidad y ofertas, sin acceso a la explotación.",
     },
   ],
   rolesNote:
-    "Un usuario puede acumular varios roles. Los permisos se verifican de nuevo en cada acción del servidor, no solo en la interfaz.",
+    "Un usuario puede tener varios roles. Los derechos se verifican de nuevo en cada acción del servidor, no solo en la interfaz.",
   espacesTitre: "Los espacios",
   espacesEntetes: ["Dirección", "Roles", "Contenido"],
   espaces: [
@@ -385,7 +387,7 @@ const ES: TraductionsAide = {
       chemin: "/hote/logements",
       roles: "Administrador, anfitrión",
       contenu:
-        "Fichas de alojamiento, equipamiento, accesos, propietarios y cumplimiento de los anuncios.",
+        "Fichas de alojamiento, equipamiento, accesos, propietarios y conformidad de los anuncios.",
     },
     {
       chemin: "/hote/planning",
@@ -397,28 +399,28 @@ const ES: TraductionsAide = {
       chemin: "/hote/menage",
       roles: "Administrador, anfitrión",
       contenu:
-        "Limpiezas pendientes, listas de comprobación, fotos de prueba, tiempo registrado y cierre.",
+        "Limpiezas pendientes, listas de control, pruebas fotográficas, tiempo fichado y cierre.",
     },
     {
       chemin: "/presta",
       roles: "Administrador, anfitrión, proveedor",
       contenu:
-        "Intervenciones asignadas: registro del inicio y del fin, fotos antes/después, envío de la prueba y seguimiento de los rechazos por corregir.",
+        "Intervenciones asignadas: fichaje de inicio y fin, fotos antes/después, envío de la prueba y seguimiento de los rechazos que hay que corregir.",
     },
     {
       chemin: "/proprio",
       roles: "Administrador, anfitrión, propietario",
       contenu:
-        "Extracto del mandato y extractos archivados, además de las intervenciones del alojamiento —y sus fotos— cuando la visibilidad configurada las abre. Solo lectura.",
+        "Estado del mandato y estados archivados, además de las intervenciones del alojamiento — y sus fotos — cuando la visibilidad fijada por el mandato las abre. Solo lectura.",
     },
     {
       chemin: "/reserver",
       roles: "Público",
-      contenu: "Solicitud de reserva directa, presupuestos y disponibilidad.",
+      contenu: "Solicitud de reserva directa, presupuesto y disponibilidad.",
     },
     {
       chemin: "/voyageur",
-      roles: "Viajero (enlace firmado)",
+      roles: "Huésped (enlace firmado)",
       contenu:
         "Guía de la estancia, accesos, mensajes, incidencias y cuestionario de salida, sin cuenta.",
     },
@@ -431,16 +433,16 @@ const ES: TraductionsAide = {
   ],
   horsLigneTitre: "Sin conexión y teléfonos antiguos",
   horsLigneTexte1:
-    "El espacio del viajero y las páginas públicas se renderizan en el servidor: se muestran sin JavaScript y sin instalación. Una vez abierta la página, el contenido ya cargado sigue consultándose si cae la red; las escrituras rejugables se ponen en cola con una referencia estable para evitar duplicados al volver la red.",
+    "El área del huésped y las páginas públicas se generan en el servidor: se muestran sin JavaScript y sin instalación. Una vez abierta la página, el contenido ya cargado sigue consultable si cae la red; las escrituras reejecutables se ponen en cola con una referencia estable para evitar duplicados al volver la red.",
   horsLigneTexte2:
-    "Los documentos sensibles (contratos, facturas, enlaces del viajero) se basan en enlaces firmados con caducidad: no los reenvíe a terceros.",
+    "Los documentos sensibles (contratos, facturas, enlaces del huésped) se basan en enlaces firmados de duración limitada: no los comparta con terceros.",
   limitesTitre: "Lo que es real — y los límites",
   limites: [
-    "Las reservas, contratos, facturas, pagos, limpiezas e incidencias se guardan en la base de datos y se registran en el registro de auditoría.",
-    "Nada se envía automáticamente a las plataformas de reserva: los calendarios ICS se importan en solo lectura y los conflictos se señalan.",
-    "La plataforma no realiza ningún cobro con tarjeta: las fianzas y los pagos se siguen, no se debitan.",
+    "Las reservas, contratos, facturas, pagos, limpiezas e incidencias se guardan en la base de datos y se trazan en el registro de auditoría.",
+    "No se envía nada automáticamente a las plataformas de reserva: los calendarios ICS se importan en solo lectura y los conflictos se señalan.",
+    "La plataforma no realiza ningún cobro con tarjeta: las fianzas y los pagos se siguen, no se cargan.",
     "El envío de correos depende de la configuración del establecimiento; puede desactivarse.",
-    "La instancia es monoestablecimiento y aún no usa un canal de sincronización bidireccional con las OTA.",
+    "La instancia es de un solo establecimiento y aún no utiliza un canal de sincronización bidireccional con las OTA.",
   ],
   piedMentions: "Aviso legal y condiciones",
   piedReserver: "Reservar una estancia",
@@ -451,12 +453,12 @@ const ES: TraductionsAide = {
 const IT: TraductionsAide = {
   locale: "it-IT",
   langue: "Italiano",
-  metaTitre: "Assistenza — {nom}",
+  metaTitre: "Aiuto — {nom}",
   metaDescription:
-    "Ruoli, aree, funzionamento offline e limiti noti della piattaforma LCD.",
+    "Ruoli, spazi, funzionamento offline e limiti noti della piattaforma LCD.",
   filAriane: "Percorso di navigazione",
   accueil: "Home",
-  aide: "Assistenza",
+  aide: "Aiuto",
   choisirLangue: "Scegli la lingua",
   surtitre: "Centro assistenza",
   titre: "Come funziona la piattaforma",
@@ -473,12 +475,12 @@ const IT: TraductionsAide = {
     {
       role: "Amministratore",
       acces:
-        "Configurazione della struttura, utenti, sicurezza, integrazioni, fatturazione e controllo completo.",
+        "Configurazione della struttura, utenti, sicurezza, integrazioni, fatturazione e gestione completa.",
     },
     {
       role: "Host",
       acces:
-        "Alloggi, calendario, prezzi, pulizie, messaggi, recensioni, stati dei luoghi e operazioni quotidiane.",
+        "Alloggi, calendario, prezzi, pulizie, messaggi, recensioni, verbali di stato e operazioni quotidiane.",
     },
     {
       role: "Contabile",
@@ -493,24 +495,24 @@ const IT: TraductionsAide = {
     {
       role: "Proprietario",
       acces:
-        "Estratto dei suoi alloggi, costi, commissioni e documenti, in sola lettura, inoltre, in base alla visibilità impostata per ciascun alloggio dal mandato: nessun intervento condiviso se le prove sono nascoste; un riepilogo degli interventi (data, tipo, stato della prova) se il livello è riepilogo; il dettaglio completo (orari effettivi, durata/differenze ed eventuale motivo di rifiuto) e le foto di prova se il livello è dettaglio e foto.",
+        "Estratto dei suoi alloggi, costi, provvigioni e documenti, in sola lettura, inoltre, secondo la visibilità impostata per ogni alloggio dal mandato: nessun intervento condiviso se le prove sono nascoste; un riepilogo degli interventi (data, tipo, stato della prova) se il livello è riepilogo; il dettaglio completo (timbrature reali, durata/scostamenti e motivo del rifiuto se del caso) e le foto di prova se il livello è dettaglio e foto.",
     },
     {
       role: "Commerciale",
       acces:
-        "Contatti, pipeline, simulatore di redditività e offerte, senza accesso alla gestione operativa.",
+        "Potenziali clienti, pipeline, simulatore di redditività e offerte, senza accesso alla gestione operativa.",
     },
   ],
   rolesNote:
-    "Un utente può cumulare più ruoli. I diritti vengono verificati di nuovo a ogni azione lato server, non solo nell’interfaccia.",
-  espacesTitre: "Le aree",
+    "Un utente può cumulare più ruoli. I diritti vengono ricontrollati a ogni azione lato server, non solo nell’interfaccia.",
+  espacesTitre: "Gli spazi",
   espacesEntetes: ["Indirizzo", "Ruoli", "Contenuto"],
   espaces: [
     {
       chemin: "/hote",
       roles: "Amministratore, host, contabile",
       contenu:
-        "Dashboard: indicatori, arrivi e partenze, attività del giorno, scorciatoie.",
+        "Pannello: indicatori, arrivi e partenze, attività del giorno, scorciatoie.",
     },
     {
       chemin: "/hote/logements",
@@ -528,24 +530,24 @@ const IT: TraductionsAide = {
       chemin: "/hote/menage",
       roles: "Amministratore, host",
       contenu:
-        "Pulizie da fare, checklist, prove fotografiche, tempo registrato e chiusura.",
+        "Pulizie da fare, checklist, prove fotografiche, tempo timbrato e chiusura.",
     },
     {
       chemin: "/presta",
       roles: "Amministratore, host, fornitore",
       contenu:
-        "Interventi assegnati: timbratura di inizio e fine, foto prima/dopo, invio della prova e seguito dei rifiuti da correggere.",
+        "Interventi assegnati: timbratura di inizio e fine, foto prima/dopo, invio della prova e follow-up dei rifiuti da correggere.",
     },
     {
       chemin: "/proprio",
       roles: "Amministratore, host, proprietario",
       contenu:
-        "Estratto del mandato ed estratti archiviati, più gli interventi dell’alloggio — e le relative foto — quando la visibilità impostata li apre. Sola lettura.",
+        "Estratto del mandato ed estratti archiviati, più gli interventi dell’alloggio — e le loro foto — quando la visibilità impostata dal mandato li apre. Sola lettura.",
     },
     {
       chemin: "/reserver",
       roles: "Pubblico",
-      contenu: "Richiesta di prenotazione diretta, preventivi e disponibilità.",
+      contenu: "Richiesta di prenotazione diretta, preventivo e disponibilità.",
     },
     {
       chemin: "/voyageur",
@@ -710,16 +712,148 @@ const DE: TraductionsAide = {
   retourAccueil: "Zurück zur Startseite",
 };
 
-/** Les cinq langues publiées, dans l'ordre de `LANGUES`. */
-export const AIDE: Record<Langue, TraductionsAide> = {
+const NL: TraductionsAide = {
+  locale: "nl-NL",
+  langue: "Nederlands",
+  metaTitre: "Hulp — {nom}",
+  metaDescription:
+    "Rollen, ruimtes, offline werking en bekende beperkingen van het LCD-platform.",
+  filAriane: "Kruimelpad",
+  accueil: "Home",
+  aide: "Hulp",
+  choisirLangue: "Taal kiezen",
+  surtitre: "Helpcentrum",
+  titre: "Hoe het platform werkt",
+  intro:
+    "Eén systeem voor de gastheer, de gast, de eigenaar en de dienstverlener. De openbare pagina's en de gastenruimte blijven leesbaar zonder JavaScript; formulieren zijn echte HTML-formulieren.",
+  rolesTitre: "De 7 rollen",
+  rolesEntetes: ["Rol", "Toegang"],
+  roles: [
+    {
+      role: "Superbeheerder",
+      acces:
+        "Globale vormgeving, toezicht op het platform en auditlogboek, naast de beheerdersrechten.",
+    },
+    {
+      role: "Beheerder",
+      acces:
+        "Instellingen van de vestiging, gebruikers, beveiliging, integraties, facturatie en volledige aansturing.",
+    },
+    {
+      role: "Gastheer",
+      acces:
+        "Woningen, planning, prijzen, schoonmaak, berichten, beoordelingen, staatbeschrijvingen en dagelijkse werkzaamheden.",
+    },
+    {
+      role: "Boekhouder",
+      acces:
+        "Facturen, betalingen, boekhoudexports en fiscale instellingen, zonder toegang tot de andere modules.",
+    },
+    {
+      role: "Dienstverlener",
+      acces:
+        "Toegewezen opdrachten, tijdsregistratie, foto's voor/na en afsluiting van de interventies.",
+    },
+    {
+      role: "Eigenaar",
+      acces:
+        "Overzicht van zijn woningen, kosten, commissies en documenten, alleen-lezen, en daarnaast, afhankelijk van de zichtbaarheid die het mandaat per woning instelt: geen gedeelde interventies als de bewijzen verborgen zijn; een samenvatting van de interventies (datum, type, status van het bewijs) als het niveau samenvatting is; de volledige details (werkelijke tijden, duur/afwijkingen en indien van toepassing de reden van weigering) en de bewijsfoto's als het niveau detail en foto's is.",
+    },
+    {
+      role: "Verkoop",
+      acces:
+        "Prospecten, pipeline, rentabiliteitssimulator en aanbiedingen, zonder toegang tot de exploitatie.",
+    },
+  ],
+  rolesNote:
+    "Een gebruiker kan meerdere rollen hebben. De rechten worden bij elke actie aan de serverzijde opnieuw gecontroleerd, niet alleen in de interface.",
+  espacesTitre: "De ruimtes",
+  espacesEntetes: ["Adres", "Rollen", "Inhoud"],
+  espaces: [
+    {
+      chemin: "/hote",
+      roles: "Beheerder, gastheer, boekhouder",
+      contenu:
+        "Dashboard: kerncijfers, aankomsten en vertrekken, taken van de dag, snelkoppelingen.",
+    },
+    {
+      chemin: "/hote/logements",
+      roles: "Beheerder, gastheer",
+      contenu:
+        "Woningfiches, voorzieningen, toegang, eigenaars en conformiteit van de advertenties.",
+    },
+    {
+      chemin: "/hote/planning",
+      roles: "Beheerder, gastheer",
+      contenu:
+        "Kalender van de verblijven, blokkades, ICS-imports en conflicthantering.",
+    },
+    {
+      chemin: "/hote/menage",
+      roles: "Beheerder, gastheer",
+      contenu:
+        "Openstaande schoonmaak, checklists, fotobewijzen, geregistreerde tijd en afsluiting.",
+    },
+    {
+      chemin: "/presta",
+      roles: "Beheerder, gastheer, dienstverlener",
+      contenu:
+        "Toegewezen interventies: in- en uitklokken, foto's voor/na, indienen van het bewijs en opvolging van te corrigeren weigeringen.",
+    },
+    {
+      chemin: "/proprio",
+      roles: "Beheerder, gastheer, eigenaar",
+      contenu:
+        "Mandaatoverzicht en gearchiveerde overzichten, plus de interventies van de woning — en hun foto's — wanneer de door het mandaat ingestelde zichtbaarheid ze opent. Alleen-lezen.",
+    },
+    {
+      chemin: "/reserver",
+      roles: "Openbaar",
+      contenu: "Rechtstreeks boekingsverzoek, offerte en beschikbaarheid.",
+    },
+    {
+      chemin: "/voyageur",
+      roles: "Gast (ondertekende link)",
+      contenu:
+        "Gids van het verblijf, toegang, berichten, incidenten en vertrekvragenlijst, zonder account.",
+    },
+    {
+      chemin: "/supervision/apparence",
+      roles: "Superbeheerder",
+      contenu:
+        "Eén globaal thema, identiteit, ondertekende preview, publicatie en terugdraaien.",
+    },
+  ],
+  horsLigneTitre: "Offline en oude telefoons",
+  horsLigneTexte1:
+    "De gastenruimte en de openbare pagina's worden op de server gerenderd: ze verschijnen zonder JavaScript en zonder installatie. Zodra de pagina open is, blijft de geladen inhoud leesbaar als het netwerk wegvalt; herhaalbare schrijfacties worden in de wachtrij gezet met een stabiele referentie om duplicaten bij terugkeer van het netwerk te voorkomen.",
+  horsLigneTexte2:
+    "Gevoelige documenten (contracten, facturen, gastlinks) berusten op ondertekende links met beperkte geldigheid: geef ze niet door aan derden.",
+  limitesTitre: "Wat echt is — en de beperkingen",
+  limites: [
+    "Boekingen, contracten, facturen, betalingen, schoonmaak en incidenten worden in de database opgeslagen en in het auditlogboek gevolgd.",
+    "Er wordt niets automatisch naar boekingsplatformen geschreven: ICS-kalenders worden alleen-lezen geïmporteerd en conflicten worden gemeld.",
+    "Het platform int geen betalingen met kaart: waarborgen en betalingen worden gevolgd, niet afgeschreven.",
+    "Het versturen van e-mails hangt af van de configuratie van de vestiging; het kan uitgeschakeld zijn.",
+    "De instantie is voor één vestiging en gebruikt nog geen tweerichtingskanaal voor synchronisatie met de OTA's.",
+  ],
+  piedMentions: "Juridische informatie & voorwaarden",
+  piedReserver: "Een verblijf boeken",
+  piedAvis: "Mijn mening over de site geven",
+  retourAccueil: "Terug naar home",
+};
+
+/** Les six langues publiées, dans l'ordre de `LANGUES_PUBLIQUES`. */
+export const AIDE: Record<LanguePublique, TraductionsAide> = {
   fr: FR,
   en: EN,
   it: IT,
   es: ES,
   de: DE,
+  nl: NL,
 };
 
-const CONNUES = new Set<string>(LANGUES);
+const CONNUES = new Set<string>(LANGUES_PUBLIQUES);
 
 /**
  * Traductions de l'aide pour une langue quelconque.
@@ -727,6 +861,6 @@ const CONNUES = new Set<string>(LANGUES);
  */
 export function traductionsAide(langue: unknown): TraductionsAide {
   return typeof langue === "string" && CONNUES.has(langue)
-    ? AIDE[langue as Langue]
+    ? AIDE[langue as LanguePublique]
     : AIDE.fr;
 }
