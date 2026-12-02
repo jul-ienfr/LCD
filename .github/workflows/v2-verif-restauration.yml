@@ -35,7 +35,7 @@ jobs:
       RTO_MAX_MINUTES: "30"
       RPO_MAX_HEURES: "24"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Vérifier les secrets
         run: |
@@ -44,7 +44,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -102,7 +102,7 @@ jobs:
 
       - name: Publier la preuve de restauration
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: preuve-restauration-${{ github.run_id }}
           path: v2/preuves/restauration-*.json
