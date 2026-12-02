@@ -130,3 +130,11 @@ deploy/pare-feu.log
 
 # Local Netlify folder
 .netlify
+
+# Brouillons de mise au point : jamais versionnés.
+# Un fichier `zz-*` dans e2e/ est ramassé par Playwright (testDir ./e2e) et
+# s'exécute dans la suite, alors qu'il sert à instrumenter un parcours.
+v2/e2e/zz-*.spec.ts
+v2/tmp-*
+tmp-*.diff
+tmp-*.txt
