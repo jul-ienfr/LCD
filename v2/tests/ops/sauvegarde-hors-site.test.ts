@@ -123,7 +123,11 @@ describe("photos couvertes par la copie hors-site (FR-007)", () => {
 
 describe("branchement de la copie hors-site (FR-006/FR-007)", () => {
   it("publie la sauvegarde comme artefact hors du serveur", () => {
-    expect(BACKUP).toContain("actions/upload-artifact@v4");
+    // Le numéro majeur suit les mises à jour automatiques du groupe « actions »
+    // (Dependabot). Tester « v4 » en dur faisait échouer la CI dès la première
+    // montée de version, sans qu'aucun comportement change : on vérifie
+    // l'action et le fait qu'elle soit épinglée à une version.
+    expect(BACKUP).toMatch(/actions\/upload-artifact@v\d+/);
     expect(BACKUP).toContain("lcd-backup-${{ github.run_id }}");
     expect(BACKUP).toContain("if: failure()");
     expect(BACKUP).toContain("secrets.ALERTE_WEBHOOK_URL");
