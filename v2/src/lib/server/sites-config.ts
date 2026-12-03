@@ -9,7 +9,10 @@
  * module ne sert qu'à savoir si une box est déclarée et joignable.
  */
 
+import { and, eq } from "drizzle-orm";
 import { env } from "@/lib/env";
+import { withTenant } from "@/infrastructure/db/client";
+import { logements } from "@/infrastructure/db/schema";
 import { creerRuntimeBox } from "@/infrastructure/adapters/runtime-box-http";
 import { DrizzlePortesRepository } from "@/infrastructure/db/repositories/portes-repository";
 import type { EtatBox } from "@/application/ports/runtime-box";
@@ -50,6 +53,35 @@ export async function resoudreBox(
     return { boxId, source: "environnement", site: null };
   }
   return null;
+}
+
+/**
+ * Box d'un logement, via son site (spec 008).
+ *
+ * `resoudreBox` prend un `boxId` : un appelant qui n'a que le logement ne peut
+ * pas l'utiliser seul. Sans site rattaché, il n'y a pas de box — un logement
+ * non rattaché ne doit pas atterrir silencieusement sur la box d'un autre.
+ *
+ * `lcd_sites` est filtré par le tenant, comme tout le reste : deviner un
+ * `site_id` d'un autre tenant ne résout rien.
+ */
+export async function resoudreBoxDuLogement(
+  tenantId: string,
+  logementId: string,
+): Promise<BoxResolue | null> {
+  const siteId = await withTenant(tenantId, async (tx) => {
+    const [ligne] = await tx
+      .select({ siteId: logements.siteId })
+      .from(logements)
+      .where(and(eq(logements.tenantId, tenantId), eq(logements.id, logementId)))
+      .limit(1);
+    return ligne?.siteId ?? null;
+  });
+  if (!siteId) return null;
+
+  const site = await new DrizzlePortesRepository().trouverSite(tenantId, siteId);
+  if (!site) return null;
+  return (await resoudreBox(tenantId, site.boxId)) ?? null;
 }
 
 /** État d'une box, sans jamais exposer son jeton. */

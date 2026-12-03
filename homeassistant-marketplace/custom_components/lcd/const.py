@@ -117,10 +117,21 @@ SOURCES: Final[tuple[str, ...]] = (SOURCE_MANUEL, SOURCE_AUTOMATION)
 OUTCOME_PERFORMED: Final = "performed"
 OUTCOME_REFUSED: Final = "refused"
 OUTCOME_FAILED: Final = "failed"
+# Une commande acceptée par HA mais sans effet constaté : la clim est en mode
+# manuel, ou l'entité n'existe pas. v2 ne doit jamais afficher « fait ».
+OUTCOME_SANS_EFFET: Final = "sans_effet"
 REASON_COOLDOWN: Final = "cooldown_active"
 REASON_GARDE: Final = "garde_refusee"
 REASON_BOX: Final = "box_injoignable"
 REASON_CONFIRMATION: Final = "confirmation_requise"
+REASON_INCONNUE: Final = "capacite_inconnue"
+REASON_BORNES: Final = "hors_bornes"
+REASON_OK: Final = "ok"
+
+# --- Commandes HA (spec 008) -------------------------------------------------
+SERVICE_COMMANDER: Final = "commander"
+#: JSON `{"clim_salon": "climate.salon", "hall": "script.unlock_garde"}`.
+CONF_ENTITES: Final = "entites"
 
 # Délai maximal d'un appel de script HA. Un script de garde qui bloque plus
 # longtemps doit échouer franchement : une ouverture « peut-être partie » ne

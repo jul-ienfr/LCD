@@ -24,6 +24,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import LcdAuthError, LcdClient, LcdConnectionError, LcdError, LcdResponseError
 from .const import (
     CONF_BASE_URL,
+    CONF_ENTITES,
     CONF_QUI,
     CONF_SCAN_INTERVAL,
     CONF_SITE_CODE,
@@ -196,6 +197,10 @@ class LcdOptionsFlow(OptionsFlow):
             nouveau[CONF_WEBHOOK_SECRET] = str(
                 user_input.get(CONF_WEBHOOK_SECRET) or ""
             ).strip()
+            # `entites` : JSON `{"clim_salon": "climate.salon"}`. Validé au
+            # chargement (commande.py), pas ici — une valeur invalide refuse
+            # les commandes sans empêcher l'intégration de démarrer.
+            nouveau[CONF_ENTITES] = str(user_input.get(CONF_ENTITES) or "").strip()
             return self.async_create_entry(title="", data=nouveau)
 
         actuel = self.config_entry
@@ -223,6 +228,9 @@ class LcdOptionsFlow(OptionsFlow):
                     ): str,
                     vol.Optional(
                         CONF_WEBHOOK_SECRET, default=_opt(CONF_WEBHOOK_SECRET, "")
+                    ): str,
+                    vol.Optional(
+                        CONF_ENTITES, default=_opt(CONF_ENTITES, "")
                     ): str,
                 }
             ),

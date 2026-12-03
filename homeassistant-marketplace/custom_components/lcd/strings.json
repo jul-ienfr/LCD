@@ -45,19 +45,47 @@
           "qui": "Compte humain pour les écritures",
           "site_code": "Code du site (pour les événements de porte)",
           "webhook_url": "URL du webhook v2 (événements de porte)",
-          "webhook_secret": "Secret de signature du webhook"
+          "webhook_secret": "Secret de signature du webhook",
+          "entites": "Entités pilotables (JSON)"
         },
         "data_description": {
           "scan_interval": "Entre 60 et 3600. La passerelle a son propre cache de 90 s : inutile de descendre plus bas.",
           "qui": "Identifiant d'une personne de `custom/acces.yaml` (ex. `personne_02`). Obligatoire pour utiliser les boutons d'action : la passerelle refuse les comptes machine.",
           "site_code": "Le code du site tel que déclaré dans v2 (table `sites`), ex. `site_santa_severa`. Nécessaire pour que l'ouverture d'une porte soit rattachée au bon site.",
           "webhook_url": "Ex. `https://api.exemple.fr/api/ha/evenements`. Vide = aucun événement envoyé (la porte s'ouvre quand même, mais v2 n'en garde pas de trace).",
-          "webhook_secret": "Le même `HA_WEBHOOK_SECRET` que côté v2. Il signe chaque événement en HMAC-SHA256."
+          "webhook_secret": "Le même `HA_WEBHOOK_SECRET` que côté v2. Il signe chaque événement en HMAC-SHA256.",
+          "entites": "Dictionnaire JSON des cibles pilotables, ex. `{\"clim_salon\": \"climate.salon\", \"hall\": \"light.hall\"}`. Seuls ces noms sont acceptés ; un `entity_id` absent d'ici est refusé."
         }
       }
     }
   },
   "services": {
+    "commander": {
+      "name": "Commander un équipement",
+      "description": "Exécute une capacité fermée (clim, chauffage, lumières, scénario, porte) sur une cible déclarée, puis relit l'état pour vérifier l'effet. L'autorisation est tranchée par LCD avant l'appel.",
+      "fields": {
+        "capacite": {
+          "name": "Capacité",
+          "description": "`consigne_clim`, `consigne_chauffage`, `lumieres`, `scenario`, `ouvrir_porte` ou `lire_etat`."
+        },
+        "cible": {
+          "name": "Cible",
+          "description": "Nom logique déclaré dans l'option `entites`, ex. `clim_salon`."
+        },
+        "valeur": {
+          "name": "Valeur",
+          "description": "Consigne (22), booléen (true/false) ou nom de scène, selon la capacité."
+        },
+        "acteur": {
+          "name": "Auteur",
+          "description": "Qui commande, pour la traçabilité."
+        },
+        "confirme": {
+          "name": "Confirmation",
+          "description": "Obligatoire (`true`) pour `ouvrir_porte`."
+        }
+      }
+    },
     "ouvrir_porte": {
       "name": "Ouvrir une porte",
       "description": "Exécute le script de garde d'une porte, puis envoie un événement signé à v2. Ne décide pas de l'autorisation : celle-ci est tranchée par v2 avant l'appel.",

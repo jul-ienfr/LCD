@@ -80,9 +80,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # quel que soit le nombre d'entrées : `async_enregistrer_services` est
     # idempotent. Les décharger au déchargement de l'entrée rendrait un
     # service fantôme si une autre entrée reste active.
+    from .commande import async_enregistrer_services_commande
     from .services import async_enregistrer_services
 
     await async_enregistrer_services(hass)
+    await async_enregistrer_services_commande(hass)
     return True
 
 

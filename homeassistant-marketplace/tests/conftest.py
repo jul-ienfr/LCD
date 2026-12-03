@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import socket as _socket_mod
 import sys
 import threading
 from collections.abc import Generator
@@ -29,6 +30,9 @@ import pytest
 import pytest_socket
 
 pytest_plugins = ["pytest_homeassistant_custom_component"]
+
+#: `socket.socketpair()` d'origine, capturé avant tout remplacement.
+_VRAIE_PAIRE = _socket_mod.socketpair
 
 if sys.platform == "win32":  # pragma: no cover - spécifique plateforme
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
@@ -45,14 +49,41 @@ def pytest_configure(config) -> None:
         politique._loop_factory = asyncio.SelectorEventLoop  # noqa: SLF001
 
 
+@pytest.fixture
+def event_loop():
+    """Boucle du test, créée sous le garde levé — puis le garde est rétabli.
+
+    On ne peut pas se contenter d'appeler `enable_socket()` ailleurs : le
+    garde de pytest-socket est reposé par le harnais au *setup* de chaque
+    test, et `event_loop` est instancié juste après. La seule socket ouverte
+    ici est le self-pipe d'asyncio ; toute autre création reste refusée par le
+    garde dès que cette fixture a rendu sa boucle.
+    """
+    if sys.platform != "win32":  # pragma: no cover
+        yield asyncio.SelectorEventLoop()
+        return
+
+    garde = _socket_mod.socket
+    vrai = next(
+        classe for classe in garde.__mro__ if classe.__module__ == "socket"
+    )
+    _socket_mod.socket = vrai
+    try:
+        boucle = asyncio.SelectorEventLoop()
+    finally:
+        _socket_mod.socket = garde
+    yield boucle
+    boucle.close()
+
+
 @pytest.fixture(autouse=True)
 def _sockets_pour_la_boucle():
-    """Autorise les sockets techniques ; le réseau reste simulé.
+    """Le garde de pytest-socket reste en place — c'est lui qui est voulu.
 
-    `aioclient_mock` intercepte aiohttp au niveau de la session : aucune
-    requête ne sort réellement de la machine.
+    La seule création tolérée est le self-pipe d'asyncio, fourni par la
+    fixture `event_loop` ci-dessus. `aioclient_mock` intercepte aiohttp au
+    niveau de la session : aucune requête réelle ne peut partir.
     """
-    pytest_socket.enable_socket()
     yield
 
 

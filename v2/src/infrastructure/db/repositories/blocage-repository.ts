@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, lt } from "drizzle-orm";
 import type {
+  BlocageManuelRepository,
   BlocageRepository,
   CreerBlocageData,
   ResultatBlocage,
@@ -18,13 +19,16 @@ function versDomaine(row: typeof blocages.$inferSelect): Blocage {
     fin: row.fin,
     source: row.source,
     motif: row.motif,
+    acteurId: row.acteurId,
     fluxIcsId: row.fluxIcsId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
 
-export class DrizzleBlocageRepository implements BlocageRepository {
+export class DrizzleBlocageRepository
+  implements BlocageRepository, BlocageManuelRepository
+{
   async creer(data: CreerBlocageData): Promise<ResultatBlocage> {
     return withTenant(data.tenantId, async (tx) => {
       const [cree] = await tx
@@ -37,6 +41,7 @@ export class DrizzleBlocageRepository implements BlocageRepository {
           fin: data.fin,
           source: data.source ?? "import-ics",
           motif: data.motif ?? null,
+          acteurId: data.acteurId ?? null,
         })
         .onConflictDoNothing({
           target: [blocages.tenantId, blocages.ref],
@@ -68,6 +73,27 @@ export class DrizzleBlocageRepository implements BlocageRepository {
         .where(and(eq(blocages.tenantId, tenantId), eq(blocages.ref, ref)))
         .limit(1);
       return row ? versDomaine(row) : null;
+    });
+  }
+
+  async trouverParId(tenantId: string, id: string): Promise<Blocage | null> {
+    return withTenant(tenantId, async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(blocages)
+        .where(and(eq(blocages.tenantId, tenantId), eq(blocages.id, id)))
+        .limit(1);
+      return row ? versDomaine(row) : null;
+    });
+  }
+
+  async supprimer(tenantId: string, id: string): Promise<boolean> {
+    return withTenant(tenantId, async (tx) => {
+      const lignes = await tx
+        .delete(blocages)
+        .where(and(eq(blocages.tenantId, tenantId), eq(blocages.id, id)))
+        .returning({ id: blocages.id });
+      return lignes.length > 0;
     });
   }
 

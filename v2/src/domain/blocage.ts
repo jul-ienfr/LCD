@@ -9,6 +9,8 @@ export interface Blocage {
   fin: string; // exclusive
   source: string;
   motif: string | null;
+  /** Spec 008 : qui a posé le blocage ; null pour un import OTA. */
+  acteurId?: string | null;
   fluxIcsId: string | null;
   createdAt: Date;
   updatedAt: Date;

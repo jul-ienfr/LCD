@@ -1,4 +1,5 @@
 import type { Reservation } from "./reservation";
+import type { PolitiqueProlongation } from "./ha/politique-tarifaire";
 import type { StrategiePrix } from "./strategie-prix";
 import type { TenantId } from "./tenant";
 
@@ -13,6 +14,12 @@ export interface Logement {
   nom: string;
   adresse?: string;
   checkinHeure?: string;
+  /** Spec 008 : borne de fin de séjour, par logement (défaut 11 h). */
+  checkoutHeure?: string;
+  /** Spec 008 : comment se facture une nuit de prolongation. */
+  prolongationPolitique?: PolitiqueProlongation;
+  /** Remise en points de base, utilisée seulement en `degressif`. */
+  prolongationRemiseBp?: number;
   checkinInstructions?: string;
   wifiSsid?: string;
   wifiPassword?: string;

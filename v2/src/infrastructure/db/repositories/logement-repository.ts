@@ -16,6 +16,11 @@ function versDomaine(row: typeof logements.$inferSelect): Logement {
     nom: row.nom,
     adresse: row.adresse ?? undefined,
     checkinHeure: row.checkinHeure ?? undefined,
+    checkoutHeure: row.checkoutHeure ?? undefined,
+    prolongationPolitique:
+      (row.prolongationPolitique as Logement["prolongationPolitique"]) ??
+      undefined,
+    prolongationRemiseBp: row.prolongationRemiseBp,
     checkinInstructions: row.checkinInstructions ?? undefined,
     wifiSsid: row.wifiSsid ?? undefined,
     wifiPassword: row.wifiPassword ?? undefined,
