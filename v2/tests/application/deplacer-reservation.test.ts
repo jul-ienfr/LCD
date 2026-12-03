@@ -30,7 +30,7 @@ describe("DeplacerReservation", () => {
     const { repo, uc } = equipement();
     const existante = await creerBase(repo);
 
-    const deplacee = await uc.executer({
+    const { reservation: deplacee } = await uc.executer({
       tenantId,
       reservationId: existante.id,
       nouveauDebut: "2026-11-20",

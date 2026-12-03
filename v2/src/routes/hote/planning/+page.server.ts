@@ -14,6 +14,7 @@ import { nuitsSejour } from "@/domain/planning";
 import { construireVueMultiBiens } from "@/domain/planning-vue";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleBlocageRepository } from "@/infrastructure/db/repositories/blocage-repository";
+import { DrizzleAccesSerrureRepository } from "@/infrastructure/db/repositories/guides-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
@@ -352,10 +353,18 @@ export const actions = {
     const vue = String(donnees.get("vue") ?? "") === "multi" ? "multi" : "simple";
 
     try {
-      const deplacee = await new DeplacerReservation(
+      // Le déplacement révoque les accès serrure portant les anciennes dates
+      // (spec 008, FR-009) : on lui passe le dépôt et l'acteur.
+      const { reservation: deplacee } = await new DeplacerReservation(
         new DrizzleReservationRepository(),
         new DrizzleBlocageRepository(),
-      ).executer({ tenantId, reservationId, nouveauDebut });
+        new DrizzleAccesSerrureRepository(),
+      ).executer({
+        tenantId,
+        reservationId,
+        nouveauDebut,
+        acteur: session.user.email,
+      });
 
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({

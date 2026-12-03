@@ -156,6 +156,16 @@ export const logements = pgTable(
     }),
     adresse: text("adresse"),
     checkinHeure: text("checkin_heure"),
+    /** Spec 008 : la borne de fin de séjour est par logement. */
+    checkoutHeure: text("checkout_heure"),
+    /** Spec 008 : comment se facture une nuit ajoutée. */
+    prolongationPolitique: text("prolongation_politique")
+      .notNull()
+      .default("grille_courante"),
+    /** Remise en points de base, utilisée seulement en `degressif`. */
+    prolongationRemiseBp: integer("prolongation_remise_bp")
+      .notNull()
+      .default(1000),
     checkinInstructions: text("checkin_instructions"),
     wifiSsid: text("wifi_ssid"),
     wifiPassword: text("wifi_password"),
@@ -241,6 +251,8 @@ export const blocages = pgTable(
     fin: text("fin").notNull(),
     source: text("source").notNull().default("import-ics"),
     motif: text("motif"),
+    /** Spec 008 : qui a posé le blocage ; null pour un import OTA. */
+    acteurId: text("acteur_id"),
     fluxIcsId: uuid("flux_ics_id").references(() => fluxIcs.id, {
       onDelete: "set null",
     }),
@@ -3904,6 +3916,126 @@ export const portesLogements = pgTable(
     index("portes_logements_logement_idx").on(t.logementId),
   ],
 );
+
+
+// ---------------------------------------------------------------------------
+// Spec 008 — contrôle du Home Assistant depuis LCD.
+//
+// La fenêtre d'accès n'est PAS stockée : elle se dérive de `reservations` via
+// `src/domain/ha/fenetre.ts`. Une table de fenêtres créerait une seconde vérité.
+// ---------------------------------------------------------------------------
+
+/** Qui peut quoi, sur quel logement, à quel niveau (lecture ou action). */
+export const droitsHa = pgTable(
+  "droits_ha",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id")
+      .notNull()
+      .references(() => logements.id, { onDelete: "cascade" }),
+    /** `admin`, `gestionnaire`, `proprietaire`, `voyageur`. */
+    profil: text("profil").notNull(),
+    /** `lecture` reste accordé hors fenêtre ; `action` non. */
+    niveau: text("niveau").notNull().default("action"),
+    capacite: text("capacite").notNull(),
+    cible: text("cible").notNull(),
+    limites: jsonb("limites").notNull().default({}),
+    source: text("source").notNull(),
+    actif: boolean("actif").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("droits_ha_unique").on(
+      t.logementId,
+      t.profil,
+      t.capacite,
+      t.cible,
+    ),
+    index("droits_ha_tenant_logement_idx").on(t.tenantId, t.logementId),
+  ],
+);
+
+export type DroitHaRow = typeof droitsHa.$inferSelect;
+export type NewDroitHaRow = typeof droitsHa.$inferInsert;
+
+/**
+ * Clôture d'un séjour : un départ anticipé daté et attribué. Une réservation
+ * `terminee` ne dit pas QUAND quelqu'un est parti.
+ */
+export const cloturesSejour = pgTable(
+  "clotures_sejour",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    reservationId: uuid("reservation_id")
+      .notNull()
+      .references(() => reservations.id, { onDelete: "cascade" }),
+    finReelle: timestamp("fin_reelle", { withTimezone: true }).notNull(),
+    acteur: text("acteur").notNull(),
+    /** `voyageur`, `gestionnaire`, `fin_naturelle`. */
+    motif: text("motif").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("clotures_sejour_reservation_uq").on(t.reservationId),
+    index("clotures_sejour_tenant_idx").on(t.tenantId, t.createdAt),
+  ],
+);
+
+export type ClotureSejourRow = typeof cloturesSejour.$inferSelect;
+export type NewClotureSejourRow = typeof cloturesSejour.$inferInsert;
+
+/**
+ * Journal opérationnel des commandes HA : idempotence (`ref`) et vérification
+ * d'effet (`etat_avant` / `etat_apres`). Distinct de `audit_logs`, qui garde
+ * la trace légale.
+ */
+export const commandesHa = pgTable(
+  "commandes_ha",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id")
+      .notNull()
+      .references(() => logements.id, { onDelete: "cascade" }),
+    capacite: text("capacite").notNull(),
+    cible: text("cible").notNull(),
+    valeur: jsonb("valeur"),
+    ref: text("ref").notNull(),
+    acteur: text("acteur").notNull(),
+    profil: text("profil").notNull(),
+    /** `performed`, `refused`, `failed`, `sans_effet`. */
+    outcome: text("outcome").notNull(),
+    reason: text("reason").notNull().default(""),
+    etatAvant: jsonb("etat_avant"),
+    etatApres: jsonb("etat_apres"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("commandes_ha_tenant_ref_uq").on(t.tenantId, t.ref),
+    index("commandes_ha_logement_idx").on(t.logementId, t.createdAt),
+  ],
+);
+
+export type CommandeHaRow = typeof commandesHa.$inferSelect;
+export type NewCommandeHaRow = typeof commandesHa.$inferInsert;
 
 export type LcdSiteRow = typeof lcdSites.$inferSelect;
 export type NewLcdSiteRow = typeof lcdSites.$inferInsert;
