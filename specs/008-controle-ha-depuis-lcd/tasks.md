@@ -82,9 +82,9 @@ Ces tâches corrigent des failles **existantes**, indépendamment de la feature.
 
 ## Phase 5 — Cohérence HA → LCD
 
-- [ ] **T026** [US7] Types d'événements `etat.*` sur `POST /api/ha/evenements`.
+- [x] **T026** [US7] Types d'événements `etat.*` sur `POST /api/ha/evenements`.
 - [ ] **T027** Cache 30 s par logement, **jamais** sur la fenêtre (FR-003).
-- [ ] **T028** [US7] Affichage de l'âge et du marquage `périmé` sur chaque écran (FR-019).
+- [x] **T028** [US7] Affichage de l'âge et du marquage `périmé` sur chaque écran (FR-019).
 - [ ] **T029** Lecture groupée par box pour 150 logements (FR-026, SC-007).
 
 **Checkpoint** : un geste local se reflète sous 30 s.
@@ -93,11 +93,11 @@ Ces tâches corrigent des failles **existantes**, indépendamment de la feature.
 
 ## Phase 6 — Écrans
 
-- [ ] **T030** [P] [US1] `/hote/ha` — gestionnaire : état, consignes, scénarios.
-- [ ] **T031** [P] [US2] `/voyageur/ha` — pendant la fenêtre : clim, lumières, porte.
+- [x] **T030** [P] [US1] `/hote/ha` — gestionnaire : état, consignes, scénarios.
+- [x] **T031** [P] [US2] `/voyageur/ha` — pendant la fenêtre : clim, lumières, porte.
 - [ ] **T032** [P] [US4] `/proprio/ha` — lecture + consignes bornées, refus porte.
-- [ ] **T033** [US3] Affichage explicite « hors séjour » quand la fenêtre est fermée.
-- [ ] **T034** i18n ×5 des nouvelles chaînes, cibles 44 px, 320 px.
+- [x] **T033** [US3] Affichage explicite « hors séjour » quand la fenêtre est fermée.
+- [x] **T034** i18n ×5 des nouvelles chaînes, cibles 44 px, 320 px.
 
 **Checkpoint** : les quatre profils ont leur écran.
 
@@ -142,21 +142,33 @@ Ne pas paralléliser T014 et T020 : même surface d'API.
 
 ---
 
-## État au 3 décembre 2026
+---
 
-**Fait (27 tâches)** : phases 0 à 4, le canal de commande, les quatre
-transitions de séjour, les trois profils de blocage et les trois politiques
-tarifaires. Preuves : v2 576 fichiers / 3782 tests / 0 échec ; HA 74 tests.
+## État au 3 décembre 2026 (mis à jour)
 
-**Reste (22 tâches)** :
+**Fait (33 tâches)** : phases 0 à 4, le canal de commande, les quatre
+transitions de séjour, les trois profils de blocage, les trois politiques
+tarifaires, le sens HA → LCD (états poussés, fraîcheur, jamais de vérité) et
+les écrans gestionnaire et voyageur.
+
+**Reste (16 tâches)** :
 
 | Bloc | Tâches | Ce qui manque |
 |---|---|---|
-`capacites.yaml` sur la box | T008 | Le chargeur lit les défauts du domaine ; aucun fichier par box n'existe encore. |
-Profil par zone | T012, T013 | Un gestionnaire agit sur tout le tenant ; le découpage par zone n'est pas dans la session. |
-Hauteur de prix | T022 decies | L'écran de paramétrage (politique + remise) n'est pas fait ; l'API de prolongation lit déjà les deux colonnes. |
-Écran de blocage | T022 sexies | L'écran de planning est encore en lecture seule. |
-Tests de routes | T021, T022 ter, T023, T024, T025 | Le domaine est testé ; les routes ne le sont pas encore en intégration. |
-HA vers LCD | T026-T029 | Aucun événement `etat.*`, pas de cache 30 s, pas de lecture groupée. |
-Écrans | T030-T034 | `/hote/ha`, `/voyageur/ha`, `/proprio/ha` et l'i18n ×5. |
-Preuves restantes | T036-T039 | Mesure SC-007, quickstart, `etat-reel.md`, mesure FR-023. |
+`capacites.yaml` par box | T008 | Les défauts du domaine suffisent tant qu'aucune box n'a de config propre. |
+Profil par zone | T012, T013 | Un gestionnaire agit sur tout le tenant ; pas de découpage par zone dans la session. |
+Écran propriétaire | T032 | `/hote/ha` et `/voyageur/ha` existent ; `/proprio/ha` n'est pas fait. |
+Écran de blocage | T022 sexies | Le planning reste en lecture seule. |
+Paramétrage tarifaire | T022 decies | L'API lit les colonnes, l'écran pour les choisir n'existe pas. |
+Lecture groupée | T029 | Une lecture par logement ; la lecture groupée pour 150 logements n'est pas faite. |
+Tests de routes | T021, T022 ter, T023, T024, T025 | Le domaine est testé ; ces routes le sont indirectement (écrans, webhook) mais pas en intégration. |
+Preuves chiffrées | T036-T039 | Mesure SC-007, quickstart exécuté, `etat-reel.md`, mesure FR-023. |
+
+**Deux décisions prises en implémentant, à corriger si elles ne conviennent pas :**
+
+1. `etats_ha` (migration 0124) stocke le dernier état connu d'une cible, avec
+   `constate_le`. Ce n'est **pas** une vérité : aucune décision d'accès ne la
+   lit. Un webhook plus ancien n'écrase pas un état plus récent.
+2. La poussée d'état est **désactivée** tant que l'entrée n'a pas de webhook,
+   de site, de code logement et au moins une cible déclarée. Sans ces quatre
+   éléments, la box ne lit rien.

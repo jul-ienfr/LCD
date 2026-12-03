@@ -132,6 +132,10 @@ REASON_OK: Final = "ok"
 SERVICE_COMMANDER: Final = "commander"
 #: JSON `{"clim_salon": "climate.salon", "hall": "script.unlock_garde"}`.
 CONF_ENTITES: Final = "entites"
+#: Code du logement servi par cette box, pour la poussée d'états (`etat.*`).
+#: Un site peut servir plusieurs logements ; l'option dit lequel ce déploiement
+#: représente. Vide = aucune poussée d'état (les événements de porte marchent).
+CONF_LOGEMENT_CODE: Final = "logement_code"
 
 # Délai maximal d'un appel de script HA. Un script de garde qui bloque plus
 # longtemps doit échouer franchement : une ouverture « peut-être partie » ne

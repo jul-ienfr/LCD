@@ -46,7 +46,8 @@
           "site_code": "Code du site (pour les événements de porte)",
           "webhook_url": "URL du webhook v2 (événements de porte)",
           "webhook_secret": "Secret de signature du webhook",
-          "entites": "Entités pilotables (JSON)"
+          "entites": "Entités pilotables (JSON)",
+          "logement_code": "Dwelling code (state push)"
         },
         "data_description": {
           "scan_interval": "Entre 60 et 3600. La passerelle a son propre cache de 90 s : inutile de descendre plus bas.",
@@ -54,7 +55,8 @@
           "site_code": "Le code du site tel que déclaré dans v2 (table `sites`), ex. `site_santa_severa`. Nécessaire pour que l'ouverture d'une porte soit rattachée au bon site.",
           "webhook_url": "Ex. `https://api.exemple.fr/api/ha/evenements`. Vide = aucun événement envoyé (la porte s'ouvre quand même, mais v2 n'en garde pas de trace).",
           "webhook_secret": "Le même `HA_WEBHOOK_SECRET` que côté v2. Il signe chaque événement en HMAC-SHA256.",
-          "entites": "Dictionnaire JSON des cibles pilotables, ex. `{\"clim_salon\": \"climate.salon\", \"hall\": \"light.hall\"}`. Seuls ces noms sont acceptés ; un `entity_id` absent d'ici est refusé."
+          "entites": "Dictionnaire JSON des cibles pilotables, ex. `{\"clim_salon\": \"climate.salon\", \"hall\": \"light.hall\"}`. Seuls ces noms sont acceptés ; un `entity_id` absent d'ici est refusé.",
+          "logement_code": "Code of the dwelling served by this box, e.g. `log1`. Required for the box to push its states to LCD (`etat.*`). Empty = no state pushed: door events still work."
         }
       }
     }

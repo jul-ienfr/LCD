@@ -3999,6 +3999,44 @@ export type ClotureSejourRow = typeof cloturesSejour.$inferSelect;
 export type NewClotureSejourRow = typeof cloturesSejour.$inferInsert;
 
 /**
+ * Dernier état CONNU d'une cible HA (spec 008, T026).
+ *
+ * Ce n'est pas une vérité : le logement se pilote aussi depuis la box, donc
+ * une ligne ici a toujours quelques secondes de retard. `constateLe` est
+ * l'instant où la box a vu l'état — pas celui où LCD l'a reçu. Un écran qui
+ * affiche une valeur sans son âge ment par omission.
+ */
+export const etatsHa = pgTable(
+  "etats_ha",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id")
+      .notNull()
+      .references(() => logements.id, { onDelete: "cascade" }),
+    /** Nom logique (`clim_salon`), jamais un entity_id. */
+    cible: text("cible").notNull(),
+    capacite: text("capacite").notNull(),
+    valeur: jsonb("valeur"),
+    /** Instant de la constatation côté box. */
+    constateLe: timestamp("constate_le", { withTimezone: true }).notNull(),
+    pousseLe: timestamp("pousse_le", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    source: text("source").notNull().default("webhook"),
+  },
+  (t) => [
+    uniqueIndex("etats_ha_unique").on(t.tenantId, t.logementId, t.cible),
+    index("etats_ha_tenant_logement_idx").on(t.tenantId, t.logementId),
+  ],
+);
+
+export type EtatHaRow = typeof etatsHa.$inferSelect;
+export type NewEtatHaRow = typeof etatsHa.$inferInsert;
+
+/**
  * Journal opérationnel des commandes HA : idempotence (`ref`) et vérification
  * d'effet (`etat_avant` / `etat_apres`). Distinct de `audit_logs`, qui garde
  * la trace légale.

@@ -20,6 +20,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import LcdAuthError, LcdClient, LcdConnectionError, LcdError
 from .const import (
     CONF_BASE_URL,
+    CONF_ENTITES,
+    CONF_LOGEMENT_CODE,
     CONF_QUI,
     CONF_SCAN_INTERVAL,
     CONF_TOKEN,
@@ -61,6 +63,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # identifiant d'exploitation, pas un secret, et il change sans recréer
     # l'entrée).
     coordinator.qui = str(entry.options.get(CONF_QUI) or "").strip()
+    # Poussée d'états : seulement si de quoi la faire (webhook + site +
+    # logement + au moins une cible déclarée). Sinon on ne lit rien.
+    from .capacites import lire_entites
+
+    entites = lire_entites(
+        entry.options.get(CONF_ENTITES) or entry.data.get(CONF_ENTITES)
+    )
+    coordinator.pousser_etats = bool(
+        entites
+        and (entry.options.get(CONF_WEBHOOK_URL) or entry.data.get(CONF_WEBHOOK_URL))
+        and (
+            entry.options.get(CONF_WEBHOOK_SECRET)
+            or entry.data.get(CONF_WEBHOOK_SECRET)
+        )
+        and (entry.options.get(CONF_SITE_CODE) or entry.data.get(CONF_SITE_CODE))
+        and (
+            entry.options.get(CONF_LOGEMENT_CODE)
+            or entry.data.get(CONF_LOGEMENT_CODE)
+        )
+    )
 
     try:
         await coordinator.async_config_entry_first_refresh()

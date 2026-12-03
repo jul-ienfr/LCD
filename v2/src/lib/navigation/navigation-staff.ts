@@ -293,6 +293,14 @@ const NAVIGATION_BRUT: NavigationStaff = {
               roles: ["super_admin", "admin", "hote"],
             },
             {
+              // Spec 008 : contrôle du Home Assistant du logement (états,
+              // consignes, lumières, porte). Le voyageur a son propre écran,
+              // atteint par son jeton signé.
+              href: "/hote/ha",
+              cle: "ha",
+              roles: ["super_admin", "admin", "hote"],
+            },
+            {
               href: "/hote/audit",
               cle: "audit",
               roles: ["super_admin", "admin"],

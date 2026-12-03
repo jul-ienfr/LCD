@@ -71,6 +71,7 @@ export interface TraductionsNavigation {
   entite: string;
   integrations: string;
   portes: string;
+  ha: string;
   audit: string;
   utilisateurs: string;
   securite: string;
@@ -148,6 +149,7 @@ const FR: TraductionsNavigation = {
   entite: "Entité",
   integrations: "Intégrations",
   portes: "Portes et intercoms",
+  ha: "Home Assistant",
   audit: "Audit",
   utilisateurs: "Utilisateurs",
   securite: "Sécurité",
@@ -229,6 +231,7 @@ const EN: TraductionsNavigation = {
   entite: "Entity",
   integrations: "Integrations",
   portes: "Doors and intercoms",
+  ha: "Home Assistant",
   audit: "Audit",
   utilisateurs: "Users",
   securite: "Security",
@@ -310,6 +313,7 @@ const ES: TraductionsNavigation = {
   entite: "Entidad",
   integrations: "Integraciones",
   portes: "Puertas e intercomunicadores",
+  ha: "Home Assistant",
   audit: "Auditoría",
   utilisateurs: "Usuarios",
   securite: "Seguridad",
@@ -391,6 +395,7 @@ const IT: TraductionsNavigation = {
   entite: "Entità",
   integrations: "Integrazioni",
   portes: "Porte e citofoni",
+  ha: "Home Assistant",
   audit: "Audit",
   utilisateurs: "Utenti",
   securite: "Sicurezza",
@@ -472,6 +477,7 @@ const DE: TraductionsNavigation = {
   entite: "Einheit",
   integrations: "Integrationen",
   portes: "Türen und Sprechanlagen",
+  ha: "Home Assistant",
   audit: "Audit",
   utilisateurs: "Benutzer",
   securite: "Sicherheit",

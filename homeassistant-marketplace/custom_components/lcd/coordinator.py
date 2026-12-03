@@ -79,6 +79,13 @@ class LcdCoordinator(DataUpdateCoordinator[LcdParcData]):
         # Renseigné par `__init__.py` depuis les options ; vide = écritures
         # indisponibles (les boutons lèvent une erreur explicite).
         self.qui: str = ""
+        # Poussée d'états (spec 008, T026). Désactivée tant qu'aucun webhook
+        # n'est configuré : inutile de lire des entités pour rien.
+        self.pousser_etats: bool = False
+        # Dernière valeur poussée par cible : HA n'a pas de notion de « rien
+        # n'a bougé » côté notre API, donc c'est nous qui la portons. Sans ça,
+        # un état identique repartirait à chaque cycle de 5 minutes.
+        self._derniers_etats: dict[str, Any] = {}
 
     async def _async_update_data(self) -> LcdParcData:
         try:
@@ -102,7 +109,7 @@ class LcdCoordinator(DataUpdateCoordinator[LcdParcData]):
             # trop dans un dashboard.
             raise UpdateFailed("l'aperçu ne contient pas de liste `logements`")
 
-        return LcdParcData(
+        donnees = LcdParcData(
             generated_at=reponse.get("generated_at"),
             fanout_ms=reponse.get("fanout_ms"),
             boxes=_liste_dicts(reponse.get("boxes")),
@@ -110,6 +117,79 @@ class LcdCoordinator(DataUpdateCoordinator[LcdParcData]):
             alertes=_liste_dicts(reponse.get("alertes")),
             alertes_parc=list(reponse.get("alertes_parc") or []),
             raw_keys=sorted(reponse.keys()),
+        )
+
+        # La poussée d'états vient APRÈS la lecture : un échec de poussée ne
+        # doit jamais faire échouer le rafraîchissement des capteurs. Un état
+        # perdu est un affichage en retard, pas une box muette.
+        if self.pousser_etats:
+            try:
+                await self._pousser_etats()
+            except Exception:  # noqa: BLE001 - jamais fatal
+                _LOGGER.debug("Poussée d'états HA ignorée (erreur)", exc_info=True)
+
+        return donnees
+
+    async def _pousser_etats(self) -> None:
+        """Pousse les cibles déclarées dont la valeur a changé.
+
+        `entity_id` et la correspondance nom logique → entité viennent de
+        l'option `entites` : ce module ne les connaît pas, et ne doit pas.
+        """
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+        from .capacites import lire_entites
+        from .etats import construire_etat, envoyer_etats
+
+        entree = self.config_entry
+        if entree is None:
+            return
+        options = entree.options
+        url = str(options.get("webhook_url") or entree.data.get("webhook_url") or "")
+        secret = str(
+            options.get("webhook_secret") or entree.data.get("webhook_secret") or ""
+        )
+        site = str(options.get("site_code") or entree.data.get("site_code") or "")
+        # Le code logement n'existe pas encore par entrée : une box sert un
+        # site, et le logement est porté par chaque enregistrement d'état. On
+        # lit la table de correspondance explicite, à défaut rien.
+        logement = str(options.get("logement_code") or entree.data.get("logement_code") or "")
+        if not (url and secret and site and logement):
+            return
+
+        entites = lire_entites(options.get("entites") or entree.data.get("entites"))
+        if not entites:
+            return
+
+        a_pousser: list[dict[str, Any]] = []
+        for cible, entity_id in entites.items():
+            etat = self.hass.states.get(entity_id)
+            if etat is None:
+                # Entité absente : on ne pousse PAS `None`. Une valeur nulle
+                # envahirait l'écran et ferait croire à un équipement éteint.
+                continue
+            valeur: Any = etat.state
+            attribut_temperature = etat.attributes.get("temperature")
+            if attribut_temperature is not None:
+                valeur = attribut_temperature
+
+            if self._derniers_etats.get(cible) == valeur:
+                continue
+            self._derniers_etats[cible] = valeur
+            a_pousser.append(
+                construire_etat(
+                    site=site,
+                    logement=logement,
+                    cible=cible,
+                    capacite=cible,
+                    valeur=valeur,
+                )
+            )
+
+        if not a_pousser:
+            return
+        await envoyer_etats(
+            async_get_clientsession(self.hass), url, secret, a_pousser
         )
 
 

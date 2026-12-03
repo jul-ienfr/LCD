@@ -1,9 +1,16 @@
 /**
- * POST /api/ha/evenements — webhook entrant signé d'une box (spec 007, FR-014).
+ * POST /api/ha/evenements — webhook entrant signé d'une box (spec 007 FR-014,
+ * spec 008 T026).
  *
- * Enregistre ce que LCD n'a pas initié : une ouverture faite côté Home
- * Assistant. La signature est vérifiée AVANT toute lecture en base, en temps
- * constant. Aucun jeton n'est journalisé, même en cas d'échec.
+ * Enregistre ce que LCD n'a pas initié. Aujourd'hui deux familles :
+ *
+ *   - `porte.ouverture` : une ouverture faite côté Home Assistant ;
+ *   - `etat.*` : le dernier état d'une cible, poussé par la box. Ce n'est
+ *     jamais une vérité — c'est ce que la box a vu, et quand. L'écran en
+ *     affiche l'âge, et aucune décision d'accès ne le lit.
+ *
+ * La signature est vérifiée AVANT toute lecture en base, en temps constant.
+ * Aucun jeton n'est journalisé, même en cas d'échec.
  *
  * Format symétrique de l'émetteur V2 (`webhook-http.ts`) :
  *   X-LCD-Signature: sha256=<hex>
@@ -14,6 +21,7 @@ import { json } from "@sveltejs/kit";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql, withTenant } from "@/infrastructure/db/client";
 import { auditLogs } from "@/infrastructure/db/schema";
+import { DrizzleEtatsHaRepository } from "@/infrastructure/db/repositories/etats-ha-repository";
 import { DrizzlePortesRepository } from "@/infrastructure/db/repositories/portes-repository";
 import { logErreur } from "@/lib/logger";
 import type { RequestHandler } from "./$types";
@@ -61,6 +69,15 @@ export const POST: RequestHandler = async ({ request }) => {
   }
 
   const siteCode = typeof evenement.site === "string" ? evenement.site : "";
+  const type = typeof evenement.type === "string" ? evenement.type : "";
+
+  // Les états ont leur propre route logique : pas de porte, pas d'issue.
+  // On les traite avant la validation de porte, sinon un état légitime serait
+  // refusé faute de `porte`.
+  if (type.startsWith("etat.")) {
+    return traiterEtat({ evenement, siteCode });
+  }
+
   const porteCode = typeof evenement.porte === "string" ? evenement.porte : "";
   const logementCode =
     typeof evenement.logement === "string" ? evenement.logement : null;
@@ -115,4 +132,77 @@ async function trouverSiteParCode(code: string) {
   const ligne = lignes[0];
   if (!ligne) return null;
   return { id: ligne.site_id, tenantId: ligne.tenant_id };
+}
+
+/**
+ * `etat.*` — la box pousse le dernier état d'une cible.
+ *
+ * Trois contrôles, dans cet ordre :
+ *
+ * 1. La cible doit être un NOM LOGIQUE (`clim_salon`). Un `entity_id`
+ *    (`climate.salon`) est refusé : il ne doit jamais entrer dans le modèle
+ *    (SC-004). C'est ce qui empêche une box compromise de remplir LCD de
+ *    noms d'entités.
+ * 2. Le logement doit exister sur le site de la box : le code du logement
+ *    identifie le logement, pas un identifiant devinable.
+ * 3. `constate` doit être un instant ISO. À défaut, on prend l'heure de
+ *    réception — mieux vaut un âge approximatif qu'un état éternellement frais.
+ */
+const NOM_CIBLE = /^[a-z0-9_]{1,64}$/;
+
+async function traiterEtat(input: {
+  evenement: Record<string, unknown>;
+  siteCode: string;
+}): Promise<Response> {
+  const { evenement, siteCode } = input;
+  const cible = typeof evenement.cible === "string" ? evenement.cible.trim() : "";
+  const capacite =
+    typeof evenement.capacite === "string" ? evenement.capacite.trim() : "";
+  const logementCode =
+    typeof evenement.logement === "string" ? evenement.logement.trim() : "";
+
+  if (!siteCode || !logementCode || !NOM_CIBLE.test(cible) || !capacite) {
+    return json({ ok: false, erreur: "corps_invalide" }, { status: 400 });
+  }
+
+  const constateBrut =
+    typeof evenement.constate === "string" ? evenement.constate : "";
+  const constate = constateBrut && !Number.isNaN(Date.parse(constateBrut))
+    ? new Date(constateBrut)
+    : new Date();
+
+  try {
+    const site = await trouverSiteParCode(siteCode);
+    if (!site) return json({ ok: false }, { status: 404 });
+
+    // Le logement est identifié par son code DANS ce tenant. Un code qui
+    // n'existe pas ne crée rien : l'état serait orphelin.
+    const lignes = await sql<{ id: string }[]>`
+      SELECT id FROM logements
+      WHERE tenant_id = ${site.tenantId} AND code = ${logementCode}
+      LIMIT 1
+    `;
+    const logement = lignes[0];
+    if (!logement) {
+      return json({ ok: false, erreur: "logement_inconnu" }, { status: 404 });
+    }
+
+    const { ecrit } = await new DrizzleEtatsHaRepository().upsert({
+      tenantId: site.tenantId,
+      logementId: logement.id,
+      cible,
+      capacite,
+      valeur: evenement.valeur ?? null,
+      constateLe: constate.toISOString(),
+      source: "webhook",
+    });
+
+    // `ecrit: false` n'est pas une erreur : la poussée était plus ancienne que
+    // ce qu'on avait déjà. On répond quand même 202 pour que la box n'insiste
+    // pas — réessayer ne changerait rien.
+    return json({ ok: true, ecrit }, { status: 202 });
+  } catch (erreur) {
+    logErreur("ha.evenements.etat", erreur, { siteCode, logementCode, cible });
+    return json({ ok: false }, { status: 500 });
+  }
 }
