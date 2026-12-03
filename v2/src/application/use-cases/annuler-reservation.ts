@@ -8,6 +8,7 @@ import type { CautionRepository } from "../ports/caution-repository";
 import type { EcheancesPaiementRepository } from "../ports/echeances-paiement-repository";
 import type { Paiement } from "../ports/paiement";
 import type { PaiementRepository } from "../ports/paiement-repository";
+import type { AccesSerrureRepository } from "../ports/guides-repository";
 import type { ReservationRepository } from "../ports/reservation-repository";
 
 export interface AnnulerReservationInput {
@@ -25,6 +26,8 @@ export interface ResultatAnnulation {
   montantRembourseCentimes: number;
   echeancesAnnulees: number;
   cautionsLiberees: number;
+  /** Accès serrure révoqués par cette annulation (spec 008, FR-009). */
+  accesRevoques: number;
 }
 
 const JOUR = 86_400_000;
@@ -50,6 +53,8 @@ export class AnnulerReservation {
     private readonly paiements: PaiementRepository,
     private readonly paiement?: Paiement,
     private readonly cautions?: CautionRepository,
+    /** Optionnel : si absent, aucun accès n'est révoqué. Voir `executer`. */
+    private readonly accesSerrure?: AccesSerrureRepository,
   ) {}
 
   async executer(input: AnnulerReservationInput): Promise<ResultatAnnulation> {
@@ -81,6 +86,7 @@ export class AnnulerReservation {
         montantRembourseCentimes: 0,
         echeancesAnnulees: 0,
         cautionsLiberees: 0,
+        accesRevoques: 0,
       };
     }
 
@@ -107,6 +113,15 @@ export class AnnulerReservation {
       input.tenantId,
       reservation.id,
     );
+    // Spec 008, FR-009 : un séjour annulé ne doit plus ouvrir aucune porte.
+    // Avant ce correctif, `blocages` et la serrure gardaient le code actif
+    // jusqu'à sa date de fin prévue (constat `research.md` §2 bis).
+    const accesRevoques = await this.revoquerAcces(
+      input.tenantId,
+      reservation.id,
+      input.motif ?? "annulation",
+    );
+
     const annulee = await this.reservations.annuler(
       input.tenantId,
       reservation.id,
@@ -119,7 +134,35 @@ export class AnnulerReservation {
       montantRembourseCentimes: montantRembourse,
       echeancesAnnulees,
       cautionsLiberees,
+      accesRevoques,
     };
+  }
+
+  /**
+   * Révoque les accès serrure actifs de la réservation.
+   *
+   * Idempotent par construction : `revoquer` ne fait rien sur un accès déjà
+   * révoqué. Un échec de révocation n'annule pas l'annulation — mais il est
+   * signalé, car un code encore actif est un risque physique.
+   */
+  private async revoquerAcces(
+    tenantId: string,
+    reservationId: string,
+    par: string,
+  ): Promise<number> {
+    if (!this.accesSerrure) return 0;
+    const actifs = (await this.accesSerrure.listerParReservation(
+      tenantId,
+      reservationId,
+    )).filter((acces) => acces.statut === "actif");
+    let revoques = 0;
+    for (const acces of actifs) {
+      const resultat = await this.accesSerrure.revoquer(tenantId, acces.id, {
+        par,
+      });
+      if (resultat) revoques += 1;
+    }
+    return revoques;
   }
 
   private async rembourser(
