@@ -4,6 +4,7 @@ import {
   ROLES_UTILISATEUR,
   assuranceRcValide,
   emailDansAllowlistSuperAdmin,
+  joursAvantExpirationRc,
   emailUtilisateurValide,
   libelleRole,
   motDePasseValide,
@@ -87,5 +88,12 @@ describe("domaine utilisateur", () => {
     expect(nomUtilisateurValide("Li")).toBe(true);
     expect(nomUtilisateurValide(` ${"a".repeat(120)} `)).toBe(true);
     expect(nomUtilisateurValide("a".repeat(121))).toBe(false);
+  });
+
+  it("calcule les jours restants avant expiration de la RC", () => {
+    expect(joursAvantExpirationRc(null, "2027-01-01")).toBeNull();
+    expect(joursAvantExpirationRc(undefined, "2027-01-01")).toBeNull();
+    expect(joursAvantExpirationRc("pas-une-date", "2027-01-01")).toBeNull();
+    expect(joursAvantExpirationRc("2027-01-11", "2027-01-01")).toBe(10);
   });
 });
