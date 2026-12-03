@@ -60,10 +60,9 @@ export function bornesPeriode(
 ): { premierJour: string; dernierJourExclu: string } {
   const premierJour = `${moisDebut}-01`;
   const jours = joursDuMois(moisFin);
-  const dernierJour = jours[jours.length - 1];
-  if (!dernierJour) {
-    throw new Error(`Mois de fin invalide : ${moisFin}`);
-  }
+  // `joursDuMois` lève sur un mois invalide et renvoie toujours au moins
+  // 28 jours : le dernier élément existe par construction.
+  const dernierJour = jours[jours.length - 1]!;
   return { premierJour, dernierJourExclu: ajouterJours(dernierJour, 1) };
 }
 
@@ -136,13 +135,15 @@ export class GenererReleve {
         ),
         commissionBp: mandat.commissionBp,
         chargesMensuellesCentimes: mandat.chargesMensuellesCentimes,
+        // `repartirDepensesProprietaire` affecte une part à chacun des
+        // logements fournis : la clé est toujours présente ici.
         depensesCentimes:
           depensesPourLogement(
             depenses,
             mandat.logementId,
             premierJour,
             dernierJour,
-          ) + (chargesProprietaireParLogement.get(mandat.logementId) ?? 0),
+          ) + chargesProprietaireParLogement.get(mandat.logementId)!,
         moisDebut: input.moisDebut,
         moisFin,
       }),

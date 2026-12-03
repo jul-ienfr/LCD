@@ -233,7 +233,9 @@ export function piecesDepuisTaches(
   ];
   return rangees.map((piece) => ({
     piece,
-    taches: parPiece.get(piece) ?? [],
+    // `rangees` est construite à partir des clés de `parPiece` : la pièce est
+    // toujours présente.
+    taches: parPiece.get(piece)!,
   }));
 }
 

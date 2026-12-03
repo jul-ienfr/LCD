@@ -66,8 +66,8 @@ export class AjouterPhotoPreuve {
       );
       const aEvincer = photosAEvincer(anciennes, input.octets.byteLength);
       for (const id of aEvincer) {
-        const victime = anciennes.find((photo) => photo.id === id);
-        if (!victime) continue;
+        // `photosAEvincer` ne renvoie que des identifiants de `anciennes`.
+        const victime = anciennes.find((photo) => photo.id === id)!;
         await this.stockage.delete(victime.chemin).catch(() => undefined);
         if (await this.photos.supprimer(input.tenantId, victime.id)) {
           evincees += 1;

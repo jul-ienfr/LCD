@@ -36,13 +36,15 @@ export function melangerCouleur(
 }
 
 export function luminanceRelative(couleur: string): number {
+  // `composantes` renvoie toujours trois nombres : la déstructuration est donc
+  // complète et aucune valeur n'est manquante.
   const [rouge, vert, bleu] = composantes(couleur).map((valeur) => {
     const canal = valeur / 255;
     return canal <= 0.03928
       ? canal / 12.92
       : ((canal + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * (rouge ?? 0) + 0.7152 * (vert ?? 0) + 0.0722 * (bleu ?? 0);
+  }) as [number, number, number];
+  return 0.2126 * rouge + 0.7152 * vert + 0.0722 * bleu;
 }
 
 export function contraste(couleurA: string, couleurB: string): number {

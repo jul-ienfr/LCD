@@ -96,8 +96,9 @@ export function codeAccesValide(code: string): boolean {
 
 /**
  * Génère un code de `CODE_ACCES_LONGUEUR` chiffres, sans répétition immédiate
- * et jamais `000000` (codes trop faciles à deviner ou refusés par certaines
- * serrures). `aleatoire` est injectable pour rendre les tests déterministes.
+ * et donc jamais `000000` (codes trop faciles à deviner ou refusés par
+ * certaines serrures). `aleatoire` est injectable pour rendre les tests
+ * déterministes.
  */
 export function genererCodeAcces(aleatoire: () => number = Math.random): string {
   let code = "";
@@ -110,10 +111,11 @@ export function genererCodeAcces(aleatoire: () => number = Math.random): string 
     // Un générateur dégradé (toujours le même chiffre) ne doit jamais boucler :
     // au-delà de 100 tirages, on décale le chiffre d'une unité.
     const retenu = tirages > 100 ? (chiffre + (tirages % 9) + 1) % 10 : chiffre;
+    // Refuser un chiffre égal au précédent garantit qu'aucun code ne peut être
+    // entièrement nul : `000000` exigerait des zéros consécutifs.
     if (code.length > 0 && String(retenu) === dernier) continue;
     code += String(retenu);
   }
-  if (/^0+$/.test(code)) return "1" + code.slice(1);
   return code;
 }
 

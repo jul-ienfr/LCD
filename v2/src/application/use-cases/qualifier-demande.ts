@@ -38,11 +38,15 @@ export class QualifierDemande {
       }
     }
 
+    // Un refus a déjà été validé plus haut (motif de 3 caractères minimum) :
+    // la branche « refusee » porte donc toujours un motif non vide.
+    const motifRefus =
+      input.statut === "refusee" ? input.motifRefus?.trim() : null;
     const misAJour = await this.repo.changerStatut(
       input.tenantId,
       input.demandeId,
       input.statut,
-      input.statut === "refusee" ? (input.motifRefus?.trim() ?? null) : null,
+      motifRefus,
     );
     if (!misAJour) {
       throw new ErreurMetier("SITE_INVALIDE", "Demande introuvable.");

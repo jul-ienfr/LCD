@@ -260,7 +260,7 @@ export function repartitionNotes(
     if (entree.statut !== "publie") continue;
     if (typeof entree.note !== "number") continue;
     if (entree.note < NOTE_MIN || entree.note > NOTE_MAX) continue;
-    repartition[entree.note] = (repartition[entree.note] ?? 0) + 1;
+    repartition[entree.note] = repartition[entree.note]! + 1;
   }
   return repartition;
 }

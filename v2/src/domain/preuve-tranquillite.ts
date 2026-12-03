@@ -211,7 +211,7 @@ export function lettreTranquillite(input: {
     "",
     `Sur cette période, ${resume.total} événement(s) ont été consignés : ${resume.mesures} mesure(s) de bruit, ${resume.attestations} attestation(s) et ${resume.interventions} intervention(s).`,
     resume.depassements > 0
-      ? `${resume.depassements} mesure(s) dépassent les seuils de référence (${SEUIL_DB_JOUR} dB le jour, ${SEUIL_DB_NUIT} dB la nuit)${resume.maxDb === null ? "" : `, avec un maximum relevé de ${resume.maxDb} dB`}.`
+      ? `${resume.depassements} mesure(s) dépassent les seuils de référence (${SEUIL_DB_JOUR} dB le jour, ${SEUIL_DB_NUIT} dB la nuit), avec un maximum relevé de ${resume.maxDb} dB.`
       : "Aucune mesure ne dépasse les seuils de référence retenus.",
     "",
     "Détail des événements :",

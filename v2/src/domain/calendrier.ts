@@ -20,13 +20,10 @@ export function moisCourant(date = new Date()): string {
 
 function morceauxMois(mois: string): { annee: number; moisNum: number } {
   if (!moisValide(mois)) throw new Error(`Mois invalide : ${mois}`);
+  // `moisValide` garantit `AAAA-MM` avec deux chiffres pour le mois : les deux
+  // parties sont donc toujours des entiers.
   const [anneeTexte, moisTexte] = mois.split("-");
-  const annee = Number(anneeTexte);
-  const moisNum = Number(moisTexte);
-  if (!Number.isInteger(annee) || !Number.isInteger(moisNum)) {
-    throw new Error(`Mois invalide : ${mois}`);
-  }
-  return { annee, moisNum };
+  return { annee: Number(anneeTexte), moisNum: Number(moisTexte) };
 }
 
 export function decalerMois(mois: string, delta: number): string {

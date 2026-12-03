@@ -184,7 +184,8 @@ export function avancementGlobal(
   return {
     faites,
     total,
-    pourcentage: total === 0 ? 0 : Math.round((faites / total) * 100),
+    // `total` est la somme des étapes du référentiel figé : jamais nul.
+    pourcentage: Math.round((faites / total) * 100),
   };
 }
 

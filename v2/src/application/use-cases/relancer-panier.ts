@@ -92,7 +92,7 @@ export class RelancerPanierAbandonne {
       const logement = this.logements
         ? await this.logements.trouverParId(
             input.tenantId,
-            logementIdParReservation.get(candidat.reservationId) ?? "",
+            logementIdParReservation.get(candidat.reservationId)!,
           )
         : null;
       await this.email.envoyer({

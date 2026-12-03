@@ -108,7 +108,8 @@ export function devisDirect(
     const prix = parDate.get(date);
     if (prix === undefined) manquants.push(date);
     else {
-      const incluses = inclusesParDate.get(date) ?? personnesInclusesDefaut;
+      // Les deux tables sont remplies en même temps pour chaque tarif.
+      const incluses = inclusesParDate.get(date)!;
       supplementPersonnesCentimes +=
         (parPersonne.get(date) ?? 0) * Math.max(0, voyageurs - incluses);
       lignes.push({ date, prixCentimes: prix });

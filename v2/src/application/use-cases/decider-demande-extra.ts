@@ -97,7 +97,7 @@ export class DeciderDemandeExtra {
       {
         par: decidee.decideePar ?? input.par,
         motifRefus: decidee.motifRefus,
-        maintenant: decidee.decideeLe ?? maintenant,
+        maintenant: decidee.decideeLe!,
       },
     );
     if (!misAJour) {

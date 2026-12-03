@@ -265,15 +265,11 @@ export function recommandationPour(
   nombreLogements: number,
 ): RecommandationFournisseur {
   const nombre = Math.max(1, Math.floor(nombreLogements));
-  const trouvee = RECOMMANDATIONS_FOURNISSEURS.find(
+  // Paliers ordonnés et couvrants jusqu'à l'infini : il y a toujours un match.
+  return RECOMMANDATIONS_FOURNISSEURS.find(
     (entree) =>
       nombre >= entree.min && (entree.max === null || nombre <= entree.max),
-  );
-  if (trouvee) return trouvee;
-  const derniere =
-    RECOMMANDATIONS_FOURNISSEURS[RECOMMANDATIONS_FOURNISSEURS.length - 1];
-  if (!derniere) throw new Error("Recommandations fournisseurs absentes.");
-  return derniere;
+  )!;
 }
 
 export function libelleMode(mode: ModeFournisseur): string {

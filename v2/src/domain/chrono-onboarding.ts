@@ -113,10 +113,8 @@ export function construireChrono(
   const dernier = [...etapes]
     .reverse()
     .find((etape) => etape.at !== null)?.at;
-  const totalMs = Math.max(
-    0,
-    (dernier ?? maintenant).getTime() - debut.getTime(),
-  );
+  // L'étape « debut » est toujours présente : `dernier` ne peut pas être nul.
+  const totalMs = Math.max(0, dernier!.getTime() - debut.getTime());
   return {
     debut,
     etapes,

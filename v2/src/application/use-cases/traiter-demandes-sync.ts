@@ -129,11 +129,7 @@ export class TraiterDemandesSync {
       );
       if (quota) {
         echecs += 1;
-        await this.echouer(
-          demande,
-          quota.message ?? "Cycle espacé pour préserver le quota.",
-          5,
-        );
+        await this.echouer(demande, quota.message!, 5);
         continue;
       }
 

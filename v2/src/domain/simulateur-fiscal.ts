@@ -77,7 +77,7 @@ export function simulerFiscalite(
     ? Math.round((input.recettesCentimes * abattementBp) / 10_000)
     : null;
   const baseMicroCentimes = microPossible
-    ? input.recettesCentimes - (abattementCentimes ?? 0)
+    ? input.recettesCentimes - abattementCentimes!
     : null;
 
   const chargesTotales =
@@ -100,7 +100,7 @@ export function simulerFiscalite(
     recommandation = "micro_indisponible";
   } else if (ecartBaseCentimes === 0) {
     recommandation = "equivalent";
-  } else if ((ecartBaseCentimes ?? 0) > 0) {
+  } else if (ecartBaseCentimes! > 0) {
     recommandation = "reel";
   } else {
     recommandation = "micro";

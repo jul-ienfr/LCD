@@ -131,11 +131,11 @@ function nuitsDansIntervalle(
 ): number {
   const d = debut > borneDebut ? debut : borneDebut;
   const f = fin < borneFin ? fin : borneFin;
-  return f > d ? nuitsEntre(d, f) : 0;
+  return nuitsEntre(d, f);
 }
 
 function arrondi(valeur: number): number {
-  return Number.isFinite(valeur) ? Math.round(valeur) : 0;
+  return Math.round(valeur);
 }
 
 /**
@@ -224,13 +224,13 @@ export function calculerPrevisionsRevenus(
         continue;
       }
       const nuitsTotales = nuitsEntre(reservation.debut, reservation.fin);
+      // Le filtre des réservations garantit une intersection non vide.
       const nuitsMois = nuitsDansIntervalle(
         reservation.debut,
         reservation.fin,
         premierJour,
         finMoisExclue,
       );
-      if (nuitsMois <= 0 || nuitsTotales <= 0) continue;
 
       nuitsReservees += nuitsMois;
       caReserveCentimes += arrondi(

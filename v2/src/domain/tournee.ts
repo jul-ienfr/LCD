@@ -133,7 +133,7 @@ export function optimiserTournee(
     .sort(
       (a, b) =>
         a.heure!.localeCompare(b.heure!) ||
-        (a.zoneId ?? "").localeCompare(b.zoneId ?? "") ||
+        (a.zoneId || "").localeCompare(b.zoneId || "") ||
         a.id.localeCompare(b.id),
     );
   const libres = visites
@@ -190,8 +190,8 @@ export function optimiserTournee(
   };
 
   const retirer = (visite: VisiteTournee) => {
-    const index = libres.indexOf(visite);
-    if (index >= 0) libres.splice(index, 1);
+    // Le candidat vient toujours de `libres` : il y est forcément présent.
+    libres.splice(libres.indexOf(visite), 1);
   };
 
   for (const fixe of fixes) {
@@ -219,8 +219,8 @@ export function optimiserTournee(
 
   // Visites restantes : plus proche voisin.
   while (libres.length > 0) {
-    const candidat = prochainLibre(null, null);
-    if (!candidat) break;
+    // Sans limite ni cible, `prochainLibre` retourne toujours un candidat.
+    const candidat = prochainLibre(null, null)!;
     const trajet = coutTrajet(position, candidat, reglages);
     const arrivee = temps + trajet;
     const depart = arrivee + duree(candidat, reglages.dureeDefautMinutes);

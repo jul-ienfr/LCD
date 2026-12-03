@@ -94,8 +94,9 @@ export function comparerRevPar(
     };
   }
 
-  const revParAvant = indicateursAvant.revParCentimes ?? 0;
-  const revParApres = indicateursApres.revParCentimes ?? 0;
+  // `comparable` garantit jours > 0 : le RevPAR n'est donc jamais nul ici.
+  const revParAvant = indicateursAvant.revParCentimes!;
+  const revParApres = indicateursApres.revParCentimes!;
   return {
     avant: indicateursAvant,
     apres: indicateursApres,
@@ -119,9 +120,10 @@ export function ecartCumuleDecisions(
   const exploitables = decisions.filter(
     (decision) => decision.prixActuelCentimes !== null,
   );
+  // `exploitables` ne contient que des prix actuels non nuls.
   const ecartCentimes = exploitables.reduce(
     (total, decision) =>
-      total + (decision.prixAppliqueCentimes - (decision.prixActuelCentimes ?? 0)),
+      total + (decision.prixAppliqueCentimes - decision.prixActuelCentimes!),
     0,
   );
   return {

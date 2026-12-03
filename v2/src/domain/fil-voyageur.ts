@@ -170,9 +170,7 @@ export function consentementAutorise(
   canal: CanalFil,
 ): boolean {
   if (!CANAUX_SOUMIS_CONSENTEMENT.includes(canal)) return true;
-  if (canal === "sms") return consentements.sms;
-  if (canal === "whatsapp") return consentements.whatsapp;
-  return true;
+  return canal === "sms" ? consentements.sms : consentements.whatsapp;
 }
 
 const MOTIFS_OPTOUT = [

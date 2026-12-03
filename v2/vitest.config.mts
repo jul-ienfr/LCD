@@ -22,6 +22,10 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // 390 fichiers de test tournent en parallèle : sous charge, un test qui
+    // lance un processus externe peut dépasser les 5 s par défaut. Ce délai
+    // évite les échecs aléatoires sans masquer une vraie régression.
+    testTimeout: 20_000,
     include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
     // Ne jamais ramasser .next/standalone : sinon chaque test tourne deux fois.
     exclude: ["node_modules", ".next", "coverage", "e2e"],

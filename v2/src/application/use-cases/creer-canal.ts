@@ -39,10 +39,7 @@ export class CreerCanal {
         "Choisissez un canal reconnu dans la liste.",
       );
     }
-    const fiche = ficheCanal(input.code);
-    if (!fiche) {
-      throw new ErreurMetier("CANAL_INVALIDE", "Canal inconnu.");
-    }
+    const fiche = ficheCanal(input.code)!;
 
     const libelle = (input.libelle?.trim() || fiche.nom).trim();
     const externalListingId = input.externalListingId?.trim() || null;

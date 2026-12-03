@@ -99,8 +99,7 @@ export function configurationSuiviVide(): ConfigurationSuivi {
 
 function texteOuNull(valeur: unknown): string | null {
   if (typeof valeur !== "string") return null;
-  const propre = valeur.trim();
-  return propre === "" ? null : propre;
+  return valeur.trim() || null;
 }
 
 function identifiant(
