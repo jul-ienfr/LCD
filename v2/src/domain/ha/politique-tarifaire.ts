@@ -116,10 +116,20 @@ export function calculerProlongation(input: {
     dates.push(ajouterJours(reservation.fin, i));
   }
 
+  // `pleine_nuit` ne lit PAS la grille : son prix vient du montant de la
+  // réservation. Exiger une grille pour elle ferait échouer une prolongation
+  // qui n'en a aucun besoin — le logement sans tarif saisi refuserait alors
+  // la seule politique qui ne dépend pas des tarifs.
+  const besoinGrille = politique !== "pleine_nuit";
+
   const prixDesDates: number[] = [];
   for (const date of dates) {
     const prix = prixGrille.get(date);
     if (prix === undefined) {
+      if (!besoinGrille) {
+        prixDesDates.push(0);
+        continue;
+      }
       throw new ErreurMetier(
         "PRIX_INDISPONIBLE",
         `Aucun prix pour la nuit du ${date}.`,

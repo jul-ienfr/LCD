@@ -135,10 +135,19 @@ export function creerPortHa(valeurConfig?: string): PortHa {
   return {
     lire,
 
-    async commander({ boxId, domaine, service, cible, valeur, attribut }) {
+    async commander({ boxId, domaine, service, cible, valeur, attribut, confirme }) {
       const box = configBox(charger(), boxId);
       const url = new URL("/api/lcd/commander", box.baseUrl);
-      const corps = { capacite: `${domaine}.${service}`, cible, valeur, attribut };
+      // `confirme` part TEL QUEL : la box l'exige pour `ouvrir_porte`, et ne
+      // pas le transmettre ferait refuser toute ouverture sans que rien ne
+      // l'explique côté LCD.
+      const corps = {
+        capacite: `${domaine}.${service}`,
+        cible,
+        valeur,
+        attribut,
+        confirme: confirme === true,
+      };
 
       try {
         const reponse = await fetchAvecReessais(

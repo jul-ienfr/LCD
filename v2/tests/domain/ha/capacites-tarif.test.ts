@@ -156,3 +156,54 @@ describe("politique de prolongation — calcul", () => {
     ).toThrow();
   });
 });
+
+describe("politique pleine_nuit — indépendante de la grille", () => {
+  /**
+   * Défaut corrigé : `calculerProlongation` exigeait une grille AVANT de
+   * regarder la politique. Un logement en `pleine_nuit` dont les tarifs ne
+   * sont pas saisis ne pouvait donc pas prolonger, alors que son prix vient du
+   * montant de la réservation et de la grille.
+   */
+  const reservation = {
+    debut: "2026-12-10",
+    fin: "2026-12-12",
+    montantCentimes: 20_000, // 10 000 la nuit sur deux nuits
+  };
+
+  it("calcule sans aucune date dans la grille", () => {
+    const calcul = calculerProlongation({
+      reservation,
+      logement: { prolongationPolitique: "pleine_nuit" },
+      nuitsSupplementaires: 2,
+      prixGrille: new Map(),
+    });
+    expect(calcul.montantAjouteCentimes).toBe(20_000);
+    expect(calcul.detail).toHaveLength(2);
+    expect(calcul.detail.every((d) => d.prixCentimes === 10_000)).toBe(true);
+  });
+
+  it("grille_courante exige toujours une date, elle", () => {
+    expect(() =>
+      calculerProlongation({
+        reservation,
+        logement: { prolongationPolitique: "grille_courante" },
+        nuitsSupplementaires: 1,
+        prixGrille: new Map(),
+      }),
+    ).toThrow(/Aucun prix/);
+  });
+
+  it("degressif exige toujours une date, elle", () => {
+    expect(() =>
+      calculerProlongation({
+        reservation,
+        logement: {
+          prolongationPolitique: "degressif",
+          prolongationRemiseBp: 1000,
+        },
+        nuitsSupplementaires: 1,
+        prixGrille: new Map(),
+      }),
+    ).toThrow(/Aucun prix/);
+  });
+});

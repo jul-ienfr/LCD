@@ -177,6 +177,9 @@ export const actions = {
           valeur,
           acteur: `voyageur:${payload.reservationId}`,
           profil: "voyageur",
+          // La porte exige une confirmation explicite : la case
+          // « Je confirme » du formulaire la porte.
+          confirme: donnees.get("confirme") === "on",
           sejour: {
             reservationId: payload.reservationId,
             logementId: payload.logementId,

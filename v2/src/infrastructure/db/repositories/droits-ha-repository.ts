@@ -12,7 +12,14 @@ import type {
   CreerDroitData,
   DroitsHaRepository,
 } from "@/application/ports/droits-ha-repository";
-import type { DroitHa, ProfilHa } from "@/domain/ha/droits";
+import {
+  appliquerRetraits,
+  droitsEffectifs,
+  droitsParDefaut,
+  PROFILS_HA,
+  type DroitHa,
+  type ProfilHa,
+} from "@/domain/ha/droits";
 import { withTenant } from "../client";
 import { droitsHa } from "../schema";
 
@@ -26,6 +33,15 @@ function versDomaine(row: typeof droitsHa.$inferSelect): DroitHa {
 }
 
 export class DrizzleDroitsHaRepository implements DroitsHaRepository {
+  /**
+   * Droits d'un profil : défauts du domaine, moins les retraits explicites,
+   * plus les ajouts explicites.
+   *
+   * On lit TOUTES les lignes, y compris inactives : une ligne `actif = false`
+   * est un retrait explicite, et elle doit gagner sur le défaut. Sans ça,
+   * retirer un droit serait impossible — il réapparaîtrait au chargement
+   * suivant, et l'écran afficherait un droit que la décision refuse.
+   */
   async lister(
     tenantId: string,
     logementId: string,
@@ -40,14 +56,40 @@ export class DrizzleDroitsHaRepository implements DroitsHaRepository {
             eq(droitsHa.tenantId, tenantId),
             eq(droitsHa.logementId, logementId),
             eq(droitsHa.profil, profil),
-            eq(droitsHa.actif, true),
           ),
         );
-      return lignes.map(versDomaine);
+
+      // L'administrateur n'a pas de ligne : son périmètre est le tenant
+      // entier, décidé par la route. On lui rend le jeu du gestionnaire pour
+      // que l'écran d'administration ait quelque chose à afficher, sans
+      // écrire de droit en base.
+      const profilEffectif: ProfilHa =
+        profil === "admin" ? "gestionnaire" : profil;
+      const actifs = lignes
+        .filter((l) => l.actif && l.profil === profilEffectif)
+        .map(versDomaine);
+      const retires = lignes
+        .filter((l) => !l.actif && l.profil === profilEffectif)
+        .map((l) => ({ capacite: l.capacite, cible: l.cible }));
+
+      return appliquerRetraits(
+        droitsEffectifs(actifs, droitsParDefaut(logementId), profilEffectif),
+        retires,
+      ).map((d) => ({ ...d, profil }));
     });
   }
 
-  async listerParLogement(tenantId: string, logementId: string): Promise<DroitHa[]> {
+  /**
+   * Tous les droits EFFECTIFS d'un logement, tous profils confondus.
+   *
+   * Les défauts sont fusionnés profil par profil, puis les retraits explicites
+   * sont appliqués. Un écran d'administration qui afficherait seulement les
+   * lignes de la table montrerait une case vide alors qu'un droit existe.
+   */
+  async listerParLogement(
+    tenantId: string,
+    logementId: string,
+  ): Promise<DroitHa[]> {
     return withTenant(tenantId, async (tx) => {
       const lignes = await tx
         .select()
@@ -56,10 +98,21 @@ export class DrizzleDroitsHaRepository implements DroitsHaRepository {
           and(
             eq(droitsHa.tenantId, tenantId),
             eq(droitsHa.logementId, logementId),
-            eq(droitsHa.actif, true),
           ),
         );
-      return lignes.map(versDomaine);
+
+      return PROFILS_HA.flatMap((profil) => {
+        const actifs = lignes
+          .filter((l) => l.actif && l.profil === profil)
+          .map(versDomaine);
+        const retires = lignes
+          .filter((l) => !l.actif && l.profil === profil)
+          .map((l) => ({ capacite: l.capacite, cible: l.cible }));
+        return appliquerRetraits(
+          droitsEffectifs(actifs, droitsParDefaut(logementId), profil),
+          retires,
+        );
+      });
     });
   }
 

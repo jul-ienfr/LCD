@@ -32,6 +32,12 @@ export interface DemandeCommande {
   /** Identité de l'acteur, jamais prise du corps de la requête. */
   acteur: string;
   profil: ProfilHa;
+  /**
+   * Confirmation explicite de l'acteur. Transmise à la box pour les capacités
+   * qui l'exigent (`ouvrir_porte`). Sans elle, la box refuserait — et c'est
+   * voulu : une ouvriture ne part jamais d'un formulaire muet.
+   */
+  confirme?: boolean;
   maintenant: string;
   /** Séjour, pour un voyageur. */
   sejour?: {
@@ -87,6 +93,7 @@ export interface PortHa {
     cible: string;
     valeur: unknown;
     attribut?: string;
+    confirme?: boolean;
   }): Promise<void>;
 }
 
@@ -142,8 +149,13 @@ export class CommanderHa {
       return this.refuser(demande, ref, decision.motif, decision.explication ?? "");
     }
 
-    // 4. Valeur — avant tout réseau.
-    const motifValeur = motifValeurInvalide(definition!, demande.valeur);
+    // 4. Valeur — avant tout réseau. Les bornes sont celles du DROIT quand il
+    // en pose (le propriétaire est borné plus étroitement que la capacité),
+    // sinon celles de la capacité.
+    const definitionEffective = decision.bornes
+      ? { ...definition!, bornes: decision.bornes }
+      : definition!;
+    const motifValeur = motifValeurInvalide(definitionEffective, demande.valeur);
     if (motifValeur) {
       return this.refuser(demande, ref, "hors_bornes", motifValeur);
     }
@@ -176,6 +188,7 @@ export class CommanderHa {
         cible: demande.cible,
         valeur: demande.valeur,
         attribut: definition!.attribut,
+        confirme: demande.confirme === true,
       });
     } catch (erreur) {
       const message = erreur instanceof Error ? erreur.message : String(erreur);

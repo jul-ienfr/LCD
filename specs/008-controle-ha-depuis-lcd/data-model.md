@@ -51,6 +51,28 @@ Contraintes : `CHECK (source IN ('role','sejour'))`,
 Une capacité de `niveau = action` est refusée dès que la fenêtre est fermée
 (FR-003, FR-004).
 
+### Défauts par profil (correction du 3 décembre)
+
+`droits_ha` n'est alimentée par aucune migration : sans défauts, **toute
+commande était refusée**. Le dépôt fusionne donc trois sources, dans cet ordre :
+
+1. `droitsParDefaut()` (domaine) : la matrice ci-dessous ;
+2. les lignes `actif = true` : elles remplacent le défaut sur leur clé ;
+3. les lignes `actif = false` : elles **retirent** le droit, défaut compris.
+
+| Capacité | gestionnaire | propriétaire | voyageur |
+|---|---|---|---|
+| `lire_etat` | action | lecture | lecture |
+| `consigne_clim` | action | action, 18–24 °C | action |
+| `consigne_chauffage` | action | action, 16–21 °C | action |
+| `lumieres` | action | — | action |
+| `ouvrir_porte` | action | — | action |
+| `scenario` | action | — | action |
+
+Les bornes d'un droit ne peuvent que **restreindre** celles de la capacité
+(`bornesEffectives`) : une ligne ancienne portant `max: 40` sur une capacité
+née à 30 n'ouvre rien au-delà de 30.
+
 ### `clotures_sejour`
 
 Le départ anticipé doit être daté et attribué : une réservation `terminee` ne

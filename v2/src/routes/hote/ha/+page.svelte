@@ -80,6 +80,13 @@
                   <button name="valeur" value="true">{d.allumer}</button>
                   <button name="valeur" value="false">{d.eteindre}</button>
                 {:else if etat.capacite === "ouvrir_porte"}
+                  <!-- La box refuse une ouverture sans confirmation
+                       explicite. La case est donc obligatoire : un clic
+                       seul ne peut pas ouvrir une porte. -->
+                  <label class="confirmation">
+                    <input type="checkbox" name="confirme" required />
+                    {d.ouvrirPorteAide}
+                  </label>
                   <button name="valeur" value="true" class="danger">
                     {d.ouvrirPorte}
                   </button>
@@ -132,6 +139,8 @@
     font-size: 1rem; cursor: pointer;
   }
   button.danger { border-color: #b3261e; color: #b3261e; }
+  .confirmation { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; }
+  .confirmation input { width: 24px; height: 24px; }
   input[type="number"] { min-height: 44px; width: 6rem; font-size: 1rem; }
   @media (max-width: 360px) {
     .page { padding: 0.5rem; }

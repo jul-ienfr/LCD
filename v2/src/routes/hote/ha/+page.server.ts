@@ -132,6 +132,7 @@ export const actions = {
           valeur,
           acteur: session.user.email ?? session.user.id,
           profil,
+          confirme: donnees.get("confirme") === "on",
           sejour: null,
         },
         ref,

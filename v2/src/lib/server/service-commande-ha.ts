@@ -30,6 +30,8 @@ export interface DemandeCommandeLcd {
   valeur: unknown;
   acteur: string;
   profil: ProfilHa;
+  /** Confirmation explicite, exigée par la box pour `ouvrir_porte`. */
+  confirme?: boolean;
   /** Séjour, pour un voyageur : identifié par son jeton. */
   sejour?: { reservationId: string; logementId: string } | null;
 }
@@ -108,6 +110,7 @@ export async function commanderDepuisLcd(
         valeur: demande.valeur,
         acteur: demande.acteur,
         profil: demande.profil,
+        confirme: demande.confirme === true,
         maintenant: new Date().toISOString(),
         sejour,
       },

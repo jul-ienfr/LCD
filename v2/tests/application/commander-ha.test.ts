@@ -191,3 +191,76 @@ describe("CommanderHa — idempotence", () => {
     expect(box.commander).not.toHaveBeenCalled();
   });
 });
+describe("CommanderHa — bornes du droit", () => {
+  /**
+   * Le propriétaire borne la clim à 18–24 quand la capacité va de 16 à 30.
+   * Sans ce contrôle, « consignes bornées » ne serait qu'un mot : il pourrait
+   * envoyer 30 comme n'importe quel gestionnaire.
+   */
+  const droitsBorne: DroitHa[] = [
+    {
+      profil: "proprietaire",
+      niveau: "action",
+      capacite: "consigne_clim",
+      cible: "clim_salon",
+      limites: { min: 18, max: 24 },
+    },
+  ];
+
+  const demandeProprio = {
+    ...demandeGestionnaire,
+    acteur: "[EMAIL_10]",
+    profil: "proprietaire" as const,
+  };
+
+  it("accepte une valeur dans la fourchette du droit", async () => {
+    const box = fauxBox({}, { "clim_salon.temperature": 22 });
+    const resultat = await service({ box, droits: droitsBorne }).executer(
+      { ...demandeProprio, valeur: 22 },
+      "ref-borne-1",
+    );
+    expect(resultat.outcome).toBe("performed");
+  });
+
+  it("refuse 30 : dans la capacité, hors du droit du propriétaire", async () => {
+    const box = fauxBox();
+    const resultat = await service({ box, droits: droitsBorne }).executer(
+      { ...demandeProprio, valeur: 30 },
+      "ref-borne-2",
+    );
+    expect(resultat.outcome).toBe("refused");
+    expect(resultat.reason).toBe("hors_bornes");
+    expect(box.commander).not.toHaveBeenCalled();
+  });
+
+  it("refuse 17 : sous la borne basse du droit", async () => {
+    const box = fauxBox();
+    const resultat = await service({ box, droits: droitsBorne }).executer(
+      { ...demandeProprio, valeur: 17 },
+      "ref-borne-3",
+    );
+    expect(resultat.outcome).toBe("refused");
+    expect(resultat.reason).toBe("hors_bornes");
+  });
+
+  it("un droit plus LARGE que la capacité n'élargit rien", async () => {
+    const tropLarge: DroitHa[] = [
+      {
+        profil: "proprietaire",
+        niveau: "action",
+        capacite: "consigne_clim",
+        cible: "clim_salon",
+        limites: { min: 5, max: 40 },
+      },
+    ];
+    const box = fauxBox();
+    const resultat = await service({ box, droits: tropLarge }).executer(
+      { ...demandeProprio, valeur: 35 },
+      "ref-borne-4",
+    );
+    // 35 est dans les bornes du DROIT mais hors de celles de la CAPACITÉ :
+    // on garde le plus étroit des deux.
+    expect(resultat.outcome).toBe("refused");
+    expect(resultat.reason).toBe("hors_bornes");
+  });
+});

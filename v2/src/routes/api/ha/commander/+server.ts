@@ -104,6 +104,10 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
         valeur: corps.valeur,
         acteur: acteur!,
         profil,
+        // Seul `confirme: true` explicite ouvre une porte. Le corps ne peut
+        // pas élargir le droit : la capacité et le profil restent décidés par
+        // la session.
+        confirme: corps.confirme === true,
         sejour,
       },
       ref,
