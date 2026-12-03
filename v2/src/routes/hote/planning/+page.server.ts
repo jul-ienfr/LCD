@@ -10,10 +10,20 @@ import {
   moisValide,
 } from "@/domain/calendrier";
 import { ErreurMetier } from "@/domain/erreurs";
+import {
+  exigerBlocageAutorise,
+  peutPoserBlocage,
+  peutRetirerBlocage,
+} from "@/domain/ha/blocage";
 import { nuitsSejour } from "@/domain/planning";
 import { construireVueMultiBiens } from "@/domain/planning-vue";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleBlocageRepository } from "@/infrastructure/db/repositories/blocage-repository";
+import {
+  demandeurDe,
+  perimetreBlocage,
+  tracerBlocage,
+} from "@/lib/server/blocage-acces";
 import { DrizzleAccesSerrureRepository } from "@/infrastructure/db/repositories/guides-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
@@ -197,7 +207,13 @@ export const load: PageServerLoad = async (event) => {
       debut: blocage.debut,
       fin: blocage.fin,
       motif: blocage.motif ?? null,
+      // `source` et `acteurId` ne sont pas décoratifs : l'écran n'affiche le
+      // bouton « retirer » que sur un blocage manuel, et le domaine refusera
+      // de toute façon un blocage venu d'une plateforme.
+      source: blocage.source,
+      acteurId: blocage.acteurId ?? null,
     })),
+    peutGererBlocages: true,
     aujourdHui,
     debutDefaut,
     finDefaut,
@@ -398,6 +414,103 @@ export const actions = {
         ok: false,
         message: "Impossible de déplacer la réservation. Réessayez.",
       });
+    }
+  },
+  poserBlocage: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const logementId = String(donnees.get("logementId") ?? "").trim();
+    const debut = String(donnees.get("debut") ?? "").trim();
+    const fin = String(donnees.get("fin") ?? "").trim();
+    const motif = String(donnees.get("motif") ?? "").trim();
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(debut) || !/^\d{4}-\d{2}-\d{2}$/.test(fin)) {
+      return fail(400, { ok: false, message: "blocageDatesInvalides" });
+    }
+    // `fin` est exclusive : une même date ne bloque rien.
+    if (fin <= debut) {
+      return fail(400, { ok: false, message: "blocageDatesInvalides" });
+    }
+
+    const perimetre = await perimetreBlocage(session, tenantId);
+    if (!perimetre) return fail(403, { ok: false, message: "blocageHorsPerimetre" });
+    if (!peutPoserBlocage(demandeurDe(perimetre), logementId).autorise) {
+      return fail(403, { ok: false, message: "blocageHorsPerimetre" });
+    }
+
+    try {
+      const depot = new DrizzleBlocageRepository();
+      if (await depot.chevauche(tenantId, logementId, debut, fin)) {
+        return fail(409, { ok: false, message: "blocageChevauche" });
+      }
+      const { blocage } = await depot.creer({
+        tenantId,
+        logementId,
+        ref: `manuel-${logementId}-${debut}-${fin}-${Date.now()}`,
+        debut,
+        fin,
+        source: "manuel",
+        motif: motif || null,
+        acteurId: perimetre.acteur,
+      });
+      await tracerBlocage({
+        tenantId,
+        acteur: perimetre.acteur,
+        action: "blocage.poser",
+        blocageId: blocage.id,
+        logementId,
+        payload: { debut, fin, motif: blocage.motif, ecran: "planning" },
+      });
+      return { ok: true, message: "blocagePose" };
+    } catch (error) {
+      logErreur("planning.poserBlocage", error, { tenantId, logementId });
+      return fail(500, { ok: false, message: "blocageImpossible" });
+    }
+  },
+
+  retirerBlocage: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const blocageId = String(donnees.get("blocageId") ?? "").trim();
+
+    const perimetre = await perimetreBlocage(session, tenantId);
+    if (!perimetre) return fail(403, { ok: false, message: "blocageHorsPerimetre" });
+
+    try {
+      const depot = new DrizzleBlocageRepository();
+      const blocage = await depot.trouverParId(tenantId, blocageId);
+      if (!blocage) return { ok: true, message: "blocageRetire" };
+
+      exigerBlocageAutorise(
+        peutRetirerBlocage(demandeurDe(perimetre), {
+          logementId: blocage.logementId,
+          source: blocage.source,
+          acteurId: blocage.acteurId ?? null,
+        }),
+      );
+      await depot.supprimer(tenantId, blocageId);
+      await tracerBlocage({
+        tenantId,
+        acteur: perimetre.acteur,
+        action: "blocage.retirer",
+        blocageId,
+        logementId: blocage.logementId,
+        payload: { source: blocage.source, ecran: "planning" },
+      });
+      return { ok: true, message: "blocageRetire" };
+    } catch (error) {
+      if (error instanceof ErreurMetier && error.code === "BLOCAGE_OTA") {
+        // Une plateforme gère ce blocage : l'effacer ici le ferait revenir au
+        // prochain import, pendant que l'OTA croit le logement occupé.
+        return fail(409, { ok: false, message: "blocageOta" });
+      }
+      if (error instanceof ErreurMetier) {
+        return fail(403, { ok: false, message: "blocageHorsPerimetre" });
+      }
+      logErreur("planning.retirerBlocage", error, { tenantId, blocageId });
+      return fail(500, { ok: false, message: "blocageImpossible" });
     }
   },
 } satisfies Actions;

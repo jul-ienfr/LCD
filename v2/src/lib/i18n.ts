@@ -22,6 +22,7 @@ export interface Traductions {
   retourAccueil: string;
   lienInvalide: string;
   sejour: string;
+  controleLogement: string;
   arrivee: string;
   depart: string;
   nuits: string;
@@ -127,6 +128,7 @@ const FR: Traductions = {
   lienInvalide:
     "Ce lien est invalide ou expiré. Demandez un nouveau lien à votre hôte.",
   sejour: "Séjour",
+  controleLogement: "Piloter le logement",
   arrivee: "Arrivée",
   depart: "Départ",
   nuits: "Nuits",
@@ -246,6 +248,7 @@ const EN: Traductions = {
   lienInvalide:
     "This link is invalid or has expired. Ask your host for a new link.",
   sejour: "Stay",
+  controleLogement: "Control the dwelling",
   arrivee: "Arrival",
   depart: "Departure",
   nuits: "Nights",
@@ -363,6 +366,7 @@ const IT: Traductions = {
   lienInvalide:
     "Questo link non è valido o è scaduto. Chiedi un nuovo link al tuo host.",
   sejour: "Soggiorno",
+  controleLogement: "Gestisci l'alloggio",
   arrivee: "Arrivo",
   depart: "Partenza",
   nuits: "Notti",
@@ -482,6 +486,7 @@ const ES: Traductions = {
   lienInvalide:
     "Este enlace no es válido o ha caducado. Pide uno nuevo a tu anfitrión.",
   sejour: "Estancia",
+  controleLogement: "Controlar la vivienda",
   arrivee: "Llegada",
   depart: "Salida",
   nuits: "Noches",
@@ -600,6 +605,7 @@ const DE: Traductions = {
   lienInvalide:
     "Dieser Link ist ungültig oder abgelaufen. Fordern Sie einen neuen Link bei Ihrem Gastgeber an.",
   sejour: "Aufenthalt",
+  controleLogement: "Wohnung steuern",
   arrivee: "Anreise",
   depart: "Abreise",
   nuits: "Nächte",
@@ -719,6 +725,7 @@ const NL: Traductions = {
   lienInvalide:
     "Deze link is ongeldig of verlopen. Vraag uw gastheer om een nieuwe link.",
   sejour: "Verblijf",
+  controleLogement: "Woning bedienen",
   arrivee: "Aankomst",
   depart: "Vertrek",
   nuits: "Nachten",

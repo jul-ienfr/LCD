@@ -35,6 +35,7 @@
       <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/proprio?mois=${data.mois}`}>Export CSV</a>
       <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/proprio/releve?mois=${data.mois}`}>Relevé PDF</a>
       <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href="/proprio/releves">Relevés archivés</a>
+      <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href="/proprio/ha">Contrôle du logement</a>
       {#if data.estProprietaire}
         <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href="/proprio/preuves">Preuves des interventions</a>
       {/if}

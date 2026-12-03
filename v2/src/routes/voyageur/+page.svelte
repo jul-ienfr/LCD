@@ -166,6 +166,14 @@
           >{code.toUpperCase()}</a>
         {/each}
       </nav>
+      <!-- Spec 008 : le pilotage du logement. Hors séjour, l'écran s'ouvre
+           quand même : il explique pourquoi les boutons ont disparu. -->
+      <p>
+        <a
+          class="ui-bouton"
+          href={`/voyageur/ha?t=${encodeURIComponent(data.token)}&lang=${data.langue}`}
+        >{d.controleLogement}</a>
+      </p>
     </header>
 
     <SommaireSejour libelle={tv.sommaire} sections={sections} />

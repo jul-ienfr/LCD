@@ -446,6 +446,36 @@
 
     <section class="space-y-3">
       <h2 class="text-lg font-semibold">{t.blocagesOta}</h2>
+
+      {#if form?.message}
+        <!-- Le serveur rend une CLÉ, l'écran la traduit : afficher la clé
+             brute serait un message technique en production. -->
+        <p class="ui-carte text-sm" role="status">
+          {t[form.message as keyof typeof t] ?? form.message}
+        </p>
+      {/if}
+
+      <!-- Poser un blocage (spec 008, T022 sexies). Ouvert au gestionnaire, à
+           l'administrateur et au propriétaire ; le domaine tranche, l'écran ne
+           fait que proposer. -->
+      <form method="POST" action="?/poserBlocage" class="ui-carte flex flex-wrap items-end gap-2">
+        <input type="hidden" name="logementId" value={data.logement.id} />
+        <label class="flex flex-col text-sm">
+          {t.blocageDebut}
+          <input type="date" name="debut" required class="ui-champ" />
+        </label>
+        <label class="flex flex-col text-sm">
+          {t.blocageFin}
+          <input type="date" name="fin" required class="ui-champ" />
+        </label>
+        <label class="flex flex-col text-sm grow">
+          {t.blocageMotif}
+          <input type="text" name="motif" maxlength="120" class="ui-champ" />
+        </label>
+        <button type="submit" class="ui-bouton">{t.blocagePoser}</button>
+      </form>
+      <p class="text-sm text-encre-douce">{t.blocageAide}</p>
+
       {#if data.blocages.length === 0}
         <p class="ui-carte border-dashed text-encre-douce">
           {t.aucunBlocage}
@@ -457,8 +487,21 @@
               <div>
                 <p class="font-medium">{blocage.motif ?? t.indisponibiliteOta}</p>
                 <p class="text-sm text-encre-douce">{blocage.debut} → {blocage.fin}</p>
+                <p class="text-xs text-encre-douce">
+                  {blocage.source === "manuel" ? t.blocageManuel : t.blocageOtaSource}
+                </p>
               </div>
-              <span class="ui-badge ui-badge--alerte">{t.bloque}</span>
+              <div class="flex items-center gap-2">
+                <span class="ui-badge ui-badge--alerte">{t.bloque}</span>
+                {#if blocage.source === "manuel"}
+                  <form method="POST" action="?/retirerBlocage">
+                    <input type="hidden" name="blocageId" value={blocage.id} />
+                    <button type="submit" class="ui-bouton ui-bouton--discret">
+                      {t.blocageRetirer}
+                    </button>
+                  </form>
+                {/if}
+              </div>
             </li>
           {/each}
         </ul>

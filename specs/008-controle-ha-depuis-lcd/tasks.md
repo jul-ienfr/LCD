@@ -65,7 +65,7 @@ Ces tâches corrigent des failles **existantes**, indépendamment de la feature.
 - [x] **T022 bis** [US6 bis] `POST /api/blocages` + `DELETE /api/blocages/{id}` : poser et retirer un blocage manuel (`source: 'manuel'`, acteur tracé). **Aujourd'hui impossible** : les blocages ne viennent que de l'import ICS et l'UI est en lecture seule.
 - [x] **T022 quater** [US6 bis] Autorisation du blocage : administrateur (tout le tenant), gestionnaire (son périmètre), propriétaire (via `logement_proprietaires`, statut actif, dates valides). Hors périmètre → `403`, aucune écriture. Réutiliser `logement_proprietaires` et `acces-preuves.ts`.
 - [x] **T022 quinquies** [US6 bis] Retrait : l'auteur ou un administrateur. Un blocage `import-ics` n'est pas retirable à la main (`409 source_ota`). Test dédié.
-- [ ] **T022 sexies** [US6 bis] Écran de blocage sur le planning (aujourd'hui lecture seule) : poser, retirer, i18n ×5, cibles 44 px. Le propriétaire y accède depuis son espace.
+- [x] **T022 sexies** [US6 bis] Écran de blocage sur le planning (aujourd'hui lecture seule) : poser, retirer, i18n ×5, cibles 44 px. Le propriétaire y accède depuis son espace.
 - [x] **T022 septies** [US6 ter] `prolongation_politique` + `prolongation_remise_bp` sur `logements` (migration, CHECK), défaut `grille_courante`, remise 1000 bp.
 - [x] **T022 octies** [US6 ter] `calculerProlongation(reservation, logement, dates, tarifs)` : fonction pure, trois politiques, refuse une date sans prix. Tests des trois cas + prix manquant.
 - [x] **T022 nonies** [US6 ter] `POST /api/sejours/prolonger?apercu=1` : prévisualisation du montant et de la politique, sans écriture.
@@ -95,7 +95,7 @@ Ces tâches corrigent des failles **existantes**, indépendamment de la feature.
 
 - [x] **T030** [P] [US1] `/hote/ha` — gestionnaire : état, consignes, scénarios.
 - [x] **T031** [P] [US2] `/voyageur/ha` — pendant la fenêtre : clim, lumières, porte.
-- [ ] **T032** [P] [US4] `/proprio/ha` — lecture + consignes bornées, refus porte.
+- [x] **T032** [P] [US4] `/proprio/ha` — lecture + consignes bornées, refus porte.
 - [x] **T033** [US3] Affichage explicite « hors séjour » quand la fenêtre est fermée.
 - [x] **T034** i18n ×5 des nouvelles chaînes, cibles 44 px, 320 px.
 
@@ -144,31 +144,36 @@ Ne pas paralléliser T014 et T020 : même surface d'API.
 
 ---
 
+---
+
 ## État au 3 décembre 2026 (mis à jour)
 
-**Fait (33 tâches)** : phases 0 à 4, le canal de commande, les quatre
+**Fait (35 tâches)** : phases 0 à 4, le canal de commande, les quatre
 transitions de séjour, les trois profils de blocage, les trois politiques
-tarifaires, le sens HA → LCD (états poussés, fraîcheur, jamais de vérité) et
-les écrans gestionnaire et voyageur.
+tarifaires, le sens HA → LCD, les trois écrans (gestionnaire, voyageur,
+propriétaire) et le blocage manuel sur le planning.
 
-**Reste (16 tâches)** :
+**Reste (14 tâches, dont deux hors code)** :
 
 | Bloc | Tâches | Ce qui manque |
 |---|---|---|
 `capacites.yaml` par box | T008 | Les défauts du domaine suffisent tant qu'aucune box n'a de config propre. |
 Profil par zone | T012, T013 | Un gestionnaire agit sur tout le tenant ; pas de découpage par zone dans la session. |
-Écran propriétaire | T032 | `/hote/ha` et `/voyageur/ha` existent ; `/proprio/ha` n'est pas fait. |
-Écran de blocage | T022 sexies | Le planning reste en lecture seule. |
 Paramétrage tarifaire | T022 decies | L'API lit les colonnes, l'écran pour les choisir n'existe pas. |
-Lecture groupée | T029 | Une lecture par logement ; la lecture groupée pour 150 logements n'est pas faite. |
-Tests de routes | T021, T022 ter, T023, T024, T025 | Le domaine est testé ; ces routes le sont indirectement (écrans, webhook) mais pas en intégration. |
+Cache et lecture groupée | T027, T029 | Une lecture par logement ; rien pour 150 logements. |
+Tests de routes | T021, T022 ter, T023, T024, T025 | Le domaine et les écrans sont testés ; ces transitions ne le sont pas en intégration. |
 Preuves chiffrées | T036-T039 | Mesure SC-007, quickstart exécuté, `etat-reel.md`, mesure FR-023. |
 
-**Deux décisions prises en implémentant, à corriger si elles ne conviennent pas :**
+**Décisions prises en implémentant, à corriger si elles ne conviennent pas :**
 
 1. `etats_ha` (migration 0124) stocke le dernier état connu d'une cible, avec
    `constate_le`. Ce n'est **pas** une vérité : aucune décision d'accès ne la
    lit. Un webhook plus ancien n'écrase pas un état plus récent.
 2. La poussée d'état est **désactivée** tant que l'entrée n'a pas de webhook,
-   de site, de code logement et au moins une cible déclarée. Sans ces quatre
-   éléments, la box ne lit rien.
+   de site, de code logement et au moins une cible déclarée.
+3. Un propriétaire ne voit **jamais** la porte : la ligne n'est pas affichée,
+   et l'action la refuse avant tout appel. Les consignes restent bornées par
+   le domaine.
+4. Le blocage manuel vit sur le planning (poser / retirer). La fin est
+   **exclusive** : du 3 au 5 bloque les nuits du 3 et du 4. Un blocage OTA
+   n'est pas retirable à la main (`409`).
