@@ -117,6 +117,27 @@ Les colonnes `logements.wifi_invite_external_id` et
 (expand, nullable, sans backfill). Elles permettent de révoquer l'ancienne
 clé et de ne pas recréer une clé encore valable.
 
+## Réseau principal de la box
+
+- Colonnes `logements.wifi_principal_ssid` / `wifi_principal_password`
+  (migration `0127`), distinctes du Wi‑Fi invité. Jamais affichées au
+  voyageur ; réservées au staff et à la gestion de la box.
+- Fiche logement → section « Wi‑Fi principal de la box » :
+  - « Enregistrer dans LCD » : stocke le SSID et la clé sans toucher la box ;
+  - « Changer sur la box » : change SSID + clé sur la box, puis enregistre
+    les valeurs appliquées. Si la box refuse, LCD n'est pas modifié.
+- **Identifiants d'administration** : `WIFI_BOX_CONFIG` reste prioritaire ;
+  à défaut, la Livebox utilise le mot de passe d'usine dérivé de la clé
+  d'étiquette (8 premiers caractères), fourni par
+  `wifi_principal_password`. Freebox exige toujours `appId`/`appToken`.
+- Capacité optionnelle `WifiPrincipalPort`, testée par `aWifiPrincipal()` :
+  Freebox et Livebox l'implémentent ; SFR et Bbox restent sur l'invité.
+- Freebox : lecture/écriture par `wifi/bss/` ; seuls les BSS dont le SSID
+  diffère du SSID invité sont modifiés. La forme exacte du PUT reste à
+  confirmer sur firmware réel.
+- Livebox : l'interface principale est celle qui ne contient pas « guest » ;
+  l'écriture porte `SSID` et `Security.KeyPassPhrase`.
+
 ## Recette sur box réelle
 
 - **Free** : créer l'application, vérifier `estDisponible`, créer une clé
@@ -138,6 +159,12 @@ clé et de ne pas recréer une clé encore valable.
   l'adapter essaie `NeMo.Intf.guest` puis des noms connus.
 - Freebox : `duration` supposée en secondes (à confirmer sur firmware réel) ;
   le SSID invité se règle une fois à la main dans Freebox OS.
+- Réseau principal Freebox : la forme du `PUT wifi/bss/{id}` (objet BSS
+  complet avec `config.ssid`/`config.key`) n'a pas été vérifiée sur box ;
+  à tester en premier.
+- Réseau principal Livebox : le SSID est envoyé avec la sécurité dans
+  `setWLANConfig` ; certains firmwares peuvent l'ignorer (la clé, elle, est
+  bien appliquée).
 - SFR : l'API neufbox n'est pas garantie sur les firmwares récents
   (NB6VAC servi en formulaires HTML) ; l'adapter ne tente pas le remplissage
   de formulaires, il se déclare indisponible et le repli manuel s'applique.

@@ -139,12 +139,15 @@ export function creerWifiFreebox(
     const liste = await appeler<BssFreebox[] | null>("wifi/bss/", {}, jeton);
     const tous = Array.isArray(liste) ? liste : [];
     const ssidInvite = config.ssidInvite?.trim();
-    const principaux = tous.filter(
-      (b) => b.config?.ssid && (!ssidInvite || b.config.ssid !== ssidInvite),
-    );
-    return principaux.length > 0
-      ? principaux
-      : tous.filter((b) => Boolean(b.config?.ssid));
+    if (ssidInvite) {
+      // Le SSID invité est connu : on ne touche jamais son BSS. S'il ne reste
+      // aucun BSS principal, la liste vide fera échouer le changement plutôt
+      // que de modifier le réseau invité par erreur.
+      return tous.filter(
+        (b) => b.config?.ssid && b.config.ssid !== ssidInvite,
+      );
+    }
+    return tous.filter((b) => Boolean(b.config?.ssid));
   }
 
   return {
