@@ -39,6 +39,21 @@ export class DrizzlePerimetreRepository implements PerimetreRepository {
     });
   }
 
+  async listerPortees(
+    tenantId: string,
+  ): Promise<{ userId: string; portee: PorteeLogements }[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select({ userId: users.id, portee: users.porteeLogements })
+        .from(users)
+        .where(eq(users.tenantId, tenantId));
+      return rows.map((row) => ({
+        userId: row.userId,
+        portee: row.portee === "restreinte" ? "restreinte" : "tenant",
+      }));
+    });
+  }
+
   async definirPortee(
     tenantId: string,
     userId: string,
@@ -70,6 +85,24 @@ export class DrizzlePerimetreRepository implements PerimetreRepository {
             eq(logementUtilisateurs.userId, userId),
           ),
         );
+      return rows.map((row) => ({
+        logementId: row.logementId,
+        userId: row.userId,
+        niveau: row.niveau === "lecture" ? "lecture" : "gestion",
+      }));
+    });
+  }
+
+  async listerAttributions(tenantId: string): Promise<AttributionUtilisateur[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select({
+          logementId: logementUtilisateurs.logementId,
+          userId: logementUtilisateurs.userId,
+          niveau: logementUtilisateurs.niveau,
+        })
+        .from(logementUtilisateurs)
+        .where(eq(logementUtilisateurs.tenantId, tenantId));
       return rows.map((row) => ({
         logementId: row.logementId,
         userId: row.userId,

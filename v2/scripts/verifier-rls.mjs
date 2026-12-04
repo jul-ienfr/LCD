@@ -59,7 +59,7 @@ async function testerIsolationEvenements(owner, app) {
       where cle_idempotence = ${cle}
     `;
 
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     const [autre] = await app`
       select count(*)::int as n
       from evenements_canal
@@ -131,7 +131,7 @@ async function testerIsolationEcheances(owner, app) {
       where tenant_id = ${tenantId}
     `;
 
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     const [autre] = await app`
       select count(*)::int as n
       from echeances_paiement
@@ -217,7 +217,7 @@ async function testerIsolationSite(owner, app) {
       select count(*)::int as n from promotions where tenant_id = ${tenantId}
     `;
 
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     const [sitesAutre] = await app`
       select count(*)::int as n from sites_tenants where tenant_id = ${tenantId}
     `;
@@ -298,7 +298,7 @@ async function testerIsolationDemandes(owner, app) {
       select count(*)::int as n from demandes_sejour where tenant_id = ${tenantId}
     `;
 
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     const [autre] = await app`
       select count(*)::int as n from demandes_sejour where tenant_id = ${tenantId}
     `;
@@ -361,7 +361,7 @@ async function testerIsolationFilsVoyageur(owner, app) {
       select count(*)::int as n from automatisations where tenant_id = ${tenantId}
     `;
 
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     const [autre] = await app`
       select count(*)::int as n from fils_voyageur where tenant_id = ${tenantId}
     `;
@@ -447,7 +447,7 @@ async function testerIsolationRecommandationsPrix(owner, app) {
       select count(*)::int as n from recommandations_prix where tenant_id = ${tenantId}
     `;
 
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     const [autre] = await app`
       select count(*)::int as n from recommandations_prix where tenant_id = ${tenantId}
     `;
@@ -525,7 +525,7 @@ async function testerIsolationRelevesProprietaires(owner, app) {
       select count(*)::int as n from releves_proprietaires where id = ${releve.id}
     `;
 
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     const [envoiAutre] = await app`
       select count(*)::int as n from envois_releves where envoi_ref = ${envoiRef}
     `;
@@ -599,7 +599,7 @@ async function testerIsolationPaiementsProprietaires(owner, app) {
       select count(*)::int as n from paiements_proprietaires where ref = ${payoutRef}
     `;
 
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     const [autreTenant] = await app`
       select count(*)::int as n from paiements_proprietaires where ref = ${payoutRef}
     `;
@@ -674,7 +674,7 @@ async function testerIsolationGuideEtSerrure(owner, app) {
     `;
 
     // Autre tenant : les données ne doivent pas être visibles
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     const [guideAutre] = await app`
       select count(*)::int as n from guide_contenus where logement_id = ${logementId}
     `;
@@ -785,7 +785,7 @@ async function testerIsolationDemandesExtraAvis(owner, app) {
     `;
 
     // Autre tenant : les données ne doivent pas être visibles
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     const [extraAutre] = await app`
       select count(*)::int as n from demandes_extra where reservation_id = ${reservationId}
     `;
@@ -849,6 +849,116 @@ async function testerIsolationDemandesExtraAvis(owner, app) {
   }
 }
 
+/**
+ * Périmètre de logements (migration 0125) : les quatre tables de rattachement
+ * doivent être isolées par tenant, et une attribution inter-espaces doit être
+ * refusée par la RLS, pas seulement par le code.
+ */
+async function testerIsolationPerimetre(owner, app) {
+  const suffix = randomUUID().slice(0, 12);
+  let tenantId = null;
+  try {
+    const [tenant] = await owner`
+      insert into tenants (slug, nom)
+      values (${`rls-perim-${suffix}`}, 'RLS périmètre')
+      returning id
+    `;
+    tenantId = tenant.id;
+    const [logement] = await owner`
+      insert into logements (tenant_id, code, nom)
+      values (${tenantId}, ${`rls-perim-log-${suffix}`}, 'Logement périmètre')
+      returning id
+    `;
+    const [compte] = await owner`
+      insert into users (id, tenant_id, name, email, role)
+      values (${`rls-perim-user-${suffix}`}, ${tenantId}, 'Compte périmètre',
+              ${`rls-perim-${suffix}@test.local`}, 'hote')
+      returning id
+    `;
+
+    await app`select set_config('app.tenant_id', ${tenantId}, false)`;
+    const [groupe] = await app`
+      insert into groupes_logements (tenant_id, nom, description)
+      values (${tenantId}, ${`Groupe ${suffix}`}, 'RLS')
+      returning id
+    `;
+    await app`
+      insert into groupe_logements_membres (tenant_id, groupe_id, user_id)
+      values (${tenantId}, ${groupe.id}, ${compte.id})
+    `;
+    await app`
+      insert into groupe_logements_droits (tenant_id, groupe_id, logement_id, niveau)
+      values (${tenantId}, ${groupe.id}, ${logement.id}, 'gestion')
+    `;
+    await app`
+      insert into logement_utilisateurs (tenant_id, user_id, logement_id, niveau)
+      values (${tenantId}, ${compte.id}, ${logement.id}, 'lecture')
+    `;
+
+    const compteLignes = async (table) => {
+      const [ligne] = await app`select count(*)::int as n from ${app(table)} where tenant_id = ${tenantId}`;
+      return ligne.n;
+    };
+    const avec = {
+      groupes: await compteLignes("groupes_logements"),
+      membres: await compteLignes("groupe_logements_membres"),
+      droits: await compteLignes("groupe_logements_droits"),
+      attributions: await compteLignes("logement_utilisateurs"),
+    };
+
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
+    const autre = {
+      groupes: await compteLignes("groupes_logements"),
+      membres: await compteLignes("groupe_logements_membres"),
+      droits: await compteLignes("groupe_logements_droits"),
+      attributions: await compteLignes("logement_utilisateurs"),
+    };
+
+    let refusMembre = false;
+    try {
+      await app`
+        insert into groupe_logements_membres (tenant_id, groupe_id, user_id)
+        values (${tenantId}, ${groupe.id}, ${compte.id})
+      `;
+    } catch {
+      refusMembre = true;
+    }
+    let refusDroit = false;
+    try {
+      await app`
+        insert into logement_utilisateurs (tenant_id, user_id, logement_id, niveau)
+        values (${tenantId}, ${compte.id}, ${logement.id}, 'gestion')
+      `;
+    } catch {
+      refusDroit = true;
+    }
+
+    const resultat = { avec, autre, refusMembre, refusDroit };
+    console.log(JSON.stringify(resultat));
+    const ok =
+      avec.groupes === 1 &&
+      avec.membres === 1 &&
+      avec.droits === 1 &&
+      avec.attributions === 1 &&
+      autre.groupes === 0 &&
+      autre.membres === 0 &&
+      autre.droits === 0 &&
+      autre.attributions === 0 &&
+      refusMembre &&
+      refusDroit;
+    if (!ok) {
+      throw new Error(
+        "RLS non conforme sur le périmètre : lecture inter-tenant ou écriture acceptée.",
+      );
+    }
+    console.log("RLS VALIDÉE : périmètre des logements isolé par tenant.");
+  } finally {
+    if (tenantId) {
+      await owner`delete from tenants where id = ${tenantId}`;
+    }
+  }
+}
+
 async function testerIsolationClesApiIntegrations(owner, app) {
   const suffix = randomUUID().slice(0, 12);
   const hash = `${randomUUID().replaceAll("-", "")}${randomUUID().replaceAll("-", "")}`;
@@ -882,7 +992,7 @@ async function testerIsolationClesApiIntegrations(owner, app) {
       select count(*)::int as n from integrations_tenant where tenant_id = ${tenantId}
     `;
 
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     const [cleAutre] = await app`
       select count(*)::int as n from cles_api where tenant_id = ${tenantId}
     `;
@@ -1246,7 +1356,7 @@ async function testerCreationEspaceApp(owner, app) {
     }
 
     // Compensation : la suppression du tenant emporte comptes et logements.
-    await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
     await app`delete from tenants where id = ${tenantId}`;
     tenantId = null;
 
@@ -1370,7 +1480,7 @@ async function main() {
       const [sansTenant] = await app`select count(*)::int as n from logements`;
       await app`select set_config('app.tenant_id', ${tenant.id}, false)`;
       const [avecTenant] = await app`select count(*)::int as n from logements`;
-      await app`select set_config('app.tenant_id', '00000000-0000-4000-8000-000000000000', false)`;
+      await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
       const [autreTenant] = await app`select count(*)::int as n from logements`;
 
       const resultat = {
@@ -1407,6 +1517,7 @@ async function main() {
       await testerIsolationGuideEtSerrure(owner, app);
       await testerIsolationDemandesExtraAvis(owner, app);
       await testerIsolationClesApiIntegrations(owner, app);
+      await testerIsolationPerimetre(owner, app);
       await testerCreationEspaceApp(owner, app);
       await testerPurgesRetention(owner, app);
     } finally {

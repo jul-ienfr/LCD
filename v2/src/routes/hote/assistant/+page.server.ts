@@ -25,9 +25,11 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleMessagesVoyageurRepository } from "@/infrastructure/db/repositories/messages-voyageur-repository";
 import { DrizzleParametresSiteRepository } from "@/infrastructure/db/repositories/parametres-site-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { formaterEuros } from "@/lib/format";
 import { traductionsCommunication } from "@/lib/i18n-communication";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -40,7 +42,11 @@ export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const params = event.url.searchParams;
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const logements = filtrerParPerimetre(
+    perimetre,
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
+  );
   const logement = logements.find((entree) => entree.id === params.get("logement")) ?? logements[0];
   const consomme = await new DrizzleConsommationsAssistantRepository().totalMois(
     tenantId,

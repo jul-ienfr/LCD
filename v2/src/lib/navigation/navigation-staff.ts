@@ -81,6 +81,7 @@ const ROLES_GARDES: Record<string, readonly RoleUtilisateur[]> = {
   "/hote/stocks": ["super_admin", "admin", "hote", "operateur"],
   "/hote/tourisme": ["super_admin", "admin", "hote", "operateur"],
   "/hote/tranquillite": ["super_admin", "admin", "hote", "operateur"],
+  "/hote/perimetre": ["super_admin", "admin"],
   "/hote/utilisateurs": ["super_admin", "admin"],
   "/supervision/apparence": ["super_admin"],
   "/supervision/espaces": ["super_admin"],
@@ -303,6 +304,14 @@ const NAVIGATION_BRUT: NavigationStaff = {
             {
               href: "/hote/audit",
               cle: "audit",
+              roles: ["super_admin", "admin"],
+            },
+            {
+              // Périmètre : qui voit et gère quels logements (par compte et
+              // par groupe). L'administrateur y règle tout, sans être lui-même
+              // restreint.
+              href: "/hote/perimetre",
+              cle: "perimetre",
               roles: ["super_admin", "admin"],
             },
             {

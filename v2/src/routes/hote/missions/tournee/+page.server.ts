@@ -1,4 +1,5 @@
 import { dateIsoValide } from "@/domain/calendrier";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { dureePrevueMinutes } from "@/domain/pointage";
 import { optimiserTournee } from "@/domain/tournee";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
@@ -7,6 +8,7 @@ import { DrizzleUserRepository } from "@/infrastructure/db/repositories/user-rep
 import { DrizzleZoneRepository } from "@/infrastructure/db/repositories/zone-repository";
 import { jourParis } from "@/lib/date-paris";
 import { langueRequete } from "@/lib/server/langue";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 
@@ -25,7 +27,10 @@ export const load: PageServerLoad = async (event) => {
 
   const [missionsJour, logements, prestataires, zones] = await Promise.all([
     new DrizzleMissionRepository().listerParMois(tenantId, date, date),
-    new DrizzleLogementRepository().listerParTenant(tenantId),
+    filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    ),
     new DrizzleUserRepository().listerParRole(tenantId, "presta"),
     new DrizzleZoneRepository().lister(tenantId),
   ]);

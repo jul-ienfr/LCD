@@ -1,7 +1,9 @@
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { DrizzleFichesPoliceRepository } from "@/infrastructure/db/repositories/fiches-police-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { traductionsConformite } from "@/lib/i18n-conformite";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -12,7 +14,10 @@ export const load: PageServerLoad = async (event) => {
 
   const [fiches, logements] = await Promise.all([
     new DrizzleFichesPoliceRepository().lister(tenantId, 200),
-    new DrizzleLogementRepository().listerParTenant(tenantId),
+    filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    ),
   ]);
 
   // FR-026 : on ne charge que les réservations réellement référencées par

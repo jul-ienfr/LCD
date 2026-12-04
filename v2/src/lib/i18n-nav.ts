@@ -74,6 +74,7 @@ export interface TraductionsNavigation {
   ha: string;
   audit: string;
   utilisateurs: string;
+  perimetre: string;
   securite: string;
   roles: Record<string, string>;
   espaceHote: string;
@@ -152,6 +153,7 @@ const FR: TraductionsNavigation = {
   ha: "Home Assistant",
   audit: "Audit",
   utilisateurs: "Utilisateurs",
+  perimetre: "Périmètre des logements",
   securite: "Sécurité",
   roles: {
     admin: "Administrateur", hote: "Hôte", operateur: "Opérateur",
@@ -234,6 +236,7 @@ const EN: TraductionsNavigation = {
   ha: "Home Assistant",
   audit: "Audit",
   utilisateurs: "Users",
+  perimetre: "Property scope",
   securite: "Security",
   roles: {
     admin: "Administrator", hote: "Host", operateur: "Operator",
@@ -316,6 +319,7 @@ const ES: TraductionsNavigation = {
   ha: "Home Assistant",
   audit: "Auditoría",
   utilisateurs: "Usuarios",
+  perimetre: "Perímetro",
   securite: "Seguridad",
   roles: {
     admin: "Administrador", hote: "Anfitrión", operateur: "Operador",
@@ -398,6 +402,7 @@ const IT: TraductionsNavigation = {
   ha: "Home Assistant",
   audit: "Audit",
   utilisateurs: "Utenti",
+  perimetre: "Perimetro",
   securite: "Sicurezza",
   roles: {
     admin: "Amministratore", hote: "Host", operateur: "Operatore",
@@ -480,6 +485,7 @@ const DE: TraductionsNavigation = {
   ha: "Home Assistant",
   audit: "Audit",
   utilisateurs: "Benutzer",
+  perimetre: "Objektbereich",
   securite: "Sicherheit",
   roles: {
     admin: "Administrator", hote: "Gastgeber", operateur: "Operator",

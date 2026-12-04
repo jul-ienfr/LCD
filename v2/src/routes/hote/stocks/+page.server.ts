@@ -12,8 +12,10 @@ import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleConsommablesRepository } from "@/infrastructure/db/repositories/consommables-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { echecSaisie } from "@/lib/server/saisie";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -90,7 +92,11 @@ async function mouvement(
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const logements = filtrerParPerimetre(
+    perimetre,
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
+  );
   const logement =
     logements.find((entree) => entree.id === event.url.searchParams.get("logement")) ??
     logements[0];

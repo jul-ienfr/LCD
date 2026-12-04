@@ -20,8 +20,10 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleUserRepository } from "@/infrastructure/db/repositories/user-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
@@ -37,7 +39,10 @@ export const load: PageServerLoad = async (event) => {
 
   const [proprietaires, logements, assignations] = await Promise.all([
     new DrizzleUserRepository().listerParRole(tenantId, "proprietaire"),
-    new DrizzleLogementRepository().listerParTenant(tenantId),
+    filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    ),
     new DrizzleLogementProprietaireRepository().listerAssignations(tenantId),
   ]);
 

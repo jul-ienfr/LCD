@@ -15,9 +15,11 @@ import { DrizzleEtatsDesLieuxRepository } from "@/infrastructure/db/repositories
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { formaterEuros } from "@/lib/format";
 import { traductionsEtatsDesLieux } from "@/lib/i18n-etats-des-lieux";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -37,7 +39,11 @@ function lien(logementId: string, params: Record<string, string> = {}): string {
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const logements = filtrerParPerimetre(
+    perimetre,
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
+  );
 
   if (logements.length === 0) {
     return {

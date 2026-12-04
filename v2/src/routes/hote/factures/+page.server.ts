@@ -12,6 +12,11 @@ import {
 import { ErreurMetier } from "@/domain/erreurs";
 import { prochainNumeroFacture } from "@/domain/facture";
 import { montantTaxeSejour, montantTva } from "@/domain/fiscal";
+import {
+  exigerGestionLogement,
+  exigerPorteeTenant,
+  filtrerParPerimetre,
+} from "@/domain/perimetre";
 import { nuitsSejour } from "@/domain/planning";
 import type { Reservation } from "@/domain/reservation";
 import { creerEmailSmtp } from "@/infrastructure/adapters/email-smtp";
@@ -29,6 +34,7 @@ import { env } from "@/lib/env";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { traductionsFactures } from "@/lib/i18n-factures";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import {
   requireRole,
   tenantIdDeSession,
@@ -46,8 +52,10 @@ export const load: PageServerLoad = async (event) => {
   const demandé = event.url.searchParams.get("mois");
   const mois = demandé && moisValide(demandé) ? demandé : moisCourant();
 
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const logements = filtrerParPerimetre(
+    perimetre,
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
   );
   const jours = joursDuMois(mois);
   const premier = jours[0]!;
@@ -72,6 +80,16 @@ export const load: PageServerLoad = async (event) => {
   ]);
 
   const relancees = new Set(relancées);
+  const idsLogements = new Set(logements.map((logement) => logement.id));
+  const reservationsVisibles = reservations.filter((reservation) =>
+    idsLogements.has(reservation.logementId),
+  );
+  const facturesVisibles = factures.filter((facture) =>
+    idsLogements.has(facture.logementId),
+  );
+  const echeancesVisibles = échues.filter((facture) =>
+    idsLogements.has(facture.logementId),
+  );
   const aujourdHui = jourParis();
   const dateDefaut =
     mois === aujourdHui.slice(0, 7) ? aujourdHui : premier;
@@ -96,7 +114,7 @@ export const load: PageServerLoad = async (event) => {
       nom: logement.nom,
       code: logement.code,
     })),
-    reservations: reservations.map((reservation) => ({
+    reservations: reservationsVisibles.map((reservation) => ({
       id: reservation.id,
       ref: reservation.ref,
       logementId: reservation.logementId,
@@ -104,7 +122,7 @@ export const load: PageServerLoad = async (event) => {
       debut: reservation.debut,
       fin: reservation.fin,
     })),
-    factures: factures.map((facture) => ({
+    factures: facturesVisibles.map((facture) => ({
       id: facture.id,
       numero: facture.numero,
       clientNom: facture.clientNom,
@@ -113,7 +131,10 @@ export const load: PageServerLoad = async (event) => {
       montant: formaterEuros(facture.montantTtcCentimes),
     })),
     totalMois: formaterEuros(
-      factures.reduce((total, facture) => total + facture.montantTtcCentimes, 0),
+      facturesVisibles.reduce(
+        (total, facture) => total + facture.montantTtcCentimes,
+        0,
+      ),
     ),
     numeroDefaut: prochainNumeroFacture(
       factures.map((facture) => facture.numero),
@@ -122,7 +143,7 @@ export const load: PageServerLoad = async (event) => {
     ),
     dateDefaut,
     tauxTva: (fiscal.tauxTvaBp / 100).toFixed(2).replace(".", ","),
-    aRelancer: échues.filter(
+    aRelancer: echeancesVisibles.filter(
       (facture) =>
         !relancees.has(facture.id) && Boolean(facture.clientEmail?.trim()),
     ).length,
@@ -172,6 +193,12 @@ export const actions = {
       }
 
       const logementId = reservation ? reservation.logementId : logementIdSaisi;
+      // Émettre une facture est une écriture : le logement doit être dans le
+      // périmètre au niveau `gestion`.
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await new DrizzleLogementRepository().trouverParId(
         tenantId,
         logementId,
@@ -315,6 +342,12 @@ export const actions = {
       );
 
     try {
+      // Les relances partent par e-mail au nom de l'espace : un compte
+      // restreint ne relance pas des factures qu'il ne voit pas.
+      exigerPorteeTenant(
+        await perimetreDeSession(session, tenantId),
+        "Les relances de factures sont réservées aux comptes qui gèrent tout le parc.",
+      );
       const resultat = await new RelancerFacturesEchues(
         new DrizzleFactureRepository(),
         new DrizzlePaiementRepository(),

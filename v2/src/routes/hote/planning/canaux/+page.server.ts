@@ -17,11 +17,13 @@ import { DrizzleFournisseurRepository } from "@/infrastructure/db/repositories/f
 import { DrizzleImportIcsRepository } from "@/infrastructure/db/repositories/import-ics-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { creerTokenCalendrier } from "@/lib/calendrier-token";
 import { env } from "@/lib/env";
 import { traductionsCanaux } from "@/lib/i18n-canaux";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -56,7 +58,11 @@ export const load: PageServerLoad = async (event) => {
   const langue = langueRequete(event);
   const t = traductionsCanaux(langue);
   const locale = langue === "fr" ? "fr-FR" : langue;
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const logements = filtrerParPerimetre(
+    perimetre,
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
+  );
 
   if (logements.length === 0) {
     return {

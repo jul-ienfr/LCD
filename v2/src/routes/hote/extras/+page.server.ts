@@ -15,8 +15,10 @@ import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/r
 import { auditLogs } from "@/infrastructure/db/schema";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { traductionsExtras } from "@/lib/i18n-extras";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { echecSaisie } from "@/lib/server/saisie";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -62,7 +64,10 @@ export const load: PageServerLoad = async (event) => {
         offset: bornee.decalage,
       }),
       repoCommandes.compter(tenantId),
-      new DrizzleLogementRepository().listerParTenant(tenantId),
+      filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    ),
     ]);
   // FR-026 : seules les réservations référencées par les commandes affichées
   // sont chargées, pas tout l'historique du tenant.

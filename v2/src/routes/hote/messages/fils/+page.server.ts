@@ -6,7 +6,9 @@ import { DrizzleFilsVoyageurRepository } from "@/infrastructure/db/repositories/
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsFils } from "@/lib/i18n-fils";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
@@ -39,7 +41,10 @@ export const load: PageServerLoad = async (event) => {
       ...(recherche ? { recherche } : {}),
       ...(assigne === "aucun" ? { assigneA: null } : {}),
     }),
-    new DrizzleLogementRepository().listerParTenant(tenantId),
+    filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    ),
   ]);
 
   const nomsLogements = new Map(logements.map((l) => [l.id, l.nom]));

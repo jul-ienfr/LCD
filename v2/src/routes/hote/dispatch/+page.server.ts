@@ -3,6 +3,7 @@ import { ProposerDispatch, RetirerDispatch } from "@/application/use-cases/dispa
 import { ajouterJours } from "@/domain/calendrier";
 import { dispatchActif } from "@/domain/dispatch";
 import { ErreurMetier } from "@/domain/erreurs";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import {
   prestataireCompatible,
   trierPrestataires,
@@ -18,6 +19,7 @@ import { DrizzleZoneRepository } from "@/infrastructure/db/repositories/zone-rep
 import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
@@ -43,7 +45,10 @@ export const load: PageServerLoad = async (event) => {
     affectations,
   ] = await Promise.all([
     new DrizzleMissionRepository().listerParMois(tenantId, debut, fin),
-    new DrizzleLogementRepository().listerParTenant(tenantId),
+    filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    ),
     new DrizzleUserRepository().listerParRole(tenantId, "presta"),
     new DrizzlePrestataireRepository().lister(tenantId),
     new DrizzleDispatchRepository().listerParTenant(tenantId),

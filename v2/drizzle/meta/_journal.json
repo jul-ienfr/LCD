@@ -867,6 +867,20 @@
       "idx": 123,
       "version": "7",
       "when": 1797067200000,
+      "tag": "0123_droits_ha",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1797153600000,
+      "tag": "0124_etats_ha",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1797240000000,
       "tag": "0125_perimetre_logements",
       "breakpoints": true
     }

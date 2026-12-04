@@ -15,6 +15,7 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleRecommandationsPrixRepository } from "@/infrastructure/db/repositories/recommandations-prix-repository";
 import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { formaterEuros } from "@/lib/format";
 import { jourParis } from "@/lib/date-paris";
 import { logErreur } from "@/lib/logger";
@@ -24,6 +25,7 @@ import {
   ecartCumuleDecisions,
   indicateursPeriode,
 } from "@/domain/performance-prix";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -134,7 +136,11 @@ export const load: PageServerLoad = async (event) => {
     : "proposee";
 
   const depot = new DrizzleRecommandationsPrixRepository();
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const logements = filtrerParPerimetre(
+    perimetre,
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
+  );
   const recommandations = await depot.listerParPlage(tenantId, {
     debut,
     fin,

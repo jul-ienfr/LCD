@@ -37,6 +37,10 @@ export interface AttributionUtilisateur {
 export interface PerimetreRepository {
   /** Portée déclarée du compte ; `tenant` par défaut (comptes historiques). */
   porteeUtilisateur(tenantId: string, userId: string): Promise<PorteeLogements>;
+  /** Portée de tous les comptes du tenant, en une lecture (écran d'admin). */
+  listerPortees(
+    tenantId: string,
+  ): Promise<{ userId: string; portee: PorteeLogements }[]>;
   definirPortee(
     tenantId: string,
     userId: string,
@@ -48,6 +52,8 @@ export interface PerimetreRepository {
     tenantId: string,
     userId: string,
   ): Promise<AttributionUtilisateur[]>;
+  /** Toutes les attributions directes du tenant, en une lecture. */
+  listerAttributions(tenantId: string): Promise<AttributionUtilisateur[]>;
   attribuerLogement(
     tenantId: string,
     userId: string,

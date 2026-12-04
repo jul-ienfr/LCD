@@ -46,6 +46,17 @@ const INVENTAIRE: Array<{
   { route: "hote/menage/photos-reference", actions: [{ nom: "supprimer" }] },
   { route: "hote/menage/referentiel", actions: [{ nom: "reinitialiser" }] },
   { route: "hote/onboarding/reservation-test", actions: [{ nom: "annuler" }] },
+  {
+    // Périmètre : retirer un droit, un membre ou un logement de groupe, et
+    // supprimer un groupe, ferment tous un accès — donc deux étapes.
+    route: "hote/perimetre",
+    actions: [
+      { nom: "retirer" },
+      { nom: "supprimerGroupe" },
+      { nom: "membre", jeton: "membre" },
+      { nom: "droitGroupe", jeton: "droitGroupe" },
+    ],
+  },
   { route: "hote/phrases", actions: [{ nom: "supprimer" }] },
   {
     route: "hote/planning/canaux",

@@ -12,9 +12,11 @@ import { DrizzleIntegrationsRepository } from "@/infrastructure/db/repositories/
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { creerSerrureNuki } from "@/infrastructure/adapters/serrures/nuki";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
 import { echecSaisie } from "@/lib/server/saisie";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -27,7 +29,10 @@ export const load: PageServerLoad = async (event) => {
   const tenantId = tenantIdDeSession(session);
   const [integration, logements] = await Promise.all([
     new DrizzleIntegrationsRepository().trouver(tenantId, "nuki"),
-    new DrizzleLogementRepository().listerParTenant(tenantId),
+    filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    ),
   ]);
 
   return {

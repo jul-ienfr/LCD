@@ -37,11 +37,13 @@ import { DrizzlePlanTarifaireRepository } from "@/infrastructure/db/repositories
 import { DrizzleRestrictionSejourRepository } from "@/infrastructure/db/repositories/restriction-sejour-repository";
 import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { traductionsPrix } from "@/lib/i18n-prix";
 import { logErreur } from "@/lib/logger";
 import { planifierSyncFournisseur } from "@/lib/server/fournisseur-outbox";
 import { exigerConfirmation } from "@/lib/server/confirmation";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
@@ -108,7 +110,11 @@ export const load: PageServerLoad = async (event) => {
   const moisParam = event.url.searchParams.get("mois");
   const mois = moisParam && moisValide(moisParam) ? moisParam : moisCourant();
 
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const logements = filtrerParPerimetre(
+    perimetre,
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
+  );
   if (logements.length === 0) {
     return {
       t: traductionsPrix(langue),

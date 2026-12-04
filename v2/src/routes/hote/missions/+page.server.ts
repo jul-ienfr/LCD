@@ -12,6 +12,7 @@ import {
   moisValide,
 } from "@/domain/calendrier";
 import { ErreurMetier } from "@/domain/erreurs";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { TYPES_MISSION, type TypeMission } from "@/domain/mission";
 import {
   dureePrevueMinutes,
@@ -38,6 +39,7 @@ import { emettreEvenement } from "@/lib/evenements";
 import { langueRequete } from "@/lib/server/langue";
 import { heureParis, jourParis } from "@/lib/date-paris";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
@@ -72,7 +74,10 @@ export const load: PageServerLoad = async (event) => {
   const dernier = jours[jours.length - 1]!;
 
   const [logements, prestataires, reservations, missions] = await Promise.all([
-    new DrizzleLogementRepository().listerParTenant(tenantId),
+    filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    ),
     new DrizzleUserRepository().listerParRole(tenantId, "presta"),
     new DrizzleReservationRepository().listerParMois(
       tenantId,

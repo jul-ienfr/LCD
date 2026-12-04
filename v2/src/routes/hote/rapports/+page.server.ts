@@ -19,11 +19,13 @@ import {
   calculerMixCanal,
 } from "@/domain/releve-proprietaire";
 import { construireAlertesReleves } from "@/domain/alertes-releve";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { DrizzleRapportsRepository } from "@/infrastructure/db/repositories/rapports-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { DrizzleEcheancesPaiementRepository } from "@/infrastructure/db/repositories/echeances-paiement-repository";
 import { traductionsRapports } from "@/lib/i18n-rapports";
 import { formaterEuros } from "@/lib/format";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -57,7 +59,7 @@ export const load: PageServerLoad = async (event) => {
   const { zones, zoneId } = await resoudreFiltreZone(event.url, tenantId);
   const suffixeZone = zoneId ? `&zone=${encodeURIComponent(zoneId)}` : "";
 
-  const [reservationsPeriode, mandats, impayes] = await Promise.all([
+  const [reservationsBrutes, mandatsBruts, impayesBruts] = await Promise.all([
     rapportsRepo.listerReservationsPeriode(
       tenantId,
       premier,
@@ -71,6 +73,29 @@ export const load: PageServerLoad = async (event) => {
       zoneId,
     ),
   ]);
+
+  // Rapports d'un compte restreint : uniquement ses logements. Le filtre
+  // porte sur les identifiants déjà chargés, jamais sur un paramètre d'URL.
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const mandatsAutorises = filtrerParPerimetre(
+    perimetre,
+    mandatsBruts.map((mandat) => ({ ...mandat, id: mandat.logementId })),
+  );
+  const logementsAutorises = new Set(
+    mandatsAutorises.map((mandat) => mandat.logementId),
+  );
+  const reservationsPeriode = reservationsBrutes.filter((reservation) =>
+    logementsAutorises.has(reservation.logementId),
+  );
+  // Une échéance ne porte pas le logement : il se lit par sa réservation,
+  // elle-même déjà bornée au périmètre.
+  const reservationsAutorisees = new Set(
+    reservationsPeriode.map((reservation) => reservation.id),
+  );
+  const impayes = impayesBruts.filter((impaye) =>
+    reservationsAutorisees.has(impaye.reservationId),
+  );
+  const mandats = mandatsAutorises;
   // FR-026 : les alertes n'ont besoin que des réservations référencées par
   // les échéances en retard, pas de tout l'historique du tenant.
   const reservationsToutes =

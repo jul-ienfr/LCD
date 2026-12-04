@@ -38,6 +38,12 @@ pas configurés. Les tests locaux déjà faits sont rappelés en fin de document
   `/hote/securite` ; après activation, l’accès au reste de l’espace revient.
 - [ ] Code TOTP invalide refusé ; trop de tentatives verrouillées.
 - [ ] `/api/auth/sign-up/email` refusé (`400`) sur la production.
+- [ ] Périmètre de logements : sur `/hote/perimetre`, restreindre un hôte à un
+  seul logement ; il ne voit que celui-ci dans `/hote/logements`,
+  `/hote/planning` et le tableau de bord ; une fiche hors périmètre rend
+  `404` ; l’admin voit toujours tout ; repasser le compte en « tout le parc »
+  rétablit l’accès. Ajouter le logement via un groupe produit le même effet,
+  et le retirer du groupe le retire.
 - [ ] `tenantId` et `role` refusés par `/api/auth/update-user`
   (`FIELD_NOT_ALLOWED`).
 - [ ] Création d’un compte par admin, connexion du compte.

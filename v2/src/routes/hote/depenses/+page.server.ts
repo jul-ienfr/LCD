@@ -13,10 +13,12 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleUserRepository } from "@/infrastructure/db/repositories/user-repository";
 import { traductionsDepenses } from "@/lib/i18n-depenses";
 import { formaterEuros } from "@/lib/format";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { logAudit } from "@/lib/server/audit";
 import { exigerConfirmation } from "@/lib/server/confirmation";
 import { langueRequete } from "@/lib/server/langue";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { stockageFichiers } from "@/lib/server/stockage";
 import type { Actions, PageServerLoad } from "./$types";
@@ -49,11 +51,23 @@ export const load: PageServerLoad = async (event) => {
   const du = event.url.searchParams.get("du") || jours[0]!;
   const au = event.url.searchParams.get("au") || jours[jours.length - 1]!;
 
-  const [logements, proprietaires, depenses] = await Promise.all([
-    new DrizzleLogementRepository().listerParTenant(tenantId),
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const [logements, proprietaires, depensesBrutes] = await Promise.all([
+    filtrerParPerimetre(
+      perimetre,
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    ),
     new DrizzleUserRepository().listerParRole(tenantId, "proprietaire"),
     new DrizzleDepenseRepository().lister(tenantId, { du, au }),
   ]);
+  // Une dépense sans logement (frais généraux) n'est visible qu'aux comptes
+  // qui gèrent tout le parc : elle n'appartient à personne en particulier.
+  const ids = new Set(logements.map((logement) => logement.id));
+  const depenses = depensesBrutes.filter(
+    (depense) =>
+      perimetre.toutLeTenant ||
+      (depense.logementId !== null && ids.has(depense.logementId)),
+  );
 
   const logementNoms = new Map(logements.map((l) => [l.id, l.nom]));
   const proprietaireNoms = new Map(proprietaires.map((p) => [p.id, p.name]));

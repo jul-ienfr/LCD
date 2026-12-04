@@ -20,6 +20,7 @@ import {
   calculerPrevisionsRevenus,
   statutCompteEnPrevision,
 } from "@/domain/previsions-revenus";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleRapportsRepository } from "@/infrastructure/db/repositories/rapports-repository";
 import { jourParis } from "@/lib/date-paris";
@@ -27,6 +28,7 @@ import { formaterEuros } from "@/lib/format";
 import { traductionsPrevisions } from "@/lib/i18n-previsions";
 import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import { langueRequete } from "@/lib/server/langue";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 
@@ -64,7 +66,7 @@ export const load: PageServerLoad = async (event) => {
   const finHistorique = ajouterJours(aujourdHui, 1);
 
   const rapportsRepo = new DrizzleRapportsRepository();
-  const [logements, reservationsHorizon, reservationsHistorique] =
+  const [logementsBruts, reservationsHorizonBrutes, reservationsHistoriqueBrutes] =
     await Promise.all([
       new DrizzleLogementRepository().listerParTenant(tenantId, zoneId),
       rapportsRepo.listerReservationsPeriode(
@@ -80,6 +82,18 @@ export const load: PageServerLoad = async (event) => {
         zoneId,
       ),
     ]);
+
+  // Prévisions d'un compte restreint : uniquement ses logements. Le périmètre
+  // s'applique au parc comme aux séjours déjà connus.
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const logements = filtrerParPerimetre(perimetre, logementsBruts);
+  const idsLogements = new Set(logements.map((logement) => logement.id));
+  const reservationsHorizon = reservationsHorizonBrutes.filter((reservation) =>
+    idsLogements.has(reservation.logementId),
+  );
+  const reservationsHistorique = reservationsHistoriqueBrutes.filter(
+    (reservation) => idsLogements.has(reservation.logementId),
+  );
 
   const logementsActifs = logements.filter(
     (logement) => logement.statut === "actif",

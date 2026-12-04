@@ -15,8 +15,10 @@ import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/r
 import { auditLogs } from "@/infrastructure/db/schema";
 import { env } from "@/lib/env";
 import { jourParis } from "@/lib/date-paris";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
@@ -29,7 +31,10 @@ export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const [logements, reservations] = await Promise.all([
-    new DrizzleLogementRepository().listerParTenant(tenantId),
+    filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    ),
     // FR-026 : recherche bornée côté SQL sur le préfixe des séjours de test
     // (50 lignes max), puis les 10 plus récents sont retenus.
     new DrizzleReservationRepository().listerPage(tenantId, {
