@@ -121,6 +121,19 @@ describe("wifi Livebox : disponibilité", () => {
   });
 });
 
+describe("wifi Livebox : capacités selon le modèle", () => {
+  it("est indisponible si le service invité n'est pas exposé", async () => {
+    const { fetchImpl } = mock(
+      routeurStandard((appel) =>
+        appel.service === "NMC.Guest"
+          ? { corps: { status: 1, errors: [{ description: "absent" }] } }
+          : undefined,
+      ),
+    );
+    expect(await creerWifiLivebox(config(fetchImpl)).estDisponible()).toBe(false);
+  });
+});
+
 describe("wifi Livebox : création de clé", () => {
   it("pose une clé sur l'interface invitée puis active le réseau", async () => {
     const { fetchImpl, appels } = mock(routeurStandard());

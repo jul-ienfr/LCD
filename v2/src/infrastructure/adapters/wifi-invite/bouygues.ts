@@ -124,9 +124,19 @@ export function creerWifiBouygues(config: ConfigBouygues): WifiInvitePort {
         "Mot de passe d’administration Bbox absent.",
       );
     }
-    await requete("PUT", "/login", {
-      form: { password: config.adminPassword, remember: "1" },
-    });
+    const form = { password: config.adminPassword, remember: "1" };
+    try {
+      await requete("PUT", "/login", { form });
+    } catch (erreur) {
+      // Certains firmwares Bbox refusent PUT sur /login (404/405/501) : on
+      // tente POST une seule fois. On ne rejoue jamais un 401/429 : chaque
+      // échec d'authentification prolonge le verrouillage de la box.
+      const statut = Number(
+        String((erreur as Error).message).match(/\((\d{3})\)/u)?.[1],
+      );
+      if (![404, 405, 501].includes(statut)) throw erreur;
+      await requete("POST", "/login", { form });
+    }
     connecte = true;
     btoken = null;
   }
@@ -193,6 +203,11 @@ export function creerWifiBouygues(config: ConfigBouygues): WifiInvitePort {
     async estDisponible() {
       try {
         await session();
+        // Le réseau invité n'existe pas sur tous les modèles/firmwares Bbox :
+        // un 404 ici signifie « capacité absente », pas « box en panne ». On
+        // rend false pour déclencher le repli manuel plutôt qu'une rotation
+        // qui échouerait au moment de l'arrivée.
+        await requete("GET", "/wireless/guest");
         return true;
       } catch {
         return false;

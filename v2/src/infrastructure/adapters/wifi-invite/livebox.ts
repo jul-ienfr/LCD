@@ -229,7 +229,11 @@ export function creerWifiLivebox(
 
     async estDisponible() {
       try {
-        await session();
+        const contextId = await session();
+        // Livebox 3 à 7 partagent le même sysbus, mais le service invité n'est
+        // pas exposé par tous les firmwares : on le sonde avant d'annoncer la
+        // box disponible pour une rotation.
+        await rpc("NMC.Guest", "get", {}, contextId);
         return true;
       } catch {
         return false;

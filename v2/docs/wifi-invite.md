@@ -69,9 +69,16 @@ Variable `WIFI_BOX_CONFIG`, JSON indexé par logement :
 
 ### Livebox
 
-Toutes les Livebox connues (3 à 6) parlent le JSON-RPC `sah` sur `/ws` ; ce
-sont les noms de services et d'interfaces qui varient, et l'adapter les
-découvre à l'exécution (`NeMo.Intf.guest`, puis noms connus `vap*guest*`).
+Livebox 3 à 7 (Orange France) partagent le JSON-RPC `sah` sur `/ws` — c'est
+la même famille d'API que couvre l'intégration Home Assistant `livebox`
+(aiosysbus 1.2.4). Les différences sont des **capacités**, pas des protocoles :
+services et noms d'interfaces varient selon le modèle. L'adapter :
+
+- découvre l'interface invitée (`NeMo.Intf.guest`, puis `vap*guest*`) ;
+- sonde `NMC.Guest.get` dans `estDisponible()` : si le service n'est pas
+  exposé, la box est déclarée indisponible pour la rotation et la clé
+  manuelle est conservée, au lieu d'échouer à l'arrivée ;
+- écrit `SSID` + `Security.KeyPassPhrase` sur l'interface trouvée.
 
 1. Définir un mot de passe d'administration dans l'interface de la box.
    **Changer le mot de passe d'usine** (les 8 premiers caractères de la clé
@@ -103,7 +110,15 @@ indisponible et la clé manuelle est conservée.
 ### Bbox (Bouygues Telecom)
 
 Une seule famille d'API connue (`/api/v1`, du F@st 5330b aux Bbox récentes) :
-pas de variante à choisir aujourd'hui.
+la version ne change pas les chemins, mais deux choses varient selon le
+firmware, et l'adapter les gère :
+
+- **méthode de login** : `PUT /login` d'abord, puis `POST /login` si le
+  firmware répond 404/405/501. Un 401 ou 429 n'est jamais rejoué (le
+  verrouillage Bbox s'allonge à chaque échec) ;
+- **réseau invité** : `GET /wireless/guest` est sondé dans
+  `estDisponible()` ; un 404 (modèle/firmware sans Wi-Fi invité) déclenche le
+  repli manuel.
 
 1. Définir le mot de passe d'administration de la Bbox.
 2. Renseigner `baseUrl` (`https://mabbox.bytel.fr` ou l'IP locale),
@@ -189,6 +204,11 @@ clé et de ne pas recréer une clé encore valable.
 - Freebox : la version d'API est détectée, mais `wifi/custom_key` et
   `wifi/bss` restent à confirmer sur v4 réelle (le code suit le protocole
   commun ; l'unité de `duration` est supposée en secondes).
+- Livebox : capacités variables selon le modèle (Livebox 3 plus limitée) ;
+  c'est `NMC.Guest` qui fait foi, sondé à l'exécution.
+- Bbox : les chemins sont stables dans la famille v1, mais un firmware peut
+  retirer le Wi-Fi invité ou changer la méthode de login ; les deux sont
+  détectés, jamais devinés.
 - Bbox : l'API v1 est non officielle et peut changer avec un firmware ; le
   login est rate-limité (429) et l'adapter ne réessaie pas.
 - SFR et Bbox n'ont pas d'expiration native : `expireLe` est une donnée LCD,

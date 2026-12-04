@@ -123,6 +123,53 @@ describe("wifi Bbox : disponibilité", () => {
   });
 });
 
+describe("wifi Bbox : variantes de firmware", () => {
+  it("essaie POST /login quand PUT est refusé (405)", async () => {
+    let putLogin = 0;
+    const { fetchImpl, appels } = mock((appel) => {
+      if (appel.url.endsWith("/login") && appel.methode === "PUT") {
+        putLogin += 1;
+        return { statut: 405, corps: { message: "méthode refusée" } };
+      }
+      if (appel.url.endsWith("/login") && appel.methode === "POST") {
+        return {
+          corps: {},
+          entetes: { "set-cookie": "BBOXID=session-1; Path=/; Secure" },
+        };
+      }
+      if (appel.url.endsWith("/api/v1/device/token")) {
+        return {
+          corps: [
+            { device: { token: BTOKEN, expires: "2026-12-01T11:00:00.000Z" } },
+          ],
+        };
+      }
+      if (appel.url.includes("/wireless/guest")) {
+        return { corps: { guest24: { SSID: "X", passphrase: "y" } } };
+      }
+      return { statut: 404, corps: { message: "absent" } };
+    });
+    expect(await creerWifiBouygues(config(fetchImpl)).estDisponible()).toBe(true);
+    expect(putLogin).toBe(1);
+    expect(
+      appels.some((a) => a.url.endsWith("/login") && a.methode === "POST"),
+    ).toBe(true);
+  });
+
+  it("est indisponible si le réseau invité n'est pas exposé", async () => {
+    const { fetchImpl } = mock((appel) => {
+      if (appel.url.endsWith("/login")) {
+        return {
+          corps: {},
+          entetes: { "set-cookie": "BBOXID=session-1; Path=/; Secure" },
+        };
+      }
+      return { statut: 404, corps: { message: "absent" } };
+    });
+    expect(await creerWifiBouygues(config(fetchImpl)).estDisponible()).toBe(false);
+  });
+});
+
 describe("wifi Bbox : clé invité", () => {
   it("envoie le cookie puis le jeton d'écriture", async () => {
     const { fetchImpl, appels } = mock(routeurStandard());
