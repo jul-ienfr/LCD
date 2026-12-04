@@ -6,6 +6,7 @@
  * les réservations sont contrôlées contre le surbooking avant insertion.
  */
 import { withTenant } from "@/infrastructure/db/client";
+import { filtrerParPerimetre } from "@/domain/perimetre";
 import {
   analyserLogementsCsv,
   analyserReservationsCsv,
@@ -17,6 +18,7 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -25,9 +27,10 @@ const TAILLE_MAX_CSV = 2_000_000;
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
-  );
+  const logements = filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    );
   return {
     logements: logements
       .filter((logement) => logement.statut !== "archive")

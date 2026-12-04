@@ -1,4 +1,5 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import {
   CloturerObjetTrouve,
   EnregistrerObjetTrouve,
@@ -18,6 +19,7 @@ import { DrizzleObjetsTrouvesRepository } from "@/infrastructure/db/repositories
 import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
 import { echecSaisie } from "@/lib/server/saisie";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -54,9 +56,10 @@ async function journaliser(
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
-  );
+  const logements = filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    );
   const logement =
     logements.find(
       (entree) => entree.id === event.url.searchParams.get("logement"),
@@ -127,6 +130,10 @@ export const actions = {
     let ref = "";
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const objet = await new EnregistrerObjetTrouve(
         new DrizzleObjetsTrouvesRepository(),
         new DrizzleLogementRepository(),
@@ -169,6 +176,10 @@ export const actions = {
     const id = texte(donnees, "id");
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const objet = await new ReclamerObjetTrouve(
         new DrizzleObjetsTrouvesRepository(),
       ).executer(tenantId, id, {
@@ -200,6 +211,10 @@ export const actions = {
     const id = texte(donnees, "id");
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const objet = await new EnvoyerObjetTrouve(
         new DrizzleObjetsTrouvesRepository(),
       ).executer(tenantId, id);
@@ -228,6 +243,10 @@ export const actions = {
     const id = texte(donnees, "id");
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const objet = await new CloturerObjetTrouve(
         new DrizzleObjetsTrouvesRepository(),
       ).executer(tenantId, id);

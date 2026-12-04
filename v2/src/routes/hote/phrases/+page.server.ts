@@ -1,4 +1,5 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import {
   EnregistrerPhrase,
   InstallerPhrasesDefaut,
@@ -17,6 +18,7 @@ import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
 import { echecSaisie } from "@/lib/server/saisie";
 import { exigerConfirmation } from "@/lib/server/confirmation";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -43,9 +45,10 @@ function retour(logementId: string, suffixe: string): never {
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
-  );
+  const logements = filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    );
   const langue = langueRequete(event);
   const logement =
     logements.find(
@@ -125,6 +128,10 @@ export const actions = {
     let phraseRef = "";
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const phrase = await new EnregistrerPhrase(
         new DrizzlePhrasesRepository(),
       ).executer({
@@ -175,6 +182,10 @@ export const actions = {
     });
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       await new SupprimerPhrase(new DrizzlePhrasesRepository()).executer(
         tenantId,
         id,
@@ -205,6 +216,10 @@ export const actions = {
     let nombre = 0;
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const creees = await new InstallerPhrasesDefaut(
         new DrizzlePhrasesRepository(),
       ).executer({ tenantId, logementId });

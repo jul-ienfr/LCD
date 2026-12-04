@@ -27,6 +27,14 @@ vi.mock("@/lib/server/session", () => ({
 }));
 
 vi.mock("@/lib/server/langue", () => ({ langueRequete: () => "fr" }));
+vi.mock("@/lib/server/perimetre", () => ({
+  perimetreDeSession: async () => ({
+    portee: "tenant",
+    toutLeTenant: true,
+    attributions: [],
+    niveaux: new Map(),
+  }),
+}));
 vi.mock("@/lib/logger", () => ({ logErreur: () => {} }));
 
 vi.mock("@/lib/server/service-commande-ha", () => ({

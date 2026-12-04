@@ -5,9 +5,11 @@ import {
   requeteRechercheValide,
 } from "@/application/use-cases/recherche";
 import type { CategorieRecherche } from "@/application/ports/recherche-repository";
+import { logementsVisibles } from "@/domain/perimetre";
 import { DrizzleRechercheRepository } from "@/infrastructure/db/repositories/recherche-repository";
 import { traductionsRecherche } from "@/lib/i18n-recherche";
 import { mesurerParcours } from "@/lib/server/mesure-ergonomie";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -45,8 +47,15 @@ export const load: PageServerLoad = async (event) => {
   const tenantId = tenantIdDeSession(session);
   const q = (event.url.searchParams.get("q") ?? "").trim();
   const valide = requeteRechercheValide(q);
+  // La recherche est un écran staff : elle ne doit pas rendre un logement (ni
+  // sa réservation, sa facture, son ménage…) hors du périmètre du compte.
+  const perimetre = await perimetreDeSession(session, tenantId);
   const resultats = q && valide
-    ? await new RechercherRefs(new DrizzleRechercheRepository()).executer(tenantId, q)
+    ? await new RechercherRefs(new DrizzleRechercheRepository()).executer(
+        tenantId,
+        q,
+        logementsVisibles(perimetre),
+      )
     : [];
   const t = traductionsRecherche(langueRequete(event));
 

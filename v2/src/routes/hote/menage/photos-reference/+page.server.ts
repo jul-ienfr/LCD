@@ -20,7 +20,7 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleMenageReferentielRepository } from "@/infrastructure/db/repositories/menage-referentiel-repository";
 import { DrizzlePhotoReferenceRepository } from "@/infrastructure/db/repositories/photo-reference-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
-import { filtrerParPerimetre } from "@/domain/perimetre";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
 import { perimetreDeSession } from "@/lib/server/perimetre";
@@ -120,6 +120,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const photo = await new AjouterPhotoReference(
         new DrizzlePhotoReferenceRepository(),
         stockageFichiers(),
@@ -176,6 +180,10 @@ export const actions = {
     });
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const photo = await new SupprimerPhotoReference(
         new DrizzlePhotoReferenceRepository(),
         stockageFichiers(),

@@ -37,7 +37,7 @@ import { DrizzlePlanTarifaireRepository } from "@/infrastructure/db/repositories
 import { DrizzleRestrictionSejourRepository } from "@/infrastructure/db/repositories/restriction-sejour-repository";
 import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
-import { filtrerParPerimetre } from "@/domain/perimetre";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { traductionsPrix } from "@/lib/i18n-prix";
 import { logErreur } from "@/lib/logger";
@@ -304,6 +304,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await new DrizzleLogementRepository().definirStrategiePrix(
         tenantId,
         logementId,
@@ -390,6 +394,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await new DrizzleLogementRepository().trouverParId(
         tenantId,
         logementId,
@@ -468,6 +476,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await new DrizzleLogementRepository().trouverParId(
         tenantId,
         logementId,
@@ -540,6 +552,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await new DrizzleLogementRepository().definirCutoff(
         tenantId,
         logementId,
@@ -584,6 +600,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await new DrizzleLogementRepository().definirBuffer(
         tenantId,
         logementId,
@@ -648,6 +668,10 @@ export const actions = {
     let supprimee = supprimer;
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await new DrizzleLogementRepository().trouverParId(
         tenantId,
         logementId,
@@ -761,6 +785,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await new DrizzleLogementRepository().trouverParId(
         tenantId,
         logementId,
@@ -819,6 +847,10 @@ export const actions = {
     const mois = moisValide(moisParam) ? moisParam : moisCourant();
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const plan = await planDuFormulaire(donnees, tenantId, logementId);
       if (!plan) {
         return echecSaisie(donnees, "plan");
@@ -894,6 +926,10 @@ export const actions = {
     const actif = texte(donnees, "actif") === "1";
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const plan = await planDuFormulaire(donnees, tenantId, logementId);
       if (!plan) {
         return echecSaisie(donnees, "plan");
@@ -942,6 +978,10 @@ export const actions = {
     });
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const plan = await planDuFormulaire(donnees, tenantId, logementId);
       if (!plan) {
         return echecSaisie(donnees, "plan");

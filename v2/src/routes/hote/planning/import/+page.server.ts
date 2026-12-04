@@ -10,7 +10,7 @@ import { DrizzleFluxIcsRepository } from "@/infrastructure/db/repositories/flux-
 import { DrizzleImportIcsRepository } from "@/infrastructure/db/repositories/import-ics-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
-import { filtrerParPerimetre } from "@/domain/perimetre";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import { creerTokenCalendrier } from "@/lib/calendrier-token";
 import { env } from "@/lib/env";
 import { traductionsPlanningImport } from "@/lib/i18n-planning-import";
@@ -178,6 +178,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const resultat: ResultatImportIcs = await new ImporterIcs(
         new DrizzleImportIcsRepository(),
       ).executer({
@@ -259,6 +263,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const flux = await new EnregistrerFluxIcs(
         new DrizzleFluxIcsRepository(),
       ).executer({
@@ -309,6 +317,10 @@ export const actions = {
     const fluxId = String(donnees.get("fluxId") ?? "");
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const flux = new DrizzleFluxIcsRepository();
       const existant = await flux.trouverParId(tenantId, fluxId);
       if (!existant || existant.logementId !== logementId) {
@@ -377,6 +389,10 @@ export const actions = {
 
     for (const entree of liste) {
       try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
         const resultat = await synchroniseur.executer({
           tenantId,
           fluxId: entree.id,

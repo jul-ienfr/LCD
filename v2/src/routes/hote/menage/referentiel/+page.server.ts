@@ -12,7 +12,7 @@ import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleMenageReferentielRepository } from "@/infrastructure/db/repositories/menage-referentiel-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
-import { filtrerParPerimetre } from "@/domain/perimetre";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
 import { perimetreDeSession } from "@/lib/server/perimetre";
@@ -137,6 +137,10 @@ export const actions = {
 
     let pieces: PieceReferentiel[];
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       pieces = await new ConfigurerReferentielMenage(
         new DrizzleMenageReferentielRepository(),
       ).enregistrer(tenantId, logementId, piecesDepuisLignes(lignes));
@@ -177,6 +181,10 @@ export const actions = {
     });
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const pieces = await new ConfigurerReferentielMenage(
         new DrizzleMenageReferentielRepository(),
       ).reinitialiser(tenantId, logementId);

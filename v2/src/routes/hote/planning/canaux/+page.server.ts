@@ -17,7 +17,7 @@ import { DrizzleFournisseurRepository } from "@/infrastructure/db/repositories/f
 import { DrizzleImportIcsRepository } from "@/infrastructure/db/repositories/import-ics-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
-import { filtrerParPerimetre } from "@/domain/perimetre";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import { creerTokenCalendrier } from "@/lib/calendrier-token";
 import { env } from "@/lib/env";
 import { traductionsCanaux } from "@/lib/i18n-canaux";
@@ -203,6 +203,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const canal = await new CreerCanal(
         new DrizzleCanalRepository(),
       ).executer({
@@ -260,6 +264,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const modifie = await new ModifierCanal(repo).executer({
         tenantId,
         canalId,
@@ -340,6 +348,10 @@ export const actions = {
     });
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       await new SupprimerCanal(repo).executer(tenantId, canalId);
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({
@@ -387,6 +399,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const resultat = await creerSynchroniseur(
         new DrizzleFluxIcsRepository(),
       ).executer({ tenantId, fluxId: flux.id, force: true });
@@ -454,6 +470,10 @@ export const actions = {
     });
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       await new DrizzleFluxIcsRepository().supprimer(tenantId, flux.id);
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({

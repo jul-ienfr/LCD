@@ -1,4 +1,5 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
+import { exigerGestionLogement, filtrerParPerimetre } from "@/domain/perimetre";
 import { moyenneAvis } from "@/domain/avis";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleAvisRepository } from "@/infrastructure/db/repositories/avis-repository";
@@ -6,6 +7,7 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
 import { echecSaisie } from "@/lib/server/saisie";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -18,10 +20,15 @@ export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
 
-  const avis = await new DrizzleAvisRepository().listerParTenant(tenantId);
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
+  const avisBruts = await new DrizzleAvisRepository().listerParTenant(tenantId);
+  const logements = filtrerParPerimetre(
+    await perimetreDeSession(session, tenantId),
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
   );
+  // Un avis appartient à un logement : un compte restreint ne lit que les
+  // avis de son parc, jamais ceux du voisin.
+  const ids = new Set(logements.map((logement) => logement.id));
+  const avis = avisBruts.filter((entree) => ids.has(entree.logementId));
   const noms = new Map(logements.map((logement) => [logement.id, logement.nom]));
   const publies = avis.filter((entree) => entree.statut === "publie");
 
@@ -59,6 +66,16 @@ export const actions = {
     }
 
     try {
+      // Modérer est une écriture : lire d'abord l'avis pour connaître son
+      // logement, puis refuser hors périmètre AVANT de changer le statut.
+      const existant = (
+        await new DrizzleAvisRepository().listerParTenant(tenantId)
+      ).find((entree) => entree.id === id);
+      if (!existant) return echecSaisie(donnees, "introuvable");
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        existant.logementId,
+      );
       const avis = await new DrizzleAvisRepository().changerStatut(
         tenantId,
         id,

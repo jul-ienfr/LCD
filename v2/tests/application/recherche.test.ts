@@ -9,15 +9,21 @@ import {
 } from "@/application/use-cases/recherche";
 
 class RechercheMemoire implements RechercheRepository {
-  appels: { tenantId: string; q: string; limite: number }[] = [];
+  appels: {
+    tenantId: string;
+    q: string;
+    limite: number;
+    logementsAutorises?: readonly string[] | null;
+  }[] = [];
   resultats: ResultatRecherche[] = [];
 
   async chercher(
     tenantId: string,
     q: string,
     limite: number,
+    logementsAutorises?: readonly string[] | null,
   ): Promise<ResultatRecherche[]> {
-    this.appels.push({ tenantId, q, limite });
+    this.appels.push({ tenantId, q, limite, logementsAutorises });
     return this.resultats;
   }
 }
@@ -56,7 +62,29 @@ describe("RechercherRefs", () => {
     const trouves = await useCase.executer("t1", "  RESA-2026-001  ");
     expect(trouves).toEqual([resultat]);
     expect(depot.appels).toEqual([
-      { tenantId: "t1", q: "RESA-2026-001", limite: 40 },
+      {
+        tenantId: "t1",
+        q: "RESA-2026-001",
+        limite: 40,
+        logementsAutorises: null,
+      },
     ]);
+  });
+
+  it("transmet le périmètre du compte au dépôt", async () => {
+    const depot = new RechercheMemoire();
+    const useCase = new RechercherRefs(depot);
+    await useCase.executer("t1", "villa", ["log-1", "log-2"]);
+    expect(depot.appels[0]?.logementsAutorises).toEqual(["log-1", "log-2"]);
+  });
+
+  it("un compte restreint sans logement ne trouve rien", async () => {
+    const depot = new RechercheMemoire();
+    depot.resultats = [resultat];
+    const useCase = new RechercherRefs(depot);
+    // La liste vide est un périmètre fermé, pas « tout » : le dépôt doit
+    // pouvoir la distinguer de `null`.
+    await useCase.executer("t1", "villa", []);
+    expect(depot.appels[0]?.logementsAutorises).toEqual([]);
   });
 });

@@ -370,4 +370,4 @@ export const actions = {
     );
     redirect(303, `${retour}&ok=ignore`);
   },
-};
+} satisfies Actions;

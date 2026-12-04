@@ -177,4 +177,4 @@ export const actions = {
     await auditer(tenantId, session.user.email ?? "hote", "domaine.supprime", domaine.domaine);
     redirect(303, "/hote/design/domaine?ok=supprime");
   },
-};
+} satisfies Actions;

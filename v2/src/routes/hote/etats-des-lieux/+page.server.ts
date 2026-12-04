@@ -15,7 +15,7 @@ import { DrizzleEtatsDesLieuxRepository } from "@/infrastructure/db/repositories
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
-import { filtrerParPerimetre } from "@/domain/perimetre";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import { formaterEuros } from "@/lib/format";
 import { traductionsEtatsDesLieux } from "@/lib/i18n-etats-des-lieux";
 import { logErreur } from "@/lib/logger";
@@ -176,6 +176,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const etat = await new EnregistrerEtatDesLieux(
         new DrizzleEtatsDesLieuxRepository(),
         new DrizzleBiensRepository(),

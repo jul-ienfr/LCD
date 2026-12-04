@@ -22,9 +22,14 @@ export interface ResultatRecherche {
 }
 
 export interface RechercheRepository {
+  /**
+   * `logementsAutorises` : `null` = tout le parc (comptes non restreints),
+   * sinon la recherche ne rend que les lignes rattachées à ces logements.
+   */
   chercher(
     tenantId: string,
     motif: string,
     limite: number,
+    logementsAutorises?: readonly string[] | null,
   ): Promise<ResultatRecherche[]>;
 }

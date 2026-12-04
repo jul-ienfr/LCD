@@ -63,6 +63,9 @@ Règles fermes :
 | `/hote/compta` | séjours, factures et paiements filtrés | — |
 | `/hote/depenses` | logements et dépenses filtrés (les frais généraux restent à `tenant`) | `gestion` |
 | `/hote/rapports`, `/hote/previsions` | mandats et séjours filtrés | — |
+| `/hote/recherche` | les onze tables de la recherche sont bornées au périmètre | — |
+| `/hote/annonce`, `/hote/phrases`, `/hote/onboarding`, `/hote/ha`, `/hote/import`, `/hote/messages`, `/hote/objets-trouves`, `/hote/sinistres`, `/hote/tranquillite`, `/hote/planning/canaux`, `/hote/planning/import`, `/hote/menage/photos-reference`, `/hote/menage/referentiel`, `/hote/etats-des-lieux`, `/hote/prix` | sélecteur de logement filtré | `gestion` exigée sur le logement visé |
+| `/hote/avis`, `/hote/demandes`, `/hote/promotions`, `/hote/tourisme` | enregistrements filtrés par logement | `gestion` sur le logement, ou portée `tenant` pour un objet commun |
 
 Les blocages manuels (spec 008) suivent le même périmètre : un gestionnaire
 restreint ne pose ni ne retire un blocage hors de ses logements
@@ -96,10 +99,13 @@ ne supprime ni ne renomme aucune colonne.
 
 ## Limites connues
 
-- Les écrans qui agrègent des données d’autres tables sans passer par la liste
-  des logements (recherche globale, export CSV du tenant, API partenaires)
-  restent à l’échelle du tenant. Le filtrage y sera ajouté écran par écran ;
-  le présent document doit alors être mis à jour.
+- Les exports CSV du tenant et l’API partenaires restent à l’échelle du
+  tenant : une clé d’API appartient à l’espace, pas à un compte, et n’a donc
+  pas de périmètre utilisateur. Le filtrage y serait un autre chantier
+  (scopes de clé).
+- La modération d’un avis et la conversion d’une demande relisent la ligne
+  avant d’écrire pour connaître son logement : deux lectures de plus par
+  geste, volontairement.
 - Le commercial garde l’accès au tenant : sa surface (prospects, offres) n’est
   pas rattachée à un logement. Le comptable, lui, voit les agrégats filtrés
   comme les autres rôles staff.

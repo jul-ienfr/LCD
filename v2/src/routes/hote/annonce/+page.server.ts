@@ -1,4 +1,5 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import { EnregistrerConformiteAnnonce } from "@/application/use-cases/annonce";
 import { ChangerCycleVieLogement } from "@/application/use-cases/changer-cycle-vie-logement";
 import {
@@ -19,6 +20,7 @@ import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/r
 import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsAnnonce } from "@/lib/i18n-annonce";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
@@ -45,9 +47,10 @@ function avecParametres(
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
-  );
+  const logements = filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    );
   const logement =
     logements.find(
       (entree) => entree.id === event.url.searchParams.get("logement"),
@@ -142,6 +145,10 @@ export const actions = {
     const logementId = texte(donnees, "logementId");
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const mentions = Object.fromEntries(
         MENTIONS_ANNONCE.map((mention) => [
           mention.code,
@@ -203,6 +210,10 @@ export const actions = {
     const depot = new DrizzleLogementRepository();
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await depot.definirCopro(
         tenantId,
         logementId,
@@ -244,6 +255,10 @@ export const actions = {
     const depot = new DrizzleLogementRepository();
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await depot.trouverParId(tenantId, logementId);
       if (!logement) {
         redirect(
@@ -294,6 +309,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const resultat = await new ChangerCycleVieLogement(
         new DrizzleLogementRepository(),
         new DrizzleReservationRepository(),
@@ -342,6 +361,10 @@ export const actions = {
     const retour = retourValide(donnees, "/hote/annonce");
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const resultat = await new ChangerCycleVieLogement(
         new DrizzleLogementRepository(),
         new DrizzleReservationRepository(),

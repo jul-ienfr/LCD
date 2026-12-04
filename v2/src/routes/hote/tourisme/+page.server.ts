@@ -10,7 +10,11 @@ import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleLieuxTourismeRepository } from "@/infrastructure/db/repositories/lieux-tourisme-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
-import { filtrerParPerimetre } from "@/domain/perimetre";
+import {
+  exigerGestionLogement,
+  exigerPorteeTenant,
+  filtrerParPerimetre,
+} from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
 import { echecSaisie } from "@/lib/server/saisie";
@@ -74,9 +78,20 @@ export const actions = {
     const slug = texte(donnees, "slug");
 
     try {
+      // Un lieu rattaché à un logement exige le droit de le gérer ; un lieu
+      // commun à l'espace reste réservé aux comptes qui gèrent tout le parc.
+      const logementCible = texte(donnees, "logementId") || null;
+      if (logementCible) {
+        exigerGestionLogement(
+          await perimetreDeSession(session, tenantId),
+          logementCible,
+        );
+      } else {
+        exigerPorteeTenant(await perimetreDeSession(session, tenantId));
+      }
       await new EnregistrerLieuTourisme(new DrizzleLieuxTourismeRepository()).executer({
         tenantId,
-        logementId: texte(donnees, "logementId") || null,
+        logementId: logementCible,
         slug,
         nom: texte(donnees, "nom"),
         categorie: texte(donnees, "categorie"),
@@ -94,7 +109,7 @@ export const actions = {
           qui: session.user.email,
           action: "tourisme.enregistrer",
           cible: slug,
-          payload: { logementId: texte(donnees, "logementId") || null },
+          payload: { logementId: logementCible },
         }),
       );
     } catch (error) {
@@ -124,9 +139,18 @@ export const actions = {
     });
 
     try {
-      await new DesactiverLieuTourisme(
-        new DrizzleLieuxTourismeRepository(),
-      ).executer(tenantId, slug);
+      // Le slug seul ne dit pas le logement : on le relit pour refuser une
+      // désactivation hors périmètre (ou d'un lieu commun).
+      const depot = new DrizzleLieuxTourismeRepository();
+      const lieu = await depot.trouverParSlug(tenantId, slug);
+      if (!lieu) return echecSaisie(donnees, "introuvable");
+      const perimetre = await perimetreDeSession(session, tenantId);
+      if (lieu.logementId) {
+        exigerGestionLogement(perimetre, lieu.logementId);
+      } else {
+        exigerPorteeTenant(perimetre);
+      }
+      await new DesactiverLieuTourisme(depot).executer(tenantId, slug);
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({
           tenantId,

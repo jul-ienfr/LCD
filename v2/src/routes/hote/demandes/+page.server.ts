@@ -1,4 +1,5 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
+import { exigerGestionLogement, filtrerParPerimetre } from "@/domain/perimetre";
 import { ConvertirDemandeEnReservation } from "@/application/use-cases/convertir-demande";
 import { QualifierDemande } from "@/application/use-cases/qualifier-demande";
 import { DemanderReservationDirecte } from "@/application/use-cases/reservation-directe";
@@ -13,6 +14,7 @@ import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-r
 import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsDemandes } from "@/lib/i18n-demandes";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
@@ -30,12 +32,17 @@ export const load: PageServerLoad = async (event) => {
   const filtre = event.url.searchParams.get("statut") ?? "";
   const statut = STATUTS_FILTRE.find((valeur) => valeur === filtre);
 
-  const demandes = await new DrizzleDemandeSejourRepository().listerParTenant(
-    tenantId,
-    statut,
+  const demandesBrutes =
+    await new DrizzleDemandeSejourRepository().listerParTenant(tenantId, statut);
+  const logements = filtrerParPerimetre(
+    await perimetreDeSession(session, tenantId),
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
   );
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
+  const ids = new Set(logements.map((logement) => logement.id));
+  // Une demande sans logement (question générale) reste aux comptes qui
+  // gèrent tout le parc.
+  const demandes = demandesBrutes.filter(
+    (demande) => demande.logementId !== null && ids.has(demande.logementId),
   );
 
   return {
@@ -124,8 +131,17 @@ export const actions: Actions = {
     const logementId = texte(donnees, "logementId") || undefined;
 
     try {
+      // Convertir écrit un séjour : le logement visé (celui de la demande ou
+      // celui choisi) doit être dans le périmètre au niveau `gestion`.
+      const depotDemandes = new DrizzleDemandeSejourRepository();
+      const demande = await depotDemandes.trouverParId(tenantId, id);
+      if (!demande) return echecSaisie(donnees, "demande");
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId ?? demande.logementId ?? "",
+      );
       const resultat = await new ConvertirDemandeEnReservation(
-        new DrizzleDemandeSejourRepository(),
+        depotDemandes,
         demanderReservation(),
       ).executer({ tenantId, demandeId: id, logementId });
       await withTenant(tenantId, (tx) =>

@@ -55,6 +55,23 @@ export class DrizzleLieuxTourismeRepository
     });
   }
 
+  /** Retrouve un lieu par son slug, pour vérifier son logement avant écriture. */
+  async trouverParSlug(
+    tenantId: string,
+    slug: string,
+  ): Promise<LieuTourisme | null> {
+    return withTenant(tenantId, async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(lieuxTourisme)
+        .where(
+          and(eq(lieuxTourisme.tenantId, tenantId), eq(lieuxTourisme.slug, slug)),
+        )
+        .limit(1);
+      return row ? versDomaine(row) : null;
+    });
+  }
+
   async enregistrer(input: LieuTourismeInput): Promise<LieuTourisme> {
     return withTenant(input.tenantId, async (tx) => {
       const [row] = await tx

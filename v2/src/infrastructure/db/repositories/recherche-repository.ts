@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import type {
   RechercheRepository,
   ResultatRecherche,
@@ -34,12 +34,44 @@ export class DrizzleRechercheRepository implements RechercheRepository {
     tenantId: string,
     q: string,
     limite: number,
+    logementsAutorises: readonly string[] | null = null,
   ): Promise<ResultatRecherche[]> {
     const motif = motifLike(q);
     const parTable = Math.max(3, Math.min(limite, 10));
+    const restreint = logementsAutorises !== null;
+    const ids = logementsAutorises ?? [];
+    // Un compte restreint sans aucun logement ne trouve rien : la recherche ne
+    // doit pas devenir un contournement du périmètre.
+    if (restreint && ids.length === 0) return [];
+    const dansPerimetre = (colonne: SQL | ReturnType<typeof inArray> | unknown) =>
+      restreint ? inArray(colonne as never, ids as string[]) : undefined;
 
     return withTenant(tenantId, async (tx) => {
       const resultats: ResultatRecherche[] = [];
+      // Sous-requêtes réutilisées pour les tables qui ne portent pas
+      // directement le logement (paiements, commandes d'extras).
+      const reservationsAutorisees = restreint
+        ? tx
+            .select({ id: reservations.id })
+            .from(reservations)
+            .where(
+              and(
+                eq(reservations.tenantId, tenantId),
+                inArray(reservations.logementId, ids),
+              ),
+            )
+        : null;
+      const facturesAutorisees = restreint
+        ? tx
+            .select({ id: factures.id })
+            .from(factures)
+            .where(
+              and(
+                eq(factures.tenantId, tenantId),
+                inArray(factures.logementId, ids),
+              ),
+            )
+        : null;
 
       const logementsTrouves = await tx
         .select()
@@ -48,6 +80,7 @@ export class DrizzleRechercheRepository implements RechercheRepository {
           and(
             eq(logements.tenantId, tenantId),
             or(ilike(logements.code, motif), ilike(logements.nom, motif)),
+            dansPerimetre(logements.id),
           ),
         )
         .limit(parTable);
@@ -73,6 +106,7 @@ export class DrizzleRechercheRepository implements RechercheRepository {
               ilike(reservations.ref, motif),
               ilike(reservations.clientNom, motif),
             ),
+            dansPerimetre(reservations.logementId),
           ),
         )
         .orderBy(desc(reservations.debut))
@@ -96,6 +130,7 @@ export class DrizzleRechercheRepository implements RechercheRepository {
           and(
             eq(factures.tenantId, tenantId),
             or(ilike(factures.numero, motif), ilike(factures.clientNom, motif)),
+            dansPerimetre(factures.logementId),
           ),
         )
         .orderBy(desc(factures.dateEmission))
@@ -122,6 +157,12 @@ export class DrizzleRechercheRepository implements RechercheRepository {
               ilike(paiements.ref, motif),
               ilike(paiements.reference, motif),
             ),
+            restreint
+              ? or(
+                  inArray(paiements.reservationId, reservationsAutorisees!),
+                  inArray(paiements.factureId, facturesAutorisees!),
+                )
+              : undefined,
           ),
         )
         .orderBy(desc(paiements.datePaiement))
@@ -145,6 +186,7 @@ export class DrizzleRechercheRepository implements RechercheRepository {
           and(
             eq(missions.tenantId, tenantId),
             or(ilike(missions.ref, motif), ilike(missions.notes, motif)),
+            dansPerimetre(missions.logementId),
           ),
         )
         .orderBy(desc(missions.date))
@@ -165,7 +207,11 @@ export class DrizzleRechercheRepository implements RechercheRepository {
         .select()
         .from(menages)
         .where(
-          and(eq(menages.tenantId, tenantId), ilike(menages.ref, motif)),
+          and(
+            eq(menages.tenantId, tenantId),
+            ilike(menages.ref, motif),
+            dansPerimetre(menages.logementId),
+          ),
         )
         .orderBy(desc(menages.date))
         .limit(parTable);
@@ -188,6 +234,7 @@ export class DrizzleRechercheRepository implements RechercheRepository {
           and(
             eq(etatsDesLieux.tenantId, tenantId),
             ilike(etatsDesLieux.ref, motif),
+            dansPerimetre(etatsDesLieux.logementId),
           ),
         )
         .orderBy(desc(etatsDesLieux.date))
@@ -211,6 +258,7 @@ export class DrizzleRechercheRepository implements RechercheRepository {
           and(
             eq(tickets.tenantId, tenantId),
             or(ilike(tickets.ref, motif), ilike(tickets.sujet, motif)),
+            dansPerimetre(tickets.logementId),
           ),
         )
         .orderBy(desc(tickets.createdAt))
@@ -237,6 +285,7 @@ export class DrizzleRechercheRepository implements RechercheRepository {
               ilike(sinistres.ref, motif),
               ilike(sinistres.description, motif),
             ),
+            dansPerimetre(sinistres.logementId),
           ),
         )
         .orderBy(desc(sinistres.date))
@@ -264,6 +313,7 @@ export class DrizzleRechercheRepository implements RechercheRepository {
               ilike(objetsTrouves.description, motif),
               ilike(objetsTrouves.voyageurNom, motif),
             ),
+            dansPerimetre(objetsTrouves.logementId),
           ),
         )
         .orderBy(desc(objetsTrouves.trouveLe))
@@ -287,6 +337,9 @@ export class DrizzleRechercheRepository implements RechercheRepository {
           and(
             eq(commandesExtras.tenantId, tenantId),
             ilike(commandesExtras.ref, motif),
+            restreint
+              ? inArray(commandesExtras.reservationId, reservationsAutorisees!)
+              : undefined,
           ),
         )
         .orderBy(desc(commandesExtras.createdAt))

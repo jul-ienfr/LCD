@@ -1,4 +1,9 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
+import {
+  exigerGestionLogement,
+  exigerPorteeTenant,
+  filtrerParPerimetre,
+} from "@/domain/perimetre";
 import { CreerPromotion } from "@/application/use-cases/creer-promotion";
 import { ErreurMetier } from "@/domain/erreurs";
 import { withTenant } from "@/infrastructure/db/client";
@@ -8,6 +13,7 @@ import { auditLogs } from "@/infrastructure/db/schema";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { traductionsDetails } from "@/lib/i18n-details";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
@@ -37,9 +43,10 @@ export const load: PageServerLoad = async (event) => {
   const promotions = await new DrizzlePromotionsRepository().listerParTenant(
     tenantId,
   );
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
-  );
+  const logements = filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    );
 
   return {
     t: traductionsDetails(langueRequete(event)),
@@ -80,6 +87,18 @@ export const actions: Actions = {
         : Math.round(Number(valeurBrute));
 
     try {
+      // Une promotion sur un logement exige le droit de le gérer ; une
+      // promotion sans logement vaut pour tout le parc et reste réservée aux
+      // comptes qui le gèrent en entier.
+      const logementCible = texte(donnees, "logementId") || null;
+      if (logementCible) {
+        exigerGestionLogement(
+          await perimetreDeSession(session, tenantId),
+          logementCible,
+        );
+      } else {
+        exigerPorteeTenant(await perimetreDeSession(session, tenantId));
+      }
       const promotion = await new CreerPromotion(
         new DrizzlePromotionsRepository(),
       ).executer({
@@ -92,7 +111,7 @@ export const actions: Actions = {
         minMontantCentimes: texte(donnees, "minMontantEuros")
           ? centimesDepuisSaisie(texte(donnees, "minMontantEuros"))
           : null,
-        logementId: texte(donnees, "logementId") || null,
+        logementId: logementCible,
         debutAt: dateOuNull(donnees, "debut"),
         finAt: dateOuNull(donnees, "fin"),
         actif: texte(donnees, "actif") !== "0",

@@ -1,4 +1,5 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { conformiteAnnonce } from "@/domain/annonce";
 import { joursDuMois } from "@/domain/calendrier";
@@ -13,6 +14,7 @@ import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant
 import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsAdministration } from "@/lib/i18n-administration";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -25,7 +27,10 @@ export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const logements = (
-    await new DrizzleLogementRepository().listerParTenant(tenantId)
+    filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    )
   ).filter((entree) => entree.statut !== "archive");
   const logement =
     logements.find(
@@ -242,6 +247,10 @@ export const actions = {
     const verifiee = donnees.get("coproVerifiee") === "on";
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await new DrizzleLogementRepository().definirCopro(
         tenantId,
         logementId,
@@ -287,6 +296,10 @@ export const actions = {
     const depot = new DrizzleLogementRepository();
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await depot.trouverParId(tenantId, logementId);
       if (!logement) {
         redirect(

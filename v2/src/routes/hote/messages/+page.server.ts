@@ -1,4 +1,5 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import {
   EnvoyerMessageVoyageur,
   PreparerMessageVoyageur,
@@ -19,6 +20,7 @@ import { env } from "@/lib/env";
 import { traductionsVoyageurs } from "@/lib/i18n-voyageurs";
 import { logErreur } from "@/lib/logger";
 import { echecSaisie } from "@/lib/server/saisie";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -37,9 +39,10 @@ function retour(logementId: string, suffixe: string): never {
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
-  );
+  const logements = filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    );
   const logement =
     logements.find((entree) => entree.id === event.url.searchParams.get("logement")) ??
     logements[0];
@@ -97,6 +100,10 @@ export const actions = {
     const logementId = texte(donnees, "logementId");
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const canal = texte(donnees, "canal");
       const message = await new PreparerMessageVoyageur(
         new DrizzleMessagesVoyageurRepository(),
@@ -143,6 +150,10 @@ export const actions = {
     const id = texte(donnees, "id");
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const message = await new EnvoyerMessageVoyageur(
         new DrizzleMessagesVoyageurRepository(),
         env.EMAIL_ENABLED ? creerEmailSmtp() : null,

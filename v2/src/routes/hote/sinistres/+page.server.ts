@@ -1,4 +1,5 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import {
   AvancerSinistre,
   DeclarerSinistre,
@@ -19,6 +20,7 @@ import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsExploitation } from "@/lib/i18n-exploitation";
 import { logErreur } from "@/lib/logger";
 import { echecSaisie } from "@/lib/server/saisie";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -37,9 +39,10 @@ function retour(logementId: string, suffixe: string): never {
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
-  );
+  const logements = filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    );
   const logement =
     logements.find(
       (entree) => entree.id === event.url.searchParams.get("logement"),
@@ -106,6 +109,10 @@ export const actions = {
     const logementId = texte(donnees, "logementId");
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const montant = centimesDepuisSaisie(texte(donnees, "montantEstime"));
       if (montant === null) {
         throw new ErreurMetier(
@@ -174,6 +181,10 @@ export const actions = {
     const montantBrut = texte(donnees, "montantIndemnise").trim();
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const montantIndemnise = montantBrut
         ? centimesDepuisSaisie(montantBrut)
         : null;

@@ -10,6 +10,7 @@
  */
 
 import { isRedirect } from "@sveltejs/kit";
+import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import { CAPACITES_PAR_DEFAUT } from "@/domain/ha/capacites";
 import { etatAffichable } from "@/domain/ha/fraicheur";
 import { DrizzleDroitsHaRepository } from "@/infrastructure/db/repositories/droits-ha-repository";
@@ -19,6 +20,7 @@ import { logErreur } from "@/lib/logger";
 import { formaterAge, traductionsHa } from "@/lib/i18n-ha";
 import { langueRequete } from "@/lib/server/langue";
 import { commanderDepuisLcd } from "@/lib/server/service-commande-ha";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { resoudreBoxDuLogement } from "@/lib/server/sites-config";
 import type { Actions, PageServerLoad } from "./$types";
@@ -41,9 +43,10 @@ export const load: PageServerLoad = async (event) => {
   const langue = langueRequete(event);
   const d = traductionsHa(langue);
 
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
-  );
+  const logements = filtrerParPerimetre(
+      await perimetreDeSession(session, tenantId),
+      await new DrizzleLogementRepository().listerParTenant(tenantId),
+    );
   const logementId = event.url.searchParams.get("logement") ?? logements[0]?.id ?? "";
   const logement = logements.find((l) => l.id === logementId) ?? null;
 
@@ -123,6 +126,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const resultat = await commanderDepuisLcd(
         {
           tenantId,

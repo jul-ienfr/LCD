@@ -14,9 +14,13 @@ export function requeteRechercheValide(q: string): boolean {
 export class RechercherRefs {
   constructor(private readonly recherche: RechercheRepository) {}
 
-  async executer(tenantId: string, q: string): Promise<ResultatRecherche[]> {
+  async executer(
+    tenantId: string,
+    q: string,
+    logementsAutorises: readonly string[] | null = null,
+  ): Promise<ResultatRecherche[]> {
     const valeur = q.trim();
     if (!requeteRechercheValide(valeur)) return [];
-    return this.recherche.chercher(tenantId, valeur, 40);
+    return this.recherche.chercher(tenantId, valeur, 40, logementsAutorises);
   }
 }
