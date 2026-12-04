@@ -46,13 +46,10 @@ export function peutPoserBlocage(
     demandeur.profil === "gestionnaire" ||
     demandeur.profil === "proprietaire"
   ) {
-    // Aujourd'hui un gestionnaire agit sur tout le tenant (pas de découpage
-    // par zone dans la session) ; un propriétaire, sur ses logements. La liste
-    // vide d'un gestionnaire ne signifie donc PAS « aucun droit », alors que
-    // celle d'un propriétaire signifie « aucun logement ».
-    if (demandeur.profil === "gestionnaire") {
-      return { autorise: true, motif: "ok" };
-    }
+    // Un gestionnaire agit sur les logements de son périmètre : tout le parc
+    // s'il n'est pas restreint (`toutLeTenant`, traité plus haut), sinon la
+    // liste nommée. Un propriétaire, sur ses logements. La liste vide d'un
+    // gestionnaire restreint signifie donc « aucun droit ».
     return demandeur.logementsAutorises.includes(logementId)
       ? { autorise: true, motif: "ok" }
       : { autorise: false, motif: "non_autorise" };
@@ -80,12 +77,21 @@ export function peutRetirerBlocage(
   if (blocage.source !== "manuel") {
     return { autorise: false, motif: "source_ota" };
   }
-  if (demandeur.toutLeTenant || demandeur.profil === "admin") {
+  if (demandeur.profil === "admin") {
     return { autorise: true, motif: "ok" };
   }
   if (demandeur.profil === "gestionnaire") {
-    // Un gestionnaire ne retire pas le blocage d'un autre gestionnaire : la
-    // trace de qui a bloqué un logement doit rester fiable.
+    // `toutLeTenant` ne dispense PAS de la règle d'auteur : un gestionnaire
+    // qui voit tout le parc reste un gestionnaire. Sans ce contrôle, il
+    // pourrait effacer le blocage d'un collègue, et la trace de qui a bloqué
+    // un logement deviendrait inexploitable. Seul l'administrateur passe
+    // au-dessus — c'est la règle de la spec, pas une commodité.
+    const dansLePerimetre =
+      demandeur.toutLeTenant ||
+      demandeur.logementsAutorises.includes(blocage.logementId);
+    if (!dansLePerimetre) {
+      return { autorise: false, motif: "non_autorise" };
+    }
     if (blocage.acteurId && blocage.acteurId !== demandeur.acteur) {
       return { autorise: false, motif: "pas_auteur" };
     }

@@ -71,6 +71,12 @@ export const users = pgTable(
     image: text("image"),
     twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
     role: text("role").notNull().default("operateur"),
+    /**
+     * Périmètre de logements : `tenant` (tout le parc, défaut historique) ou
+     * `restreinte` (attributions directes et groupes). Un administrateur reste
+     * toujours `tenant` ; la contrainte est tenue côté service.
+     */
+    porteeLogements: text("portee_logements").notNull().default("tenant"),
     actif: boolean("actif").notNull().default(true),
     rcExpireLe: date("rc_expire_le", { mode: "string" }),
     // FR-049 — profil prestataire. Les listes vides valent « polyvalent » et
@@ -4074,6 +4080,109 @@ export const commandesHa = pgTable(
 
 export type CommandeHaRow = typeof commandesHa.$inferSelect;
 export type NewCommandeHaRow = typeof commandesHa.$inferInsert;
+
+// ---------------------------------------------------------------------------
+// Périmètre de logements — vue et droits par utilisateur et par groupe.
+//
+// Le compte (`users`) porte sa portée : `tenant` (tout le parc, défaut
+// historique) ou `restreinte` (uniquement les logements nommés directement ou
+// via ses groupes). Deux niveaux : `lecture` et `gestion`. L'administrateur
+// n'est jamais contraint : sa portée reste `tenant`.
+// ---------------------------------------------------------------------------
+
+export const groupesLogements = pgTable(
+  "groupes_logements",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    nom: text("nom").notNull(),
+    description: text("description"),
+    actif: boolean("actif").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("groupes_logements_tenant_nom_uq").on(t.tenantId, t.nom),
+  ],
+);
+
+export const groupeLogementsMembres = pgTable(
+  "groupe_logements_membres",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    groupeId: uuid("groupe_id")
+      .notNull()
+      .references(() => groupesLogements.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.groupeId, t.userId] }),
+    index("groupe_logements_membres_user_idx").on(t.tenantId, t.userId),
+  ],
+);
+
+export const groupeLogementsDroits = pgTable(
+  "groupe_logements_droits",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    groupeId: uuid("groupe_id")
+      .notNull()
+      .references(() => groupesLogements.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id")
+      .notNull()
+      .references(() => logements.id, { onDelete: "cascade" }),
+    niveau: text("niveau").notNull().default("gestion"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.groupeId, t.logementId] }),
+    index("groupe_logements_droits_logement_idx").on(t.tenantId, t.logementId),
+  ],
+);
+
+export const logementUtilisateurs = pgTable(
+  "logement_utilisateurs",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id")
+      .notNull()
+      .references(() => logements.id, { onDelete: "cascade" }),
+    niveau: text("niveau").notNull().default("gestion"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.userId, t.logementId] }),
+    index("logement_utilisateurs_logement_idx").on(t.tenantId, t.logementId),
+  ],
+);
+
+export type GroupeLogementsRow = typeof groupesLogements.$inferSelect;
+export type LogementUtilisateurRow = typeof logementUtilisateurs.$inferSelect;
 
 export type LcdSiteRow = typeof lcdSites.$inferSelect;
 export type NewLcdSiteRow = typeof lcdSites.$inferInsert;

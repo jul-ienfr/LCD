@@ -102,7 +102,11 @@ export type CodeErreurMetier =
   | "DEMANDE_EXTRA_INVALIDE"
   | "DEPENSE_INVALIDE"
   | "ZONE_INVALIDE"
-  | "PRESTATAIRE_INVALIDE";
+  | "PRESTATAIRE_INVALIDE"
+  // Périmètre de logements par utilisateur et par groupe.
+  | "LOGEMENT_HORS_PERIMETRE"
+  | "GROUPE_INVALIDE"
+  | "GROUPE_INTROUVABLE";
 
 /**
  * Erreur métier : porte un code stable, indépendant du framework HTTP.

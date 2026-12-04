@@ -18,8 +18,10 @@ import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleGuideContenusRepository } from "@/infrastructure/db/repositories/guides-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs, logements } from "@/infrastructure/db/schema";
+import { exigerGestionLogement, peutVoirLogement } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -43,6 +45,9 @@ const LIBELLES_LANGUES: Record<string, string> = {
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
+  if (!peutVoirLogement(await perimetreDeSession(session, tenantId), event.params.id)) {
+    error(404, "Logement introuvable");
+  }
   const logement = await new DrizzleLogementRepository().trouverParId(
     tenantId,
     event.params.id,
@@ -112,6 +117,11 @@ export const actions = {
       return fail(400, { ok: false, message: "Langue invalide." });
     }
 
+    exigerGestionLogement(
+      await perimetreDeSession(session, tenantId),
+      logementId,
+    );
+
     const erreurs = validerContenuSection({
       langue,
       titre,
@@ -160,6 +170,11 @@ export const actions = {
       return fail(400, { ok: false, message: "Paramètres invalides." });
     }
 
+    exigerGestionLogement(
+      await perimetreDeSession(session, tenantId),
+      logementId,
+    );
+
     // Deux étapes (FR-039) : sans `confirmation`, rien n'est supprimé.
     exigerConfirmation(donnees, {
       action: "supprimer",
@@ -203,6 +218,11 @@ export const actions = {
     if (!langueGuideValide(langue)) {
       return fail(400, { ok: false, message: "Langue invalide." });
     }
+
+    exigerGestionLogement(
+      await perimetreDeSession(session, tenantId),
+      logementId,
+    );
 
     try {
       await withTenant(tenantId, async (tx) => {

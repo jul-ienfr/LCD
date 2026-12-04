@@ -1,4 +1,5 @@
 import { ajouterJours, joursDuMois } from "@/domain/calendrier";
+import { filtrerParLogement, filtrerParPerimetre } from "@/domain/perimetre";
 import { DrizzleEcheancesPaiementRepository } from "@/infrastructure/db/repositories/echeances-paiement-repository";
 import { DrizzleFactureRepository } from "@/infrastructure/db/repositories/facture-repository";
 import { DrizzleFilsVoyageurRepository } from "@/infrastructure/db/repositories/fils-voyageur-repository";
@@ -10,6 +11,7 @@ import { formaterEuros } from "@/lib/format";
 import { traductionsTableauBord } from "@/lib/i18n-dashboard";
 import { lireApercu } from "@/lib/server/apercu";
 import { mesurerParcours } from "@/lib/server/mesure-ergonomie";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import {
   estSuperAdmin,
   requireRole,
@@ -75,7 +77,11 @@ export const load: PageServerLoad = async (event) => {
   // pourquoi elle s'est rabattue sur le tableau de bord — jamais un retour muet.
   const moduleFerme = event.url.searchParams.get("moduleFerme")?.trim() || null;
 
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const logements = filtrerParPerimetre(
+    perimetre,
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
+  );
   const aujourdHui = jourParis();
   const mois = aujourdHui.slice(0, 7);
   const jours = joursDuMois(mois);
@@ -83,10 +89,13 @@ export const load: PageServerLoad = async (event) => {
   const dernier = jours[jours.length - 1];
   if (!premier || !dernier) throw new Error("Mois courant invalide.");
 
-  const reservations = await new DrizzleReservationRepository().listerParMois(
-    tenantId,
-    premier,
-    ajouterJours(dernier, 1),
+  const reservations = filtrerParLogement(
+    perimetre,
+    await new DrizzleReservationRepository().listerParMois(
+      tenantId,
+      premier,
+      ajouterJours(dernier, 1),
+    ),
   );
 
   const caMois = reservations

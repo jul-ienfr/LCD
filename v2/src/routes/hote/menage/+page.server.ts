@@ -3,6 +3,7 @@ import { PlanifierMenage } from "@/application/use-cases/menage";
 import { ConfigurerReferentielMenage } from "@/application/use-cases/menage-referentiel";
 import { aujourdHuiIso } from "@/application/use-cases/inventaire";
 import { ErreurMetier } from "@/domain/erreurs";
+import { exigerGestionLogement, filtrerParPerimetre } from "@/domain/perimetre";
 import {
   avancementMenage,
   avancementPieces,
@@ -18,6 +19,7 @@ import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/r
 import { auditLogs } from "@/infrastructure/db/schema";
 import { formaterEuros } from "@/lib/format";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -25,7 +27,10 @@ import { langueRequete } from "@/lib/server/langue";
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const logements = filtrerParPerimetre(
+    await perimetreDeSession(session, tenantId),
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
+  );
   const logement =
     logements.find((entree) => entree.id === event.url.searchParams.get("logement")) ??
     logements[0];
@@ -125,6 +130,10 @@ export const actions = {
     const logementId = String(donnees.get("logementId") ?? "");
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const menage = await new PlanifierMenage(
         new DrizzleMenagesRepository(),
         new DrizzleReservationRepository(),

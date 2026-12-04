@@ -16,6 +16,11 @@ import {
   peutRetirerBlocage,
 } from "@/domain/ha/blocage";
 import { nuitsSejour } from "@/domain/planning";
+import {
+  exigerGestionLogement,
+  exigerPorteeTenant,
+  filtrerParPerimetre,
+} from "@/domain/perimetre";
 import { construireVueMultiBiens } from "@/domain/planning-vue";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleBlocageRepository } from "@/infrastructure/db/repositories/blocage-repository";
@@ -35,6 +40,7 @@ import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { traductionsPlanning } from "@/lib/i18n-planning";
 import { logErreur } from "@/lib/logger";
 import { planifierSyncFournisseur } from "@/lib/server/fournisseur-outbox";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import {
   creerTokenVoyageur,
@@ -67,7 +73,10 @@ export const load: PageServerLoad = async (event) => {
   const vue = params.get("vue") === "multi" ? "multi" : "simple";
   const deplacement = params.get("deplace");
 
-  const logementsBruts = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const logementsBruts = filtrerParPerimetre(
+    await perimetreDeSession(session, tenantId),
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
+  );
 
   // FR-051 : filtre par zone opérationnelle.
   const zones = await new DrizzleZoneRepository().lister(tenantId);
@@ -237,6 +246,12 @@ export const actions = {
     const logementId = String(donnees.get("logementId") ?? "");
 
     try {
+      // Suspendre les ventes agit sur tout le parc : réservé aux comptes qui
+      // le gèrent en entier.
+      exigerPorteeTenant(
+        await perimetreDeSession(session, tenantId),
+        "La suspension des ventes est réservée aux comptes qui gèrent tout le parc.",
+      );
       const tenant = await new DrizzleTenantRepository().suspendreVentes(
         tenantId,
         suspendre,
@@ -297,6 +312,10 @@ export const actions = {
     }
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       const logement = await new DrizzleLogementRepository().trouverParId(
         tenantId,
         logementId,
@@ -369,6 +388,14 @@ export const actions = {
     const vue = String(donnees.get("vue") ?? "") === "multi" ? "multi" : "simple";
 
     try {
+      // Un séjour ne se déplace que si les deux logements (source et cible
+      // éventuelle) sont dans le périmètre ; le domaine refuse le reste.
+      const perimetre = await perimetreDeSession(session, tenantId);
+      const avant = await new DrizzleReservationRepository().trouverParId(
+        tenantId,
+        reservationId,
+      );
+      if (avant) exigerGestionLogement(perimetre, avant.logementId);
       // Le déplacement révoque les accès serrure portant les anciennes dates
       // (spec 008, FR-009) : on lui passe le dépôt et l'acteur.
       const { reservation: deplacee } = await new DeplacerReservation(
@@ -381,6 +408,7 @@ export const actions = {
         nouveauDebut,
         acteur: session.user.email,
       });
+      exigerGestionLogement(perimetre, deplacee.logementId);
 
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({

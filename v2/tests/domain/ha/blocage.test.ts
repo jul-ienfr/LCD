@@ -32,6 +32,14 @@ const gestionnaire: DemandeurBlocage = {
   profil: "gestionnaire",
   acteur: "gest@example.fr",
   logementsAutorises: [],
+  toutLeTenant: true,
+};
+
+/** Gestionnaire restreint : seulement `log-prop`. */
+const gestionnaireRestreint: DemandeurBlocage = {
+  profil: "gestionnaire",
+  acteur: "[EMAIL_2]",
+  logementsAutorises: ["log-prop"],
   toutLeTenant: false,
 };
 
@@ -47,11 +55,17 @@ describe("peutPoserBlocage", () => {
     expect(peutPoserBlocage(admin, "log-autre").autorise).toBe(true);
   });
 
-  it("un gestionnaire bloque — le périmètre n'est pas encore zoné", () => {
-    // Assume : aucun découpage par zone n'existe dans la session aujourd'hui.
-    // Le jour où il existera, c'est `perimetreBlocage` qu'on changera, pas le
-    // domaine — et ce test devra être revu explicitement.
+  it("un gestionnaire non restreint bloque n'importe quel logement du parc", () => {
     expect(peutPoserBlocage(gestionnaire, "log-autre").autorise).toBe(true);
+  });
+
+  it("un gestionnaire restreint bloque seulement ses logements", () => {
+    expect(peutPoserBlocage(gestionnaireRestreint, "log-prop").autorise).toBe(
+      true,
+    );
+    const decision = peutPoserBlocage(gestionnaireRestreint, "log-autre");
+    expect(decision.autorise).toBe(false);
+    expect(decision.motif).toBe("non_autorise");
   });
 
   it("un propriétaire ne bloque que ses logements", () => {
@@ -92,6 +106,17 @@ describe("peutRetirerBlocage", () => {
     const decision = peutRetirerBlocage(gestionnaire, manuel("autre@example.fr"));
     expect(decision.autorise).toBe(false);
     expect(decision.motif).toBe("pas_auteur");
+  });
+
+  it("un gestionnaire restreint ne retire rien hors de son périmètre", () => {
+    // Le blocage est sur un logement qu'il ne gère pas.
+    const decision = peutRetirerBlocage(gestionnaireRestreint, {
+      logementId: "log-autre",
+      source: "manuel",
+      acteurId: gestionnaireRestreint.acteur,
+    });
+    expect(decision.autorise).toBe(false);
+    expect(decision.motif).toBe("non_autorise");
   });
 
   it("un propriétaire retire sur son logement seulement", () => {

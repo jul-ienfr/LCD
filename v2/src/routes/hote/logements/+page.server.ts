@@ -1,11 +1,13 @@
 import { fail } from "@sveltejs/kit";
 import { CreerLogement } from "@/application/use-cases/creer-logement";
 import { ErreurMetier } from "@/domain/erreurs";
+import { exigerPorteeTenant, filtrerParPerimetre } from "@/domain/perimetre";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
 import { traductionsLogements } from "@/lib/i18n-logements";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -14,8 +16,12 @@ export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const tous = event.url.searchParams.get("tous") === "1";
-  const logements = (
-    await new DrizzleLogementRepository().listerParTenant(tenantId)
+  // Périmètre : un compte restreint ne voit que ses logements. La liste est
+  // filtrée après lecture, jamais élargie par un paramètre d'URL.
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const logements = filtrerParPerimetre(
+    perimetre,
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
   ).filter((logement) => tous || logement.statut !== "archive");
 
   return {
@@ -44,6 +50,8 @@ export const actions = {
     const adresse = String(donnees.get("adresse") ?? "");
 
     try {
+      // Un compte restreint ne crée pas de logement : il ne le verrait pas.
+      exigerPorteeTenant(await perimetreDeSession(session, tenantId));
       const logement = await new CreerLogement(
         new DrizzleLogementRepository(),
       ).executer({ tenantId, code, nom, adresse });

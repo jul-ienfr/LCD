@@ -28,10 +28,12 @@ import { DrizzleAccesSerrureRepository } from "@/infrastructure/db/repositories/
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
+import { exigerGestionLogement, peutVoirLogement } from "@/domain/perimetre";
 import { creerSerrureNuki } from "@/infrastructure/adapters/serrures/nuki";
 import { jourParis } from "@/lib/date-paris";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
@@ -96,6 +98,9 @@ function enCodeAcces(row: {
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
+  if (!peutVoirLogement(await perimetreDeSession(session, tenantId), event.params.id)) {
+    error(404, "Logement introuvable");
+  }
   const logement = await new DrizzleLogementRepository().trouverParId(
     tenantId,
     event.params.id,
@@ -171,6 +176,11 @@ export const actions: Actions = {
     const logementId = texte(donnees, "logementId");
     const reservationId = texte(donnees, "reservationId") || null;
     const serrureId = texte(donnees, "serrureId") || null;
+
+    exigerGestionLogement(
+      await perimetreDeSession(session, tenantId),
+      logementId,
+    );
 
     try {
       // Une réservation fournit ses dates : le client n'impose jamais la
@@ -268,6 +278,19 @@ export const actions: Actions = {
     const existant = await depot.trouverParId(tenantId, accesId);
     if (!existant) {
       return fail(404, { ok: false, message: "Code d'accès introuvable." });
+    }
+
+    // Révocation = écriture : niveau `gestion` sur le logement de l'accès.
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        existant.logementId,
+      );
+    } catch (erreur) {
+      if (erreur instanceof ErreurMetier) {
+        return fail(403, { ok: false, message: erreur.message });
+      }
+      throw erreur;
     }
 
     // Deux étapes (FR-039) : sans `confirmation`, rien n'est révoqué.

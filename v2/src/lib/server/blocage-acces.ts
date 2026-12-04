@@ -13,6 +13,7 @@
 
 import type { DemandeurBlocage, ProfilBlocage } from "@/domain/ha/blocage";
 import type { SessionApp } from "@/lib/server/session";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { DrizzleBlocageRepository } from "@/infrastructure/db/repositories/blocage-repository";
 import { DrizzleLogementProprietaireRepository } from "@/infrastructure/db/repositories/logement-proprietaire-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
@@ -58,6 +59,21 @@ export async function perimetreBlocage(
       acteur,
       toutLeTenant: false,
       logementsAutorises: possedes.map((logement) => logement.id),
+    };
+  }
+
+  // Gestionnaire : lire son périmètre réel plutôt que de supposer « tout ».
+  if (profil === "gestionnaire") {
+    const perimetre = await perimetreDeSession(session, tenantId);
+    return {
+      profil,
+      acteur,
+      toutLeTenant: perimetre.toutLeTenant,
+      logementsAutorises: perimetre.toutLeTenant
+        ? []
+        : [...perimetre.niveaux.entries()]
+            .filter(([, niveau]) => niveau === "gestion")
+            .map(([logementId]) => logementId),
     };
   }
 

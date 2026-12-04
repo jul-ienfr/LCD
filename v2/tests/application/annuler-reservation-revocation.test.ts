@@ -90,6 +90,53 @@ describe("AnnulerReservation — révocation des accès", () => {
     );
   });
 
+  it("trace le motif fourni comme auteur de la révocation", async () => {
+    const acces = {
+      listerParReservation: vi.fn().mockResolvedValue([fabriqueAcces("a1", "actif")]),
+      revoquer: vi.fn().mockResolvedValue(fabriqueAcces("a1", "revoque")),
+    } as unknown as AccesSerrureRepository;
+
+    const deps = dependances(acces);
+    await new AnnulerReservation(
+      deps.reservations,
+      deps.echeances,
+      deps.paiements,
+      undefined,
+      undefined,
+      acces,
+    ).executer({
+      tenantId: TENANT,
+      reservationId: RESA,
+      politique: POLITIQUE,
+      motif: "demande voyageur",
+    });
+
+    expect(acces.revoquer).toHaveBeenCalledWith(
+      TENANT,
+      "a1",
+      expect.objectContaining({ par: "demande voyageur" }),
+    );
+  });
+
+  it("ne compte pas un accès que la révocation ne retrouve pas", async () => {
+    const acces = {
+      listerParReservation: vi.fn().mockResolvedValue([fabriqueAcces("a1", "actif")]),
+      revoquer: vi.fn().mockResolvedValue(null),
+    } as unknown as AccesSerrureRepository;
+
+    const deps = dependances(acces);
+    const resultat = await new AnnulerReservation(
+      deps.reservations,
+      deps.echeances,
+      deps.paiements,
+      undefined,
+      undefined,
+      acces,
+    ).executer({ tenantId: TENANT, reservationId: RESA, politique: POLITIQUE });
+
+    expect(resultat.accesRevoques).toBe(0);
+  });
+
   it("ne révoque pas un accès déjà révoqué ou expiré", async () => {
     const acces = {
       listerParReservation: vi

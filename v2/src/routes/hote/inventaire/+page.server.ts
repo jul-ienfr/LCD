@@ -8,11 +8,13 @@ import {
 } from "@/application/use-cases/inventaire";
 import { ErreurMetier } from "@/domain/erreurs";
 import { ETATS_BIEN, type EtatBien } from "@/domain/inventaire";
+import { exigerGestionLogement, filtrerParPerimetre } from "@/domain/perimetre";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleBiensRepository } from "@/infrastructure/db/repositories/biens-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { echecSaisie } from "@/lib/server/saisie";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
@@ -46,7 +48,10 @@ function retour(logementId: string, suffixe: string): never {
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const logements = await new DrizzleLogementRepository().listerParTenant(tenantId);
+  const logements = filtrerParPerimetre(
+    await perimetreDeSession(session, tenantId),
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
+  );
   const logement =
     logements.find((entree) => entree.id === event.url.searchParams.get("logement")) ??
     logements[0];
@@ -117,6 +122,10 @@ export const actions = {
     const qr = texte(donnees, "qr");
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       await new EnregistrerBien(new DrizzleBiensRepository()).executer({
         tenantId,
         logementId,
@@ -162,6 +171,10 @@ export const actions = {
     const ref = texte(donnees, "ref") || crypto.randomUUID();
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       await new UtiliserBien(new DrizzleBiensRepository()).executer({
         tenantId,
         logementId,
@@ -201,6 +214,10 @@ export const actions = {
     const ref = texte(donnees, "ref") || crypto.randomUUID();
 
     try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
       await new ChangerEtatBien(new DrizzleBiensRepository()).executer({
         tenantId,
         logementId,
