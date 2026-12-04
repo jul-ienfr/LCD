@@ -25,6 +25,15 @@ vi.mock("@/lib/server/service-ouverture", () => ({
   },
 }));
 
+vi.mock("@/lib/server/perimetre", () => ({
+  perimetreDeSession: async () => ({
+    portee: "tenant",
+    toutLeTenant: true,
+    attributions: [],
+    niveaux: new Map(),
+  }),
+}));
+
 vi.mock("@/lib/server/session", () => ({
   requireRole: () => ({ user: { email: "hote@test", id: "u1" } }),
   tenantIdDeSession: () => "tenant-1",

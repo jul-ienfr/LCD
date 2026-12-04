@@ -66,6 +66,8 @@ Règles fermes :
 | `/hote/recherche` | les onze tables de la recherche sont bornées au périmètre | — |
 | `/hote` compteurs (impayés, incidents, messages) | bornés au périmètre, y compris les échéances hors mois | — |
 | `/hote/cautions`, `/hote/avis-voyageur`, `/hote/messages/fils`, `/hote/fils` | enregistrements filtrés par logement | `gestion` sur le logement, ou portée `tenant` pour un fil commun |
+| `/hote/portes` | recherche de logements bornée au périmètre | déclaration du matériel réservée à `admin`, association et ouverture sous `gestion` |
+| `/hote/demandes-extra` | demandes filtrées par logement | décision sous `gestion` |
 | `/hote/annonce`, `/hote/phrases`, `/hote/onboarding`, `/hote/ha`, `/hote/import`, `/hote/messages`, `/hote/objets-trouves`, `/hote/sinistres`, `/hote/tranquillite`, `/hote/planning/canaux`, `/hote/planning/import`, `/hote/menage/photos-reference`, `/hote/menage/referentiel`, `/hote/etats-des-lieux`, `/hote/prix` | sélecteur de logement filtré | `gestion` exigée sur le logement visé |
 | `/hote/avis`, `/hote/demandes`, `/hote/promotions`, `/hote/tourisme` | enregistrements filtrés par logement | `gestion` sur le logement, ou portée `tenant` pour un objet commun |
 | `/api/exports/reservations`, `/api/exports/factur-x`, `/api/exports/proprio`, `/api/proprio/releve` | exports bornés au périmètre du compte connecté | — |

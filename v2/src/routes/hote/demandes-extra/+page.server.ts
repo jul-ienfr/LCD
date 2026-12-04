@@ -12,10 +12,14 @@ import {
   type StatutDemandeExtra,
 } from "@/domain/demande-extra";
 import { ErreurMetier } from "@/domain/erreurs";
+import { exigerGestionLogement } from "@/domain/perimetre";
+import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleDemandesExtraRepository } from "@/infrastructure/db/repositories/demandes-extra-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
+import { filtrerParPerimetre } from "@/domain/perimetre";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
@@ -37,9 +41,20 @@ export const load: PageServerLoad = async (event) => {
   const filtre = event.url.searchParams.get("statut") ?? "";
   const statut = STATUTS_FILTRE.find((valeur) => valeur === filtre);
 
-  const demandes = await new DrizzleDemandesExtraRepository().lister(
+  const demandesBrutes = await new DrizzleDemandesExtraRepository().lister(
     tenantId,
     statut ? { statut } : undefined,
+  );
+  // Une demande d'extra suit son logement : un compte restreint ne voit pas
+  // celles du parc voisin.
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const logements = filtrerParPerimetre(
+    perimetre,
+    await new DrizzleLogementRepository().listerParTenant(tenantId),
+  );
+  const ids = new Set(logements.map((logement) => logement.id));
+  const demandes = demandesBrutes.filter(
+    (demande) => perimetre.toutLeTenant || ids.has(demande.logementId),
   );
 
   return {
@@ -89,6 +104,10 @@ export const actions: Actions = {
       if (!demande) {
         return echecSaisie(donnees, "demande-introuvable");
       }
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        demande.logementId,
+      );
 
       // Validation domaine pure (lève si déjà décidée, motif trop court, etc.)
       const decidee = deciderDemandeExtra(demande, decision, {

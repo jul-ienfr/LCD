@@ -11,6 +11,8 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { logErreur } from "@/lib/logger";
 import { langueRequete } from "@/lib/server/langue";
 import { ouvrirDepuisLcd } from "@/lib/server/service-ouverture";
+import { exigerGestionLogement, filtrerParPerimetre } from "@/domain/perimetre";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { etatBox } from "@/lib/server/sites-config";
 import type { Actions, PageServerLoad } from "./$types";
@@ -34,7 +36,8 @@ export const load: PageServerLoad = async (event) => {
   // empêchait l'association d'aboutir. On n'affiche donc que les logements
   // DÉJÀ associés, plus le résultat d'une recherche explicite.
   const recherche = (event.url.searchParams.get("recherche") ?? "").trim();
-  const [sites, inventaire, trouves] = await Promise.all([
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const [sites, inventaire, trouvesBruts] = await Promise.all([
     portes.listerSites(tenantId),
     portes.listerInventaire(tenantId),
     recherche
@@ -49,6 +52,7 @@ export const load: PageServerLoad = async (event) => {
         )
       : Promise.resolve([]),
   ]);
+  const trouves = filtrerParPerimetre(perimetre, trouvesBruts);
 
   const etats = await Promise.all(
     sites.map(async (site) => ({
@@ -71,10 +75,14 @@ export const load: PageServerLoad = async (event) => {
   // logements réellement associés, jamais tout le parc.
   const codesAssocies = new Set(inventaire.flatMap((e) => e.logements));
   const parCode = new Map(
-    (trouves.length > 0 ? trouves : await logementsRepo
-      .listerParTenant(tenantId)
-      .then((liste) => liste.filter((l) => codesAssocies.has(l.code))))
-      .map((l) => [l.code, l]),
+    filtrerParPerimetre(
+      perimetre,
+      trouves.length > 0
+        ? trouves
+        : await logementsRepo
+            .listerParTenant(tenantId)
+            .then((liste) => liste.filter((l) => codesAssocies.has(l.code))),
+    ).map((l) => [l.code, l]),
   );
   const logementsParPorte = new Map<string, Array<{ id: string; code: string; nom: string }>>();
   for (const entree of inventaire) {
@@ -136,7 +144,7 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
   creerSite: async (event) => {
-    const session = requireRole(event, ["admin", "hote"]);
+    const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
 
@@ -167,7 +175,7 @@ export const actions: Actions = {
   },
 
   creerIntercom: async (event) => {
-    const session = requireRole(event, ["admin", "hote"]);
+    const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
 
@@ -197,7 +205,7 @@ export const actions: Actions = {
   },
 
   creerPorte: async (event) => {
-    const session = requireRole(event, ["admin", "hote"]);
+    const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
 
@@ -241,6 +249,10 @@ export const actions: Actions = {
       .filter(Boolean);
 
     if (!porteId) return { erreur: "erreurChampsRequis" };
+    const perimetre = await perimetreDeSession(session, tenantId);
+    for (const logementId of logementIds) {
+      exigerGestionLogement(perimetre, logementId);
+    }
 
     try {
       const resultat = await new DrizzlePortesRepository().associer(
@@ -283,6 +295,10 @@ export const actions: Actions = {
     const porteId = texte(donnees, "porteId");
     const logementId = texte(donnees, "logementId");
     if (!porteId || !logementId) return { erreur: "erreurChampsRequis" };
+    exigerGestionLogement(
+      await perimetreDeSession(session, tenantId),
+      logementId,
+    );
 
     try {
       const issue = await ouvrirDepuisLcd({
