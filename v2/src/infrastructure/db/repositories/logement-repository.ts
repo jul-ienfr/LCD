@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type {
   CreerLogementData,
   LogementRepository,
+  ProlongationLogementRepository,
 } from "@/application/ports/logement-repository";
 import { ErreurMetier } from "@/domain/erreurs";
 import type { Logement } from "@/domain/logement";
@@ -43,7 +44,9 @@ function versDomaine(row: typeof logements.$inferSelect): Logement {
   };
 }
 
-export class DrizzleLogementRepository implements LogementRepository {
+export class DrizzleLogementRepository
+  implements LogementRepository, ProlongationLogementRepository
+{
   async creer(data: CreerLogementData): Promise<Logement> {
     return withTenant(data.tenantId, async (tx) => {
       const [row] = await tx
@@ -232,7 +235,28 @@ export class DrizzleLogementRepository implements LogementRepository {
     return this.trouverParId(tenantId, id);
   }
 
-  /** FR-051 : rattache (ou détache avec `null`) un logement à une zone du tenant. */
+  /**
+   * Politique de prolongation (spec 008). Un seul UPDATE : les deux colonnes
+   * forment un choix unique, les écrire séparément laisserait un état
+   * intermédiaire où la politique et sa remise se contredisent.
+   */
+  async definirProlongation(
+    tenantId: string,
+    id: string,
+    data: { politique: string; remiseBp: number },
+  ): Promise<Logement | null> {
+    await withTenant(tenantId, async (tx) => {
+      await tx
+        .update(logements)
+        .set({
+          prolongationPolitique: data.politique,
+          prolongationRemiseBp: data.remiseBp,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(logements.tenantId, tenantId), eq(logements.id, id)));
+    });
+    return this.trouverParId(tenantId, id);
+  }
   async assignerZone(
     tenantId: string,
     logementId: string,

@@ -105,7 +105,7 @@ export interface DependancesCommande {
   journal: CommandesHaJournal;
   box: PortHa;
   /** Attente avant relecture, injectable pour les tests. */
-  attendre?: (ms: number) => Promise<void>;
+  attendre: (ms: number) => Promise<void>;
 }
 
 const DELAI_VERIFICATION_MS = 3000;
@@ -146,7 +146,7 @@ export class CommanderHa {
       sejour: demande.sejour ?? null,
     });
     if (!decision.autorise && decision.motif !== "ok") {
-      return this.refuser(demande, ref, decision.motif, decision.explication ?? "");
+      return this.refuser(demande, ref, decision.motif);
     }
 
     // 4. Valeur — avant tout réseau. Les bornes sont celles du DROIT quand il
@@ -157,7 +157,7 @@ export class CommanderHa {
       : definition!;
     const motifValeur = motifValeurInvalide(definitionEffective, demande.valeur);
     if (motifValeur) {
-      return this.refuser(demande, ref, "hors_bornes", motifValeur);
+      return this.refuser(demande, ref, "hors_bornes");
     }
 
     // 5. Quota.
@@ -173,7 +173,7 @@ export class CommanderHa {
         depuis,
       });
       if (compte >= quota.max) {
-        return this.refuser(demande, ref, "quota_depasse", `Quota ${quota.max} atteint.`);
+        return this.refuser(demande, ref, "quota_depasse");
       }
     }
 
@@ -190,8 +190,7 @@ export class CommanderHa {
         attribut: definition!.attribut,
         confirme: demande.confirme === true,
       });
-    } catch (erreur) {
-      const message = erreur instanceof Error ? erreur.message : String(erreur);
+    } catch {
       await this.enregistrer(demande, ref, "failed", "box_injoignable", etatAvant);
       return {
         outcome: "failed",
@@ -245,8 +244,8 @@ export class CommanderHa {
     // peut pas affirmer `sans_effet` sans savoir quoi comparer.
     if (!verification) return { effectif: true, valeur: null };
 
-    const attendre = this.deps.attendre ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
-    await attendre((verification.delaiS ?? 3) * 1000);
+    // `deps.attendre` est requis par le type : plus de branche morte ici.
+    await this.deps.attendre((verification.delaiS ?? 3) * 1000);
 
     const apres = await this.lireEtat(demande, definition);
 
@@ -269,7 +268,6 @@ export class CommanderHa {
     demande: DemandeCommande,
     ref: string,
     motif: MotifRefusHa | "hors_bornes" | "quota_depasse",
-    explication: string,
   ): Promise<ResultatCommande> {
     await this.enregistrer(demande, ref, "refused", motif);
     return {

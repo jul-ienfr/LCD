@@ -70,3 +70,18 @@ export interface LogementRepository {
     publication: PublicationLogement,
   ): Promise<Logement | null>;
 }
+
+/**
+ * Politique de prolongation d'un logement (spec 008, T022 decies).
+ *
+ * Port séparé à dessein : l'écriture de cette préférence commerciale n'a rien
+ * à voir avec le cycle de vie du logement, et imposer la méthode à toutes les
+ * doublures de test existantes ne protégerait rien.
+ */
+export interface ProlongationLogementRepository {
+  definirProlongation(
+    tenantId: TenantId,
+    id: string,
+    data: { politique: string; remiseBp: number },
+  ): Promise<Logement | null>;
+}

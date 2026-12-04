@@ -100,6 +100,7 @@ export async function commanderDepuisLcd(
       capacites: capacitesServeur(),
       journal: new DrizzleCommandesHaJournal(),
       box: creerPortHa(env.BOX_RUNTIME_CONFIG),
+      attendre: (ms) => new Promise((resoudre) => setTimeout(resoudre, ms)),
     }).executer(
       {
         tenantId: demande.tenantId,

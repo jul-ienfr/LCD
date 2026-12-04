@@ -69,7 +69,7 @@ Ces tâches corrigent des failles **existantes**, indépendamment de la feature.
 - [x] **T022 septies** [US6 ter] `prolongation_politique` + `prolongation_remise_bp` sur `logements` (migration, CHECK), défaut `grille_courante`, remise 1000 bp.
 - [x] **T022 octies** [US6 ter] `calculerProlongation(reservation, logement, dates, tarifs)` : fonction pure, trois politiques, refuse une date sans prix. Tests des trois cas + prix manquant.
 - [x] **T022 nonies** [US6 ter] `POST /api/sejours/prolonger?apercu=1` : prévisualisation du montant et de la politique, sans écriture.
-- [ ] **T022 decies** [US6 ter] Écran de paramétrage (admin, gestionnaire, propriétaire) : politique + remise, i18n ×5.
+- [x] **T022 decies** [US6 ter] Écran de paramétrage (admin, gestionnaire, propriétaire) : politique + remise, i18n ×5.
 - [x] **T022 undecies** [US6 ter] Test : refus après affichage du prix → aucune écriture, fenêtre inchangée.
 - [ ] **T022 ter** [US6 bis] Test : blocage manuel sur 2 nuits → prolongation qui les chevauche refusée (`409 blocage`) ; blocage retiré → prolongation acceptée.
 - [ ] **T023** [US6] Tests : prolongation en cours → effet immédiat, aucun jeton réémis (SC-004).
@@ -177,3 +177,32 @@ Preuves chiffrées | T036-T039 | Mesure SC-007, quickstart exécuté, `etat-reel
 4. Le blocage manuel vit sur le planning (poser / retirer). La fin est
    **exclusive** : du 3 au 5 bloque les nuits du 3 et du 4. Un blocage OTA
    n'est pas retirable à la main (`409`).
+
+---
+
+## État au 4 décembre 2026
+
+**Fait (36 tâches)** : tout le code de la spec. La dernière surface manquante —
+le paramétrage de la prolongation par logement — est livrée sur
+`/proprio/reglages`, ouvert aux trois profils.
+
+**Reste (13 tâches), aucune ne bloque l'usage :**
+
+| Bloc | Tâches | Ce qui manque |
+|---|---|---|
+`capacites.yaml` par box | T008 | Les défauts du domaine suffisent tant qu'aucune box n'a de config propre. |
+Profil par zone | T012, T013 | Un gestionnaire agit sur tout le tenant ; pas de découpage par zone dans la session. |
+Cache et lecture groupée | T027, T029 | Une lecture par logement ; rien pour 150 logements. |
+Tests de routes | T021, T022 ter, T023, T024, T025 | Le domaine et les écrans sont testés ; ces transitions le sont indirectement, pas en intégration. |
+Preuves chiffrées | T036-T039 | Mesure SC-007, quickstart exécuté, `etat-reel.md`, mesure FR-023. |
+
+**Sur T022 decies — trois décisions :**
+
+1. L'écran vit sur `/proprio/reglages`, pas dans `/hote` : le propriétaire n'a
+   pas accès à l'espace hôte, et le priver d'un réglage qui le concerne serait
+   une décision que personne n'a prise.
+2. La remise est **saisie en pourcent** et stockée en points de base. Demander
+   `1000` pour « 10 % » n'est pas une saisie qu'on fait spontanément.
+3. Le changement **ne s'applique jamais rétroactivement** : une prolongation
+   déjà chiffrée et acceptée n'est pas recalculée. La politique est relue au
+   moment du calcul suivant, pas réécrite dans les séjours en cours.

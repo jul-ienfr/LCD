@@ -54,6 +54,15 @@ export interface TraductionsHa {
   lectureSeule: string;
   lectureSeuleAide: string;
   cibleInconnue: string;
+  politiqueTitre: string;
+  politiqueAide: string;
+  politiqueGrille: string;
+  politiquePleineNuit: string;
+  politiqueDegressif: string;
+  politiqueRemise: string;
+  politiqueRemiseAide: string;
+  politiqueRemiseSansEffet: string;
+  enregistrer: string;
 }
 
 const FR: TraductionsHa = {
@@ -109,6 +118,15 @@ const FR: TraductionsHa = {
   lectureSeuleAide:
     "Vous consultez les états, mais vous ne pouvez pas commander ce logement.",
   cibleInconnue: "Équipement non déclaré",
+  politiqueTitre: "Politique de prolongation",
+  politiqueAide: "Ce que coûte une nuit AJOUTÉE à un séjour existant. Ce réglage ne change pas le prix d'une nuit réservée, et ne s'applique jamais rétroactivement.",
+  politiqueGrille: "Grille courante",
+  politiquePleineNuit: "Pleine nuit, prix affiché",
+  politiqueDegressif: "Prix dégressif",
+  politiqueRemise: "Remise",
+  politiqueRemiseAide: "Une prolongation ne refait ni le ménage ni l'arrivée : elle peut coûter moins qu'une nuit initiale. Bornée à 50 %.",
+  politiqueRemiseSansEffet: "Sans effet tant que la politique n'est pas « Prix dégressif ».",
+  enregistrer: "Enregistrer",
 };
 
 const EN: TraductionsHa = {
@@ -161,6 +179,15 @@ const EN: TraductionsHa = {
   lectureSeule: "Read only",
   lectureSeuleAide: "You can view states, but you cannot control this dwelling.",
   cibleInconnue: "Equipment not declared",
+  politiqueTitre: "Extension pricing",
+  politiqueAide: "What an extra night costs on an existing stay. This setting does not change the price of a booked night, and never applies retroactively.",
+  politiqueGrille: "Current grid",
+  politiquePleineNuit: "Full night, displayed price",
+  politiqueDegressif: "Degressive price",
+  politiqueRemise: "Discount",
+  politiqueRemiseAide: "An extension repeats neither cleaning nor check-in, so it can cost less than a first night. Capped at 50%.",
+  politiqueRemiseSansEffet: "No effect unless the policy is « Degressive price ».",
+  enregistrer: "Save",
 };
 
 const ES: TraductionsHa = {
@@ -216,6 +243,15 @@ const ES: TraductionsHa = {
   lectureSeuleAide:
     "Puede consultar los estados, pero no controlar esta vivienda.",
   cibleInconnue: "Equipo no declarado",
+  politiqueTitre: "Precio de la prolongación",
+  politiqueAide: "Lo que cuesta una noche AÑADIDA a una estancia existente. Este ajuste no cambia el precio de una noche reservada y nunca se aplica retroactivamente.",
+  politiqueGrille: "Tarifa actual",
+  politiquePleineNuit: "Noche completa, precio mostrado",
+  politiqueDegressif: "Precio decreciente",
+  politiqueRemise: "Descuento",
+  politiqueRemiseAide: "Una prolongación no repite ni limpieza ni llegada: puede costar menos que una primera noche. Limitado al 50 %.",
+  politiqueRemiseSansEffet: "Sin efecto mientras la política no sea « Precio decreciente ».",
+  enregistrer: "Guardar",
 };
 
 const IT: TraductionsHa = {
@@ -270,6 +306,15 @@ const IT: TraductionsHa = {
   lectureSeule: "Sola lettura",
   lectureSeuleAide: "Puoi consultare gli stati, ma non comandare questo alloggio.",
   cibleInconnue: "Dotazione non dichiarata",
+  politiqueTitre: "Prezzo della proroga",
+  politiqueAide: "Quanto costa una notte AGGIUNTA a un soggiorno esistente. Questa impostazione non cambia il prezzo di una notte prenotata e non si applica mai retroattivamente.",
+  politiqueGrille: "Tariffa attuale",
+  politiquePleineNuit: "Notte intera, prezzo mostrato",
+  politiqueDegressif: "Prezzo decrescente",
+  politiqueRemise: "Sconto",
+  politiqueRemiseAide: "Una proroga non ripete né pulizia né arrivo: può costare meno di una prima notte. Limitato al 50 %.",
+  politiqueRemiseSansEffet: "Nessun effetto finché la politica non è « Prezzo decrescente ».",
+  enregistrer: "Salva",
 };
 
 const DE: TraductionsHa = {
@@ -325,6 +370,15 @@ const DE: TraductionsHa = {
   lectureSeuleAide:
     "Sie können Zustände sehen, diese Wohnung aber nicht steuern.",
   cibleInconnue: "Gerät nicht deklariert",
+  politiqueTitre: "Preis der Verlängerung",
+  politiqueAide: "Was eine ZUSÄTZLICHE Nacht zu einem bestehenden Aufenthalt kostet. Diese Einstellung ändert nicht den Preis einer gebuchten Nacht und gilt nie rückwirkend.",
+  politiqueGrille: "Aktuelle Preisliste",
+  politiquePleineNuit: "Volle Nacht, angezeigter Preis",
+  politiqueDegressif: "Degressiver Preis",
+  politiqueRemise: "Rabatt",
+  politiqueRemiseAide: "Eine Verlängerung wiederholt weder Reinigung noch Anreise: sie kann weniger kosten als eine erste Nacht. Auf 50 % begrenzt.",
+  politiqueRemiseSansEffet: "Ohne Wirkung, solange die Politik nicht „Degressiver Preis“ ist.",
+  enregistrer: "Speichern",
 };
 
 const DICTIONNAIRES: Record<Langue, TraductionsHa> = {

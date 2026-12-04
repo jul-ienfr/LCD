@@ -86,6 +86,39 @@ export function remiseBpDe(logement: LogementPourPrix | undefined): number {
 }
 
 /**
+ * Valide un choix saisi par un acteur, avant écriture.
+ *
+ * Une remise `null` signifie « défaut » : on ne stocke pas une valeur nulle
+ * qui rendrait le calcul ambigu. Un acteur peut régler la remise d'avance
+ * même en `grille_courante` — changer de politique ne doit pas lui faire
+ * ressaisir le nombre.
+ */
+export function validerPolitique(input: {
+  politique: string;
+  remiseBp: number | null;
+}): { politique: PolitiqueProlongation; remiseBp: number } {
+  if (
+    !(POLITIQUES_PROLONGATION as readonly string[]).includes(input.politique)
+  ) {
+    throw new ErreurMetier(
+      "POLITIQUE_INVALIDE",
+      `Politique de prolongation inconnue : ${input.politique}.`,
+    );
+  }
+  const remise = input.remiseBp ?? REMISE_BP_DEFAUT;
+  if (!Number.isInteger(remise) || remise < 0 || remise > REMISE_BP_MAX) {
+    throw new ErreurMetier(
+      "POLITIQUE_INVALIDE",
+      `Remise invalide : ${remise} (attendu 0..${REMISE_BP_MAX}).`,
+    );
+  }
+  return {
+    politique: input.politique as PolitiqueProlongation,
+    remiseBp: remise,
+  };
+}
+
+/**
  * Calcule le prix des nuits ajoutées.
  *
  * `prixGrille` associe une date (`AAAA-MM-JJ`) à son prix. Une date absente
@@ -149,46 +182,35 @@ export function calculerProlongation(input: {
     prixCentimes: prixDesDates[i]!,
   }));
 
-  switch (politique) {
-    case "grille_courante": {
-      const montant = prixDesDates.reduce((total, p) => total + p, 0);
-      return { politique, nuits: nuitsSupplementaires, montantAjouteCentimes: montant, detail };
-    }
-    case "pleine_nuit": {
-      // Prix MOYEN de la réservation : le modèle ne stocke qu'un montant
-      // total, pas le détail par nuit. L'écran doit l'annoncer ainsi.
-      const nuitsOrigine = nuitsEntre(reservation.debut, reservation.fin);
-      if (nuitsOrigine <= 0) {
-        throw new ErreurMetier(
-          "PROLONGATION_INVALIDE",
-          "Réservation d'origine sans nuit : prix moyen incalculable.",
-        );
-      }
-      const prixMoyen = Math.round(reservation.montantCentimes / nuitsOrigine);
-      return {
-        politique,
-        nuits: nuitsSupplementaires,
-        montantAjouteCentimes: prixMoyen * nuitsSupplementaires,
-        detail: dates.map((date) => ({ date, prixCentimes: prixMoyen })),
-      };
-    }
-    case "degressif": {
-      const remise = remiseBpDe(logement);
-      const facteur = (10_000 - remise) / 10_000;
-      const detailRemise = dates.map((date, i) => ({
-        date,
-        prixCentimes: Math.round(prixDesDates[i]! * facteur),
-      }));
-      const montant = detailRemise.reduce((total, d) => total + d.prixCentimes, 0);
-      return { politique, nuits: nuitsSupplementaires, montantAjouteCentimes: montant, detail: detailRemise };
-    }
-    default: {
-      // TypeScript sait que c'est exhaustif ; garde runtime pour un YAML
-      // modifié à la main.
+  if (politique === "grille_courante") {
+    const montant = prixDesDates.reduce((total, p) => total + p, 0);
+    return { politique, nuits: nuitsSupplementaires, montantAjouteCentimes: montant, detail };
+  }
+  if (politique === "pleine_nuit") {
+    // Prix MOYEN de la réservation : le modèle ne stocke qu'un montant
+    // total, pas le détail par nuit. L'écran doit l'annoncer ainsi.
+    const nuitsOrigine = nuitsEntre(reservation.debut, reservation.fin);
+    if (nuitsOrigine <= 0) {
       throw new ErreurMetier(
-        "POLITIQUE_INVALIDE",
-        `Politique de prolongation non implémentée : ${politique}.`,
+        "PROLONGATION_INVALIDE",
+        "Réservation d'origine sans nuit : prix moyen incalculable.",
       );
     }
+    const prixMoyen = Math.round(reservation.montantCentimes / nuitsOrigine);
+    return {
+      politique,
+      nuits: nuitsSupplementaires,
+      montantAjouteCentimes: prixMoyen * nuitsSupplementaires,
+      detail: dates.map((date) => ({ date, prixCentimes: prixMoyen })),
+    };
   }
+  // `politiqueDe` a déjà validé la valeur : il ne reste que « degressif ».
+  const remise = remiseBpDe(logement);
+  const facteur = (10_000 - remise) / 10_000;
+  const detailRemise = dates.map((date, i) => ({
+    date,
+    prixCentimes: Math.round(prixDesDates[i]! * facteur),
+  }));
+  const montant = detailRemise.reduce((total, d) => total + d.prixCentimes, 0);
+  return { politique, nuits: nuitsSupplementaires, montantAjouteCentimes: montant, detail: detailRemise };
 }
