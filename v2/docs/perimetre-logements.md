@@ -66,6 +66,7 @@ Règles fermes :
 | `/hote/recherche` | les onze tables de la recherche sont bornées au périmètre | — |
 | `/hote/annonce`, `/hote/phrases`, `/hote/onboarding`, `/hote/ha`, `/hote/import`, `/hote/messages`, `/hote/objets-trouves`, `/hote/sinistres`, `/hote/tranquillite`, `/hote/planning/canaux`, `/hote/planning/import`, `/hote/menage/photos-reference`, `/hote/menage/referentiel`, `/hote/etats-des-lieux`, `/hote/prix` | sélecteur de logement filtré | `gestion` exigée sur le logement visé |
 | `/hote/avis`, `/hote/demandes`, `/hote/promotions`, `/hote/tourisme` | enregistrements filtrés par logement | `gestion` sur le logement, ou portée `tenant` pour un objet commun |
+| `/api/exports/reservations`, `/api/exports/factur-x`, `/api/exports/proprio`, `/api/proprio/releve` | exports bornés au périmètre du compte connecté | — |
 
 Les blocages manuels (spec 008) suivent le même périmètre : un gestionnaire
 restreint ne pose ni ne retire un blocage hors de ses logements
@@ -99,10 +100,12 @@ ne supprime ni ne renomme aucune colonne.
 
 ## Limites connues
 
-- Les exports CSV du tenant et l’API partenaires restent à l’échelle du
-  tenant : une clé d’API appartient à l’espace, pas à un compte, et n’a donc
-  pas de périmètre utilisateur. Le filtrage y serait un autre chantier
-  (scopes de clé).
+- L’export de portabilité `/api/exports/tenant` reste complet : il est
+  réservé aux administrateurs et sert l’export RGPD de l’espace. Le borner
+  produirait un export incomplet.
+- L’API partenaires (`/api/v1/*`) reste à l’échelle du tenant : une clé
+  appartient à l’espace, pas à un compte, et n’a donc pas de périmètre
+  utilisateur. Le filtrage y serait un autre chantier (scopes de clé).
 - La modération d’un avis et la conversion d’une demande relisent la ligne
   avant d’écrire pour connaître son logement : deux lectures de plus par
   geste, volontairement.

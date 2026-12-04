@@ -1,7 +1,9 @@
 import { ajouterJours, joursDuMois, moisCourant, moisValide } from "@/domain/calendrier";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
+import { filtrerParLogement, filtrerParPerimetre } from "@/domain/perimetre";
 import { celluleCsv } from "@/lib/csv";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
 import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
@@ -26,16 +28,22 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 
   const tenantId = tenantIdDeSession(session!);
   const { zoneId } = await resoudreFiltreZone(url, tenantId);
-  const logements = await new DrizzleLogementRepository().listerParTenant(
-    tenantId,
-    zoneId,
+  // Un export porte les droits du compte qui le demande : un hôte restreint
+  // n'exporte que son parc, jamais les séjours du voisin.
+  const perimetre = await perimetreDeSession(session!, tenantId);
+  const logements = filtrerParPerimetre(
+    perimetre,
+    await new DrizzleLogementRepository().listerParTenant(tenantId, zoneId),
   );
   const parId = new Map(logements.map((logement) => [logement.id, logement]));
-  const reservations = await new DrizzleReservationRepository().listerParMois(
-    tenantId,
-    premier,
-    ajouterJours(dernier, 1),
-    zoneId,
+  const reservations = filtrerParLogement(
+    perimetre,
+    await new DrizzleReservationRepository().listerParMois(
+      tenantId,
+      premier,
+      ajouterJours(dernier, 1),
+      zoneId,
+    ),
   );
 
   const lignes = [

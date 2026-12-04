@@ -7,7 +7,9 @@ import { DrizzleFactureRepository } from "@/infrastructure/db/repositories/factu
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleParametresFiscauxRepository } from "@/infrastructure/db/repositories/parametres-fiscaux-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
+import { filtrerParLogement, filtrerParPerimetre } from "@/domain/perimetre";
 import { env } from "@/lib/env";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
 import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
@@ -33,11 +35,16 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 
   const tenantId = tenantIdDeSession(session!);
   const { zoneId } = await resoudreFiltreZone(url, tenantId);
-  const factures = await new DrizzleFactureRepository().listerParMois(
-    tenantId,
-    premier,
-    dernier,
-    zoneId,
+  // Archive Factur-X d'un compte restreint : ses seules factures.
+  const perimetre = await perimetreDeSession(session!, tenantId);
+  const factures = filtrerParLogement(
+    perimetre,
+    await new DrizzleFactureRepository().listerParMois(
+      tenantId,
+      premier,
+      dernier,
+      zoneId,
+    ),
   );
   const emises = factures.filter((facture) => facture.statut === "emise" || facture.statut === "payee");
   if (emises.length === 0) {
@@ -47,7 +54,10 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   const [tenant, fiscal, logements] = await Promise.all([
     new DrizzleTenantRepository().trouver(tenantId),
     new ObtenirParametresFiscaux(new DrizzleParametresFiscauxRepository()).executer(tenantId),
-    new DrizzleLogementRepository().listerParTenant(tenantId, zoneId),
+    filtrerParPerimetre(
+      perimetre,
+      await new DrizzleLogementRepository().listerParTenant(tenantId, zoneId),
+    ),
   ]);
   const adresseLogement = new Map(logements.map((logement) => [logement.id, logement.adresse]));
   const mediation = mentionMediation(
