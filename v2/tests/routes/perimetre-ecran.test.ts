@@ -55,6 +55,9 @@ vi.mock("@/infrastructure/db/repositories/logement-repository", () => ({
     async listerParTenant() {
       return [];
     }
+    async trouverParId(_tenantId: string, id: string) {
+      return id === "log-1" ? { id: "log-1", nom: "Villa", code: "V1" } : null;
+    }
   },
 }));
 
@@ -90,6 +93,7 @@ import { actions } from "@/routes/hote/perimetre/+page.server";
 
 const portee = actions.portee as NonNullable<typeof actions.portee>;
 const retirer = actions.retirer as NonNullable<typeof actions.retirer>;
+const attribuer = actions.attribuer as NonNullable<typeof actions.attribuer>;
 
 function requete(champs: Record<string, string>) {
   const donnees = new FormData();
@@ -128,6 +132,22 @@ describe("/hote/perimetre — portée d'un compte", () => {
       requete({ userId: "u-hote", portee: "totale" }) as never,
     )) as { status: number };
     expect(r.status).toBe(400);
+  });
+});
+
+describe("/hote/perimetre — attribution d'un droit", () => {
+  it("refuse un compte inconnu de cet espace", async () => {
+    const r = (await attribuer(
+      requete({ userId: "u-etranger", logementId: "log-1" }) as never,
+    )) as { status: number };
+    expect(r.status).toBe(404);
+  });
+
+  it("refuse un logement inconnu de cet espace", async () => {
+    const r = (await attribuer(
+      requete({ userId: "u-hote", logementId: "log-etranger" }) as never,
+    )) as { status: number };
+    expect(r.status).toBe(404);
   });
 });
 

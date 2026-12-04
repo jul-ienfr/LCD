@@ -129,6 +129,39 @@ function compteAdministrateur(role: string): boolean {
   return role === "admin" || role === "super_admin";
 }
 
+/**
+ * Vérifie qu'un compte et un logement appartiennent bien à l'espace avant
+ * d'écrire un rattachement. Les clés étrangères ne portent pas le tenant :
+ * un identifiant d'un autre espace posté à la main passerait la FK sans ce
+ * contrôle, et laisserait une ligne pointant hors de l'espace.
+ */
+async function ciblesDuTenant(
+  tenantId: string,
+  ids: { userId?: string; logementId?: string },
+): Promise<{ compteOk: boolean; logementOk: boolean }> {
+  const [compte, logement] = await Promise.all([
+    ids.userId
+      ? new DrizzleUserRepository().trouverParId(tenantId, ids.userId)
+      : Promise.resolve(null),
+    ids.logementId
+      ? new DrizzleLogementRepository().trouverParId(tenantId, ids.logementId)
+      : Promise.resolve(null),
+  ]);
+  return {
+    compteOk: ids.userId ? compte !== null : true,
+    logementOk: ids.logementId ? logement !== null : true,
+  };
+}
+
+async function groupeDuTenant(
+  tenantId: string,
+  groupeId: string,
+): Promise<boolean> {
+  return (await new DrizzlePerimetreRepository().listerGroupes(tenantId)).some(
+    (groupe) => groupe.id === groupeId,
+  );
+}
+
 export const actions = {
   portee: async (event) => {
     const session = requireRole(event, ["admin"]);
@@ -185,6 +218,11 @@ export const actions = {
 
     if (!niveauAccesValide(niveau)) {
       return fail(400, { message: "Niveau invalide." });
+    }
+    const cibles = await ciblesDuTenant(tenantId, { userId, logementId });
+    if (!cibles.compteOk) return fail(404, { message: "Compte introuvable." });
+    if (!cibles.logementOk) {
+      return fail(404, { message: "Logement introuvable." });
     }
 
     try {
@@ -384,6 +422,13 @@ export const actions = {
         retour: "/hote/perimetre",
         cible: `${groupeId}:${userId}`,
       });
+    } else {
+      if (!(await groupeDuTenant(tenantId, groupeId))) {
+        return fail(404, { message: "Groupe introuvable." });
+      }
+      if (!(await ciblesDuTenant(tenantId, { userId })).compteOk) {
+        return fail(404, { message: "Compte introuvable." });
+      }
     }
 
     try {
@@ -434,6 +479,13 @@ export const actions = {
         retour: "/hote/perimetre",
         cible: `${groupeId}:${logementId}`,
       });
+    } else {
+      if (!(await groupeDuTenant(tenantId, groupeId))) {
+        return fail(404, { message: "Groupe introuvable." });
+      }
+      if (!(await ciblesDuTenant(tenantId, { logementId })).logementOk) {
+        return fail(404, { message: "Logement introuvable." });
+      }
     }
 
     try {
