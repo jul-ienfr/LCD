@@ -75,6 +75,46 @@ function config(fetchImpl: typeof fetch) {
   };
 }
 
+describe("wifi Freebox : versions d'API", () => {
+  it("suit /api_version quand la box annonce une version plus ancienne", async () => {
+    const { fetchImpl, appels } = mock((appel) => {
+      if (appel.url.endsWith("/api_version")) {
+        return { corps: { api_version: "4.0", device_name: "Freebox" } };
+      }
+      if (appel.url.includes("/api/v4/login/") && !appel.url.endsWith("session/")) {
+        return { corps: { success: true, result: { challenge: DEFI } } };
+      }
+      if (appel.url.endsWith("/api/v4/login/session/")) {
+        return { corps: { success: true, result: { session_token: JETON } } };
+      }
+      if (appel.url.includes("/api/v4/wifi/custom_key/") && appel.methode === "POST") {
+        return {
+          corps: { success: true, result: { id: 7, key: "CleBox123456" } },
+        };
+      }
+      return { statut: 404, corps: { success: false, msg: "absent" } };
+    });
+    const box = creerWifiFreebox(config(fetchImpl));
+    expect(await box.estDisponible()).toBe(true);
+    expect(appels.some((appel) => appel.url.includes("/api/v4/login/"))).toBe(true);
+  });
+
+  it("respecte une version forcée sans interroger /api_version", async () => {
+    const { fetchImpl, appels } = mock((appel) => {
+      if (appel.url.includes("/api/v4/login/") && !appel.url.endsWith("session/")) {
+        return { corps: { success: true, result: { challenge: DEFI } } };
+      }
+      if (appel.url.endsWith("/api/v4/login/session/")) {
+        return { corps: { success: true, result: { session_token: JETON } } };
+      }
+      return { statut: 404, corps: { success: false, msg: "absent" } };
+    });
+    const box = creerWifiFreebox({ ...config(fetchImpl), apiVersion: "4" });
+    expect(await box.estDisponible()).toBe(true);
+    expect(appels.some((appel) => appel.url.endsWith("/api_version"))).toBe(false);
+  });
+});
+
 describe("wifi Freebox : disponibilité", () => {
   it("est indisponible sans appId ni appToken", async () => {
     const { fetchImpl, appels } = mock(routeurStandard());

@@ -26,8 +26,13 @@ import type {
 import { ErreurMetier } from "@/domain/erreurs";
 
 export interface ConfigFreebox extends ConfigBoxWifi {
-  /** Base API ; par défaut `{baseUrl}/api/v8`. */
+  /** Force une base API (ex. `http://box/api/v4`) ; sinon détection. */
   apiBase?: string;
+  /**
+   * Force la version majeure de l'API (ex. `"8"`, `"4"`). Par défaut la box
+   * est interrogée sur `/api_version`, puis v8 et v4 sont essayées.
+   */
+  apiVersion?: string;
   fetchImpl?: typeof fetch;
   /** Horloge injectable (tests). */
   maintenant?: () => Date;
@@ -75,9 +80,34 @@ export function creerWifiFreebox(
   config: ConfigFreebox,
 ): WifiInvitePort & WifiPrincipalPort {
   const fetchImpl = config.fetchImpl ?? fetch;
-  const apiBase = (
-    config.apiBase ?? `${config.baseUrl.replace(/\/+$/u, "")}/api/v8`
-  ).replace(/\/+$/u, "");
+  const racine = config.baseUrl.replace(/\/+$/u, "");
+  let apiBase = (config.apiBase ?? `${racine}/api/v8`).replace(/\/+$/u, "");
+
+  /**
+   * Les box Free exposent des versions d'API différentes (`/api_version`) :
+   * une box historique peut rester en v4 quand une récente sert v8. On
+   * interroge `/api_version`, puis on retombe sur v8 puis v4 si l'endpoint
+   * n'existe pas (très vieux firmware ou réponse filtrée).
+   */
+  async function basesCandidates(): Promise<string[]> {
+    if (config.apiBase) return [apiBase];
+    const versions: string[] = [];
+    if (config.apiVersion) versions.push(`v${config.apiVersion}`);
+    else {
+      try {
+        const reponse = await fetchImpl(`${racine}/api_version`, {
+          signal: AbortSignal.timeout(5_000),
+        });
+        const texte = await reponse.text();
+        const version = texte.match(/"api_version"\s*:\s*"(\d+)/u)?.[1];
+        if (version) versions.push(`v${version}`);
+      } catch {
+        // Endpoint absent ou box muette : on essaie les versions connues.
+      }
+    }
+    versions.push("v8", "v4");
+    return [...new Set(versions)].map((version) => `${racine}/api/${version}`);
+  }
 
   async function appeler<T>(
     chemin: string,
@@ -120,14 +150,34 @@ export function creerWifiFreebox(
         "App Freebox non configurée (appId/appToken absents).",
       );
     }
-    const login = await appeler<{ challenge: string }>("login/");
-    const motDePasse = await hmacSha1Hex(config.appToken, login.challenge);
-    const resultat = await appeler<{ session_token: string }>("login/session/", {
-      method: "POST",
-      body: JSON.stringify({ app_id: config.appId, password: motDePasse }),
-    });
-    jetonSession = resultat.session_token;
-    return jetonSession;
+    let derniere: unknown = null;
+    for (const base of await basesCandidates()) {
+      apiBase = base;
+      try {
+        const login = await appeler<{ challenge: string }>("login/");
+        const motDePasse = await hmacSha1Hex(config.appToken, login.challenge);
+        const resultat = await appeler<{ session_token: string }>(
+          "login/session/",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              app_id: config.appId,
+              password: motDePasse,
+            }),
+          },
+        );
+        jetonSession = resultat.session_token;
+        return jetonSession;
+      } catch (erreur) {
+        derniere = erreur;
+      }
+    }
+    throw derniere instanceof ErreurMetier
+      ? derniere
+      : new ErreurMetier(
+          "WIFI_BOX_INDISPONIBLE",
+          "Aucune version d’API Freebox n’a répondu.",
+        );
   }
 
   /**

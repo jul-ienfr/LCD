@@ -46,6 +46,7 @@ Variable `WIFI_BOX_CONFIG`, JSON indexé par logement :
     "baseUrl": "http://192.168.1.1",
     "adminUser": "admin",
     "adminPassword": "…",
+    "variante": "auto",
     "ssidInvite": "LCD-Guest-log3"
   },
   "log4": {
@@ -62,8 +63,15 @@ Variable `WIFI_BOX_CONFIG`, JSON indexé par logement :
 1. Freebox OS → Paramètres → Gestion des applications → Nouvelle application.
 2. Autoriser l'accès WiFi ; récupérer `app_id` et `app_token`.
 3. Renseigner `appId`, `appToken`, `baseUrl`, `ssidInvite`.
+4. Version d'API : l'adapter lit `/api_version` et utilise
+   `/api/v{version}` ; à défaut il essaie v8 puis v4. `apiVersion` force la
+   version majeure, `apiBase` force l'URL complète.
 
 ### Livebox
+
+Toutes les Livebox connues (3 à 6) parlent le JSON-RPC `sah` sur `/ws` ; ce
+sont les noms de services et d'interfaces qui varient, et l'adapter les
+découvre à l'exécution (`NeMo.Intf.guest`, puis noms connus `vap*guest*`).
 
 1. Définir un mot de passe d'administration dans l'interface de la box.
    **Changer le mot de passe d'usine** (les 8 premiers caractères de la clé
@@ -72,20 +80,30 @@ Variable `WIFI_BOX_CONFIG`, JSON indexé par logement :
 
 ### SFR
 
-1. Activer l'accès à distance/local de l'interface et définir le mot de passe
-   d'administration (`admin` par défaut).
-2. Renseigner `baseUrl` (IP de la box), `adminUser`, `adminPassword`,
-   `ssidInvite`.
-3. L'adapter parle l'API **neufbox** en XML (`/api/1.0/`) : `auth.getToken`
-   puis `guest.setSsid`, `guest.setWpakey`, `guest.enable`.
-   Référence de protocole : [sprat/neufbox-client](https://github.com/sprat/neufbox-client)
-   (MIT) et [hacf-fr/sfrbox-api](https://github.com/hacf-fr/sfrbox-api) (MIT).
-4. Les firmwares récents qui ne servent que des formulaires HTML
-   (`NB6VAC`, cf. [sfr-box-toolkit](https://github.com/Charles-HL/sfr-box-toolkit))
-   ne répondent pas à `auth.getToken` : `estDisponible()` rend false et la
-   clé manuelle est conservée.
+Deux variantes de firmware, détectées automatiquement (`variante: "auto"`,
+défaut) ou forcées (`"neufbox"` / `"nb6vac"`) :
+
+1. **neufbox** (NB4/NB6 ADSL et une partie des NB6VAC) : API XML
+   `/api/1.0/`, `auth.getToken` puis `guest.setSsid`, `guest.setWpakey`,
+   `guest.enable`. Références : [sprat/neufbox-client](https://github.com/sprat/neufbox-client)
+   (MIT), [hacf-fr/sfrbox-api](https://github.com/hacf-fr/sfrbox-api) (MIT).
+2. **NB6VAC** (SFR Box 7 fibre, firmwares récents) : pas d'API JSON, que des
+   formulaires HTML. Authentification par challenge (`POST /login`
+   `action=challenge`, puis `method=passwd` avec le même hash HMAC), puis
+   soumission de `/wifi/config` (`form_access_point_config`, champs `guest_*`)
+   et `/wifi/security` (`form_wlan_guest_encryption`, `wlan_guest_wpakey`).
+   Référence : [sfr-box-toolkit](https://github.com/Charles-HL/sfr-box-toolkit).
+
+Renseigner `baseUrl` (IP de la box), `adminUser`, `adminPassword`,
+`ssidInvite`. En mode `auto`, l'API neufbox est essayée d'abord ; si la box
+répond du HTML ou refuse, l'adapter bascule sur les formulaires. Si un
+firmware change encore les identifiants de formulaire, l'adapter se déclare
+indisponible et la clé manuelle est conservée.
 
 ### Bbox (Bouygues Telecom)
+
+Une seule famille d'API connue (`/api/v1`, du F@st 5330b aux Bbox récentes) :
+pas de variante à choisir aujourd'hui.
 
 1. Définir le mot de passe d'administration de la Bbox.
 2. Renseigner `baseUrl` (`https://mabbox.bytel.fr` ou l'IP locale),
@@ -165,9 +183,12 @@ clé et de ne pas recréer une clé encore valable.
 - Réseau principal Livebox : le SSID est envoyé avec la sécurité dans
   `setWLANConfig` ; certains firmwares peuvent l'ignorer (la clé, elle, est
   bien appliquée).
-- SFR : l'API neufbox n'est pas garantie sur les firmwares récents
-  (NB6VAC servi en formulaires HTML) ; l'adapter ne tente pas le remplissage
-  de formulaires, il se déclare indisponible et le repli manuel s'applique.
+- SFR : deux variantes couvertes (neufbox et NB6VAC), mais les identifiants
+  de formulaire NB6VAC peuvent changer avec un firmware ; en cas d'échec,
+  l'adapter se déclare indisponible et le repli manuel s'applique.
+- Freebox : la version d'API est détectée, mais `wifi/custom_key` et
+  `wifi/bss` restent à confirmer sur v4 réelle (le code suit le protocole
+  commun ; l'unité de `duration` est supposée en secondes).
 - Bbox : l'API v1 est non officielle et peut changer avec un firmware ; le
   login est rate-limité (429) et l'adapter ne réessaie pas.
 - SFR et Bbox n'ont pas d'expiration native : `expireLe` est une donnée LCD,
