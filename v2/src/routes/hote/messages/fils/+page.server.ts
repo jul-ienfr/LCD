@@ -6,7 +6,7 @@ import { DrizzleFilsVoyageurRepository } from "@/infrastructure/db/repositories/
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsFils } from "@/lib/i18n-fils";
-import { filtrerParPerimetre } from "@/domain/perimetre";
+import { exigerGestionLogement, exigerPorteeTenant, filtrerParPerimetre } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
@@ -22,6 +22,21 @@ const OK: Record<string, string> = {
   statut: "statutMisAJour",
   optout: "optoutFait",
 };
+
+/**
+ * Un fil sans logement est commun à l'espace : seul un compte qui gère tout
+ * le parc peut le modifier. Un fil rattaché exige la gestion de son logement.
+ */
+function exigerPerimetreFil(
+  perimetre: import("@/domain/perimetre").PerimetreLogements,
+  logementId: string | null,
+): void {
+  if (logementId) {
+    exigerGestionLogement(perimetre, logementId);
+  } else {
+    exigerPorteeTenant(perimetre);
+  }
+}
 
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote", "operateur"]);
@@ -47,14 +62,18 @@ export const load: PageServerLoad = async (event) => {
     ),
   ]);
 
+  const ids = new Set(logements.map((l) => l.id));
+  const filsVisibles = fils.filter(
+    (fil) => fil.logementId !== null && ids.has(fil.logementId),
+  );
   const nomsLogements = new Map(logements.map((l) => [l.id, l.nom]));
   // FR-027 : résumé agrégé en une requête au lieu d'un `listerMessages` par fil.
   const resumes = await depot.resumerMessagesParFils(
     tenantId,
-    fils.map((fil) => fil.id),
+    filsVisibles.map((fil) => fil.id),
   );
   const lignes = [];
-  for (const fil of fils) {
+  for (const fil of filsVisibles) {
     const resume = resumes.get(fil.id);
     const dernier = resume?.dernier ?? null;
     lignes.push({
@@ -93,7 +112,15 @@ export const actions: Actions = {
     const filId = texte(donnees, "filId");
     const assigneA = texte(donnees, "assigneA");
     try {
-      const fil = await new DrizzleFilsVoyageurRepository().mettreAJour(
+      // Modifier un fil est une écriture : le logement du fil doit être dans
+      // le périmètre (ou le fil commun à un compte qui gère tout le parc).
+      const depotFils = new DrizzleFilsVoyageurRepository();
+      const existant = await depotFils.trouverParId(tenantId, filId);
+      if (!existant) {
+        return echecSaisie(donnees, "Fil introuvable.");
+      }
+      exigerPerimetreFil(await perimetreDeSession(session, tenantId), existant.logementId);
+      const fil = await depotFils.mettreAJour(
         tenantId,
         filId,
         { assigneA: assigneA || null },
@@ -127,7 +154,13 @@ export const actions: Actions = {
     if (!statutFilValide(statut)) {
       return echecSaisie(donnees, "Statut inconnu.");
     }
-    const fil = await new DrizzleFilsVoyageurRepository().mettreAJour(tenantId, filId, {
+    const depotFils = new DrizzleFilsVoyageurRepository();
+    const existant = await depotFils.trouverParId(tenantId, filId);
+    if (!existant) {
+      return echecSaisie(donnees, "Fil introuvable.");
+    }
+    exigerPerimetreFil(await perimetreDeSession(session, tenantId), existant.logementId);
+    const fil = await depotFils.mettreAJour(tenantId, filId, {
       statut: statut as StatutFil,
     });
     if (!fil) {
@@ -156,6 +189,7 @@ export const actions: Actions = {
     if (!fil) {
       return echecSaisie(donnees, "Fil introuvable.");
     }
+    exigerPerimetreFil(await perimetreDeSession(session, tenantId), fil.logementId);
     await depot.mettreAJour(tenantId, filId, {
       consentements: appliquerOptout(fil.consentements, canal),
     });

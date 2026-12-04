@@ -13,6 +13,7 @@ import {
   type StatutCaution,
 } from "@/domain/caution";
 import { ErreurMetier } from "@/domain/erreurs";
+import { filtrerParLogement } from "@/domain/perimetre";
 import {
   SEUIL_VALIDATION_CAUTION_CENTIMES,
   validationRequise,
@@ -24,6 +25,7 @@ import { DrizzleValidationSensibleRepository } from "@/infrastructure/db/reposit
 import { auditLogs } from "@/infrastructure/db/schema";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { logErreur } from "@/lib/logger";
+import { perimetreDeSession } from "@/lib/server/perimetre";
 import {
   estSuperAdmin,
   requireRole,
@@ -51,7 +53,8 @@ export const load: PageServerLoad = async (event) => {
   const premier = jours[0]!;
   const dernier = jours[jours.length - 1]!;
 
-  const [reservations, toutesCautions] = await Promise.all([
+  const perimetre = await perimetreDeSession(session, tenantId);
+  const [reservationsBrutes, toutesCautionsBrutes] = await Promise.all([
     new DrizzleReservationRepository().listerParMois(
       tenantId,
       premier,
@@ -59,6 +62,15 @@ export const load: PageServerLoad = async (event) => {
     ),
     new DrizzleCautionRepository().listerParTenant(tenantId),
   ]);
+  // Une caution suit sa réservation, donc son logement : un compte restreint
+  // ne voit que les cautions de son parc.
+  const reservations = filtrerParLogement(perimetre, reservationsBrutes);
+  const idsReservations = new Set(reservations.map((r) => r.id));
+  const toutesCautions = perimetre.toutLeTenant
+    ? toutesCautionsBrutes
+    : toutesCautionsBrutes.filter((caution) =>
+        idsReservations.has(caution.reservationId),
+      );
   const peutValider =
     ["admin", "comptable"].includes(session.user.role ?? "") ||
     estSuperAdmin(session);

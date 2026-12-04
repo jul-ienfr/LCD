@@ -12,7 +12,11 @@ import { DrizzleFilsInternesRepository } from "@/infrastructure/db/repositories/
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsCommunication } from "@/lib/i18n-communication";
-import { filtrerParPerimetre } from "@/domain/perimetre";
+import {
+  exigerGestionLogement,
+  exigerPorteeTenant,
+  filtrerParPerimetre,
+} from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
@@ -25,18 +29,26 @@ export const load: PageServerLoad = async (event) => {
   const canalDemande = event.url.searchParams.get("canal") ?? "";
   const canal = canalFilValide(canalDemande) ? canalDemande : undefined;
   const repo = new DrizzleFilsInternesRepository();
+  const perimetre = await perimetreDeSession(session, tenantId);
   const [fils, logements] = await Promise.all([
     repo.lister(tenantId, canal),
     filtrerParPerimetre(
-      await perimetreDeSession(session, tenantId),
+      perimetre,
       await new DrizzleLogementRepository().listerParTenant(tenantId),
     ),
   ]);
 
+  const ids = new Set(logements.map((logement) => logement.id));
+  const filsVisibles = perimetre.toutLeTenant
+    ? fils
+    : fils.filter(
+        (fil) => fil.logementId !== null && ids.has(fil.logementId),
+      );
+
   return {
     t: traductionsCommunication(langueRequete(event)),
     langue: langueRequete(event),
-    fils: fils.map((fil) => ({
+    fils: filsVisibles.map((fil) => ({
       ...fil,
       canalLibelle: LIBELLES_CANAL_FIL[fil.canal],
     })),
@@ -60,12 +72,23 @@ export const actions = {
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
     try {
+      // Un fil rattaché à un logement exige le droit de le gérer ; un fil
+      // commun à l'espace reste réservé aux comptes qui gèrent tout le parc.
+      const logementCible = String(donnees.get("logementId") ?? "") || null;
+      if (logementCible) {
+        exigerGestionLogement(
+          await perimetreDeSession(session, tenantId),
+          logementCible,
+        );
+      } else {
+        exigerPorteeTenant(await perimetreDeSession(session, tenantId));
+      }
       const fil = await new GererFilsInternes(
         new DrizzleFilsInternesRepository(),
         new DrizzleLogementRepository(),
       ).creer({
         tenantId,
-        logementId: String(donnees.get("logementId") ?? "") || null,
+        logementId: logementCible,
         canal: String(donnees.get("canal") ?? ""),
         sujet: String(donnees.get("sujet") ?? ""),
         auteurEmail: session.user.email ?? "inconnu",

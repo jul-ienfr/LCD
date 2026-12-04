@@ -14,7 +14,7 @@ import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleAvisVoyageurRepository } from "@/infrastructure/db/repositories/avis-voyageur-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
-import { filtrerParPerimetre } from "@/domain/perimetre";
+import { exigerGestionLogement, filtrerParPerimetre } from "@/domain/perimetre";
 import { logErreur } from "@/lib/logger";
 import { echecSaisie } from "@/lib/server/saisie";
 import { perimetreDeSession } from "@/lib/server/perimetre";
@@ -50,13 +50,15 @@ export const load: PageServerLoad = async (event) => {
       await new DrizzleLogementRepository().listerParTenant(tenantId),
     ),
   ]);
+  const ids = new Set(logements.map((logement) => logement.id));
+  const avisVisibles = avis.filter((entree) => ids.has(entree.logementId));
   const noms = new Map(logements.map((logement) => [logement.id, logement.nom]));
 
   return {
     statut: statut ?? "",
     statuts: STATUTS_FILTRE,
     libellesStatut: LIBELLES_STATUT,
-    avis: avis.map((entree) => ({
+    avis: avisVisibles.map((entree) => ({
       id: entree.id,
       ref: entree.ref,
       logement: noms.get(entree.logementId) ?? "Logement",
@@ -92,8 +94,17 @@ export const actions: Actions = {
     }
 
     try {
+      // Modérer est une écriture : relire l'avis pour connaître son logement
+      // et refuser hors périmètre avant toute mutation.
+      const depot = new DrizzleAvisVoyageurRepository();
+      const existant = await depot.trouverParId(tenantId, id);
+      if (!existant) return echecSaisie(donnees, "introuvable");
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        existant.logementId ?? "",
+      );
       const avis = await new ModererAvisVoyageur(
-        new DrizzleAvisVoyageurRepository(),
+        depot,
       ).executer({
         tenantId,
         avisId: id,

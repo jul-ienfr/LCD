@@ -107,14 +107,47 @@ export const load: PageServerLoad = async (event) => {
 
   /* --- Sources d'action : disponibles côté serveur, aucun chiffre inventé --- */
 
-  const [facturesEnRetard, echeancesEnRetard] = await Promise.all([
+  const idsLogements = new Set(logements.map((logement) => logement.id));
+  const [facturesEnRetardBrutes, echeancesEnRetardBrutes] = await Promise.all([
     new DrizzleFactureRepository().listerAEcheance(tenantId, aujourdHui),
     new DrizzleEcheancesPaiementRepository().listerEnRetard(tenantId, aujourdHui),
   ]);
-
-  const incidents = (await new DrizzleTicketRepository().lister(tenantId)).filter(
-    (ticket) => ticket.statut === "ouvert" || ticket.statut === "en_cours",
+  // Compteurs du tableau de bord : eux aussi bornés au périmètre. Un hôte
+  // restreint ne doit pas lire « 12 impayés » pour un parc qu'il ne voit pas.
+  const facturesEnRetard = filtrerParLogement(
+    perimetre,
+    facturesEnRetardBrutes,
   );
+  // Une échéance ne porte pas le logement : on relit ses réservations, y
+  // compris hors du mois affiché.
+  const reservationsEcheances = perimetre.toutLeTenant
+    ? []
+    : await new DrizzleReservationRepository().listerParIds(
+        tenantId,
+        echeancesEnRetardBrutes.map((echeance) => echeance.reservationId),
+      );
+  const logementParReservation = new Map(
+    reservationsEcheances.map((reservation) => [
+      reservation.id,
+      reservation.logementId,
+    ]),
+  );
+  const echeancesEnRetard = perimetre.toutLeTenant
+    ? echeancesEnRetardBrutes
+    : echeancesEnRetardBrutes.filter((echeance) => {
+        const logementId = logementParReservation.get(echeance.reservationId);
+        return logementId !== undefined && idsLogements.has(logementId);
+      });
+
+  const incidents = (await new DrizzleTicketRepository().lister(tenantId))
+    .filter(
+      (ticket) => ticket.statut === "ouvert" || ticket.statut === "en_cours",
+    )
+    .filter(
+      (ticket) =>
+        perimetre.toutLeTenant ||
+        (ticket.logementId !== null && idsLogements.has(ticket.logementId)),
+    );
   const incidentsUrgents = incidents.filter(
     (ticket) => ticket.priorite === "urgente" || ticket.priorite === "haute",
   );
@@ -122,7 +155,13 @@ export const load: PageServerLoad = async (event) => {
   const depotFils = new DrizzleFilsVoyageurRepository();
   const filsOuverts = (
     await depotFils.listerParTenant(tenantId, { statut: "ouvert" })
-  ).slice(0, LIMITE_FILS_ANALYSES);
+  )
+    .filter(
+      (fil) =>
+        perimetre.toutLeTenant ||
+        (fil.logementId !== null && idsLogements.has(fil.logementId)),
+    )
+    .slice(0, LIMITE_FILS_ANALYSES);
   // FR-027 : résumé agrégé en une requête au lieu d'un `listerMessages` par fil.
   const resumesFils = await depotFils.resumerMessagesParFils(
     tenantId,
