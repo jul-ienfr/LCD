@@ -125,7 +125,7 @@
         </label>
       </fieldset>
 
-      {#if form?.message}
+      {#if form?.message && form.action === "guide"}
         <p
           class={form.ok ? "ui-alerte ui-alerte--ok" : "ui-alerte ui-alerte--danger"}
           role={form.ok ? "status" : "alert"}
@@ -138,6 +138,94 @@
         {t.gEnregistrer}
       </button>
     </form>
+  </section>
+
+  <section class="ui-carte space-y-4">
+    <div>
+      <h2 class="text-lg font-semibold">{t.gWifiRotationTitre}</h2>
+      <p class="mt-1 text-sm text-encre-douce">{t.gWifiRotationAide}</p>
+    </div>
+    <form method="POST" action="?/rotationWifi" class="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="logementId" value={data.logement.id} />
+      <label class="ui-champ-groupe">
+        <span class="ui-label">{t.gWifiRotationDepart}</span>
+        <input
+          class="ui-champ"
+          type="date"
+          name="depart"
+          value={data.departDefaut}
+        />
+      </label>
+      <button class="ui-bouton ui-bouton--secondaire" type="submit">
+        {t.gWifiRotationBouton}
+      </button>
+    </form>
+    {#if form?.message && form.action === "wifi"}
+      <p
+        class={form.ok ? "ui-alerte ui-alerte--ok" : "ui-alerte ui-alerte--danger"}
+        role={form.ok ? "status" : "alert"}
+      >
+        {form.message}
+      </p>
+    {/if}
+  </section>
+
+  <section class="ui-carte space-y-4">
+    <div>
+      <h2 class="text-lg font-semibold">{t.gWifiPrincipalTitre}</h2>
+      <p class="mt-1 text-sm text-encre-douce">{t.gWifiPrincipalAide}</p>
+    </div>
+    <form method="POST" action="?/wifiPrincipal" class="space-y-3">
+      <input type="hidden" name="logementId" value={data.logement.id} />
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="ui-champ-groupe">
+          <span class="ui-label">{t.gWifiReseau}</span>
+          <input
+            class="ui-champ"
+            name="wifiPrincipalSsid"
+            maxlength="32"
+            value={data.logement.wifiPrincipalSsid}
+          />
+        </label>
+        <label class="ui-champ-groupe">
+          <span class="ui-label">{t.gWifiMdp}</span>
+          <input
+            class="ui-champ"
+            name="wifiPrincipalPassword"
+            minlength="8"
+            maxlength="63"
+            value={data.logement.wifiPrincipalPassword}
+          />
+        </label>
+      </div>
+      <p class="text-xs text-encre-faine">{t.gWifiPrincipalAvertissement}</p>
+      <div class="flex flex-wrap gap-3">
+        <button
+          class="ui-bouton ui-bouton--secondaire"
+          type="submit"
+          name="cible"
+          value="lcd"
+        >
+          {t.gWifiPrincipalEnregistrer}
+        </button>
+        <button
+          class="ui-bouton ui-bouton--primaire"
+          type="submit"
+          name="cible"
+          value="box"
+        >
+          {t.gWifiPrincipalChanger}
+        </button>
+      </div>
+    </form>
+    {#if form?.message && form.action === "wifiPrincipal"}
+      <p
+        class={form.ok ? "ui-alerte ui-alerte--ok" : "ui-alerte ui-alerte--danger"}
+        role={form.ok ? "status" : "alert"}
+      >
+        {form.message}
+      </p>
+    {/if}
   </section>
 
   <section class="ui-carte">

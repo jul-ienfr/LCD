@@ -83,6 +83,43 @@ export class LogementRepositoryMemoire implements LogementRepository {
     return logement;
   }
 
+  async mettreAJourWifiInvite(
+    tenantId: string,
+    id: string,
+    data: {
+      ssid: string;
+      cle: string;
+      externalId: string | null;
+      expireLe: Date | null;
+    },
+  ): Promise<Logement | null> {
+    const logement = await this.trouverParId(tenantId, id);
+    if (!logement) return null;
+    Object.assign(logement, {
+      wifiSsid: data.ssid,
+      wifiPassword: data.cle,
+      wifiInviteExternalId: data.externalId ?? undefined,
+      wifiInviteExpireLe: data.expireLe ?? undefined,
+      updatedAt: new Date(),
+    });
+    return logement;
+  }
+
+  async mettreAJourWifiPrincipal(
+    tenantId: string,
+    id: string,
+    data: { ssid: string; password: string },
+  ): Promise<Logement | null> {
+    const logement = await this.trouverParId(tenantId, id);
+    if (!logement) return null;
+    Object.assign(logement, {
+      wifiPrincipalSsid: data.ssid,
+      wifiPrincipalPassword: data.password,
+      updatedAt: new Date(),
+    });
+    return logement;
+  }
+
   async definirCopro(
     tenantId: string,
     id: string,

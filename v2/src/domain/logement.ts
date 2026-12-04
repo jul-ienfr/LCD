@@ -23,6 +23,12 @@ export interface Logement {
   checkinInstructions?: string;
   wifiSsid?: string;
   wifiPassword?: string;
+  /** Clé WiFi invité posée sur la box : identifiant et expiration connus. */
+  wifiInviteExternalId?: string;
+  wifiInviteExpireLe?: Date;
+  /** Réseau principal de la box (propriétaire), pour la gestion et le staff. */
+  wifiPrincipalSsid?: string;
+  wifiPrincipalPassword?: string;
   regles?: string;
   urgenceTel?: string;
   guideTexte?: string;

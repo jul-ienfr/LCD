@@ -29,6 +29,20 @@ export interface GuideLogementData {
   guidePartenaireUrl: string | null;
 }
 
+/** Clé WiFi invité posée sur la box, à persister avec son suivi. */
+export interface WifiInviteLogementData {
+  ssid: string;
+  cle: string;
+  externalId: string | null;
+  expireLe: Date | null;
+}
+
+/** Réseau principal de la box (propriétaire), stocké par logement. */
+export interface WifiPrincipalLogementData {
+  ssid: string;
+  password: string;
+}
+
 export interface LogementRepository {
   creer(data: CreerLogementData): Promise<Logement>;
   listerParTenant(tenantId: TenantId, zoneId?: string): Promise<Logement[]>;
@@ -38,6 +52,18 @@ export interface LogementRepository {
     tenantId: TenantId,
     id: string,
     data: GuideLogementData,
+  ): Promise<Logement | null>;
+  /** Enregistre une clé WiFi invité et son suivi (identifiant, expiration). */
+  mettreAJourWifiInvite(
+    tenantId: TenantId,
+    id: string,
+    data: WifiInviteLogementData,
+  ): Promise<Logement | null>;
+  /** Enregistre le SSID et la clé du réseau principal de la box. */
+  mettreAJourWifiPrincipal(
+    tenantId: TenantId,
+    id: string,
+    data: WifiPrincipalLogementData,
   ): Promise<Logement | null>;
   definirCopro(
     tenantId: TenantId,

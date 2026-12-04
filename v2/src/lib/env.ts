@@ -343,6 +343,12 @@ const schema = z.object({
   // Connecteurs runtime box (Home Assistant / Moli / générique).
   BOX_RUNTIME_CONFIG: z.string().optional(),
 
+  // Wi-Fi invité des box opérateur (Freebox, Livebox) : JSON indexé par
+  // logement. Cette variable contient des secrets (appToken Freebox, mot de
+  // passe admin Livebox) : jamais en base, jamais commitée. Sans entrée, le
+  // guide conserve la clé saisie à la main et l'arrivée n'est pas bloquée.
+  WIFI_BOX_CONFIG: z.string().optional(),
+
   // Observabilité (facultatif).
   SENTRY_DSN: z.string().optional(),
   SENTRY_ENVIRONMENT: z.string().optional(),

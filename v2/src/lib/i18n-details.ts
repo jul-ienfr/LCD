@@ -17,6 +17,11 @@ export interface TraductionsDetails {
   gTitrePage: (nom: string) => string; gSurtitre: (code: string) => string; gTitre: (nom: string) => string;
   gDescription: string; gRetour: string; gCheckin: string; gUrgence: string; gWifiReseau: string;
   gWifiMdp: string; gConsignes: string; gRegles: string; gGuide: string; gEnregistrer: string;
+  gWifiRotationTitre: string; gWifiRotationAide: string;
+  gWifiRotationDepart: string; gWifiRotationBouton: string;
+  gWifiPrincipalTitre: string; gWifiPrincipalAide: string;
+  gWifiPrincipalAvertissement: string; gWifiPrincipalEnregistrer: string;
+  gWifiPrincipalChanger: string;
   gCalTitre: string; gCalDescription: string; gTelecharger: string; gVoirPlanning: string;
   gCalAide: string; gDash: string;
   cTitrePage: (nom: string) => string; cSurtitre: string; cTitre: string; cDescription: (nom: string, code: string) => string;
@@ -58,6 +63,18 @@ const FR: TraductionsDetails = {
   gCheckin: "Heure de check-in", gUrgence: "Téléphone d’urgence", gWifiReseau: "WiFi — réseau",
   gWifiMdp: "WiFi — mot de passe", gConsignes: "Consignes d’arrivée", gRegles: "Règles du logement",
   gGuide: "Guide / bonnes adresses", gEnregistrer: "Enregistrer le guide",
+  gWifiRotationTitre: "Clé WiFi du séjour",
+  gWifiRotationAide:
+    "Génère une nouvelle clé sur la box à la date de fin de séjour, puis l’enregistre dans le guide. Sans box configurée, la clé actuelle est conservée.",
+  gWifiRotationDepart: "Fin de séjour",
+  gWifiRotationBouton: "Tourner la clé maintenant",
+  gWifiPrincipalTitre: "Wi‑Fi principal de la box",
+  gWifiPrincipalAide:
+    "Réseau du propriétaire, distinct de l’invité. Enregistré dans LCD ; peut aussi être changé directement sur la box (les appareils du propriétaire devront se reconnecter).",
+  gWifiPrincipalAvertissement:
+    "Changer sur la box déconnecte les appareils du propriétaire. Si la box refuse, LCD n’est pas modifié.",
+  gWifiPrincipalEnregistrer: "Enregistrer dans LCD",
+  gWifiPrincipalChanger: "Changer sur la box",
   gCalTitre: "Abonnement calendrier",
   gCalDescription: "Ajoutez cette URL dans Google Calendar, Apple Calendar ou Outlook pour suivre les réservations et blocages de ce logement. Le flux ne contient ni nom de client ni montant.",
   gTelecharger: "Télécharger l’ICS", gVoirPlanning: "Voir le planning",
@@ -113,6 +130,18 @@ const EN: TraductionsDetails = {
   gCheckin: "Check-in time", gUrgence: "Emergency phone", gWifiReseau: "WiFi — network",
   gWifiMdp: "WiFi — password", gConsignes: "Arrival instructions", gRegles: "Property rules",
   gGuide: "Guide / recommendations", gEnregistrer: "Save guide",
+  gWifiRotationTitre: "Stay WiFi key",
+  gWifiRotationAide:
+    "Creates a new key on the box for the checkout date, then saves it to the guide. Without a configured box, the current key is kept.",
+  gWifiRotationDepart: "Checkout date",
+  gWifiRotationBouton: "Rotate key now",
+  gWifiPrincipalTitre: "Box main WiFi",
+  gWifiPrincipalAide:
+    "Owner’s network, separate from the guest one. Stored in LCD; can also be changed directly on the box (owner devices will need to reconnect).",
+  gWifiPrincipalAvertissement:
+    "Changing on the box disconnects the owner’s devices. If the box refuses, LCD is not modified.",
+  gWifiPrincipalEnregistrer: "Save to LCD",
+  gWifiPrincipalChanger: "Change on the box",
   gCalTitre: "Calendar subscription",
   gCalDescription: "Add this URL to Google Calendar, Apple Calendar or Outlook to follow this property’s bookings and blocks. The feed contains no guest name or amount.",
   gTelecharger: "Download the ICS", gVoirPlanning: "View planning",
@@ -168,6 +197,18 @@ const ES: TraductionsDetails = {
   gCheckin: "Hora de check-in", gUrgence: "Teléfono de urgencia", gWifiReseau: "WiFi — red",
   gWifiMdp: "WiFi — contraseña", gConsignes: "Instrucciones de llegada", gRegles: "Normas del alojamiento",
   gGuide: "Guía / recomendaciones", gEnregistrer: "Guardar la guía",
+  gWifiRotationTitre: "Clave WiFi de la estancia",
+  gWifiRotationAide:
+    "Genera una nueva clave en el router para la fecha de salida y la guarda en la guía. Sin router configurado, se conserva la clave actual.",
+  gWifiRotationDepart: "Fin de la estancia",
+  gWifiRotationBouton: "Rotar la clave ahora",
+  gWifiPrincipalTitre: "WiFi principal del router",
+  gWifiPrincipalAide:
+    "Red del propietario, distinta de la de invitados. Se guarda en LCD; también puede cambiarse en el router (los dispositivos del propietario deberán reconectarse).",
+  gWifiPrincipalAvertissement:
+    "Cambiar en el router desconecta los dispositivos del propietario. Si el router lo rechaza, LCD no se modifica.",
+  gWifiPrincipalEnregistrer: "Guardar en LCD",
+  gWifiPrincipalChanger: "Cambiar en el router",
   gCalTitre: "Suscripción al calendario",
   gCalDescription: "Añada esta URL a Google Calendar, Apple Calendar u Outlook para seguir las reservas y bloqueos de este alojamiento. El flujo no contiene nombre de cliente ni importe.",
   gTelecharger: "Descargar el ICS", gVoirPlanning: "Ver la planificación",
@@ -223,6 +264,18 @@ const IT: TraductionsDetails = {
   gCheckin: "Ora di check-in", gUrgence: "Telefono di emergenza", gWifiReseau: "WiFi — rete",
   gWifiMdp: "WiFi — password", gConsignes: "Istruzioni di arrivo", gRegles: "Regole dell’alloggio",
   gGuide: "Guida / consigli", gEnregistrer: "Salva la guida",
+  gWifiRotationTitre: "Chiave WiFi del soggiorno",
+  gWifiRotationAide:
+    "Genera una nuova chiave sul router per la data di fine soggiorno e la salva nella guida. Senza router configurato, la chiave attuale viene mantenuta.",
+  gWifiRotationDepart: "Fine soggiorno",
+  gWifiRotationBouton: "Ruota la chiave ora",
+  gWifiPrincipalTitre: "WiFi principale del router",
+  gWifiPrincipalAide:
+    "Rete del proprietario, distinta da quella ospiti. Salvata in LCD; può anche essere cambiata sul router (i dispositivi del proprietario dovranno riconnettersi).",
+  gWifiPrincipalAvertissement:
+    "Cambiare sul router disconnette i dispositivi del proprietario. Se il router rifiuta, LCD non viene modificato.",
+  gWifiPrincipalEnregistrer: "Salva in LCD",
+  gWifiPrincipalChanger: "Cambia sul router",
   gCalTitre: "Abbonamento calendario",
   gCalDescription: "Aggiunga questo URL a Google Calendar, Apple Calendar o Outlook per seguire prenotazioni e blocchi di questo alloggio. Il flusso non contiene nome cliente né importo.",
   gTelecharger: "Scarica l’ICS", gVoirPlanning: "Vedi la pianificazione",
@@ -278,6 +331,18 @@ const DE: TraductionsDetails = {
   gCheckin: "Check-in-Zeit", gUrgence: "Notrufnummer", gWifiReseau: "WiFi — Netzwerk",
   gWifiMdp: "WiFi — Passwort", gConsignes: "Anreisehinweise", gRegles: "Hausregeln",
   gGuide: "Leitfaden / Empfehlungen", gEnregistrer: "Leitfaden speichern",
+  gWifiRotationTitre: "WLAN-Schlüssel des Aufenthalts",
+  gWifiRotationAide:
+    "Erzeugt einen neuen Schlüssel auf dem Router zum Abreisedatum und speichert ihn im Guide. Ohne konfigurierten Router bleibt der aktuelle Schlüssel erhalten.",
+  gWifiRotationDepart: "Abreisedatum",
+  gWifiRotationBouton: "Schlüssel jetzt wechseln",
+  gWifiPrincipalTitre: "Haupt-WLAN des Routers",
+  gWifiPrincipalAide:
+    "Netz des Eigentümers, getrennt vom Gästenetz. In LCD gespeichert; kann auch direkt auf dem Router geändert werden (Geräte des Eigentümers müssen sich neu verbinden).",
+  gWifiPrincipalAvertissement:
+    "Änderung auf dem Router trennt die Geräte des Eigentümers. Lehnt der Router ab, bleibt LCD unverändert.",
+  gWifiPrincipalEnregistrer: "In LCD speichern",
+  gWifiPrincipalChanger: "Auf dem Router ändern",
   gCalTitre: "Kalenderabonnement",
   gCalDescription: "Fügen Sie diese URL zu Google Calendar, Apple Calendar oder Outlook hinzu, um Buchungen und Sperren dieser Unterkunft zu verfolgen. Der Feed enthält weder Gastnamen noch Beträge.",
   gTelecharger: "ICS herunterladen", gVoirPlanning: "Planung ansehen",

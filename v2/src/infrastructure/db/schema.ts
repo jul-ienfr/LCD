@@ -175,6 +175,14 @@ export const logements = pgTable(
     checkinInstructions: text("checkin_instructions"),
     wifiSsid: text("wifi_ssid"),
     wifiPassword: text("wifi_password"),
+    /** Wi-Fi invité : suivi de la clé posée sur la box opérateur. */
+    wifiInviteExternalId: text("wifi_invite_external_id"),
+    wifiInviteExpireLe: timestamp("wifi_invite_expire_le", {
+      withTimezone: true,
+    }),
+    /** Réseau principal de la box (propriétaire), géré par LCD. */
+    wifiPrincipalSsid: text("wifi_principal_ssid"),
+    wifiPrincipalPassword: text("wifi_principal_password"),
     regles: text("regles"),
     urgenceTel: text("urgence_tel"),
     guideTexte: text("guide_texte"),

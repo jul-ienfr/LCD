@@ -25,6 +25,10 @@ function versDomaine(row: typeof logements.$inferSelect): Logement {
     checkinInstructions: row.checkinInstructions ?? undefined,
     wifiSsid: row.wifiSsid ?? undefined,
     wifiPassword: row.wifiPassword ?? undefined,
+    wifiInviteExternalId: row.wifiInviteExternalId ?? undefined,
+    wifiInviteExpireLe: row.wifiInviteExpireLe ?? undefined,
+    wifiPrincipalSsid: row.wifiPrincipalSsid ?? undefined,
+    wifiPrincipalPassword: row.wifiPrincipalPassword ?? undefined,
     regles: row.regles ?? undefined,
     urgenceTel: row.urgenceTel ?? undefined,
     guideTexte: row.guideTexte ?? undefined,
@@ -140,6 +144,49 @@ export class DrizzleLogementRepository
           guideTexte: data.guideTexte,
           guidePartenaireNom: data.guidePartenaireNom,
           guidePartenaireUrl: data.guidePartenaireUrl,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(logements.tenantId, tenantId), eq(logements.id, id)));
+    });
+    return this.trouverParId(tenantId, id);
+  }
+
+  async mettreAJourWifiInvite(
+    tenantId: string,
+    id: string,
+    data: {
+      ssid: string;
+      cle: string;
+      externalId: string | null;
+      expireLe: Date | null;
+    },
+  ): Promise<Logement | null> {
+    await withTenant(tenantId, async (tx) => {
+      await tx
+        .update(logements)
+        .set({
+          wifiSsid: data.ssid,
+          wifiPassword: data.cle,
+          wifiInviteExternalId: data.externalId,
+          wifiInviteExpireLe: data.expireLe,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(logements.tenantId, tenantId), eq(logements.id, id)));
+    });
+    return this.trouverParId(tenantId, id);
+  }
+
+  async mettreAJourWifiPrincipal(
+    tenantId: string,
+    id: string,
+    data: { ssid: string; password: string },
+  ): Promise<Logement | null> {
+    await withTenant(tenantId, async (tx) => {
+      await tx
+        .update(logements)
+        .set({
+          wifiPrincipalSsid: data.ssid,
+          wifiPrincipalPassword: data.password,
           updatedAt: new Date(),
         })
         .where(and(eq(logements.tenantId, tenantId), eq(logements.id, id)));

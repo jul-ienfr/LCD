@@ -106,7 +106,10 @@ export type CodeErreurMetier =
   // Périmètre de logements par utilisateur et par groupe.
   | "LOGEMENT_HORS_PERIMETRE"
   | "GROUPE_INVALIDE"
-  | "GROUPE_INTROUVABLE";
+  | "GROUPE_INTROUVABLE"
+  // Wi-Fi invité des box opérateur (Freebox, Livebox).
+  | "WIFI_INVITE_INVALIDE"
+  | "WIFI_BOX_INDISPONIBLE";
 
 /**
  * Erreur métier : porte un code stable, indépendant du framework HTTP.

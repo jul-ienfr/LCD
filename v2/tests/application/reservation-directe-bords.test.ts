@@ -176,6 +176,12 @@ class LogementsMemoire implements LogementRepository {
   async mettreAJourGuide() {
     return null;
   }
+  async mettreAJourWifiInvite() {
+    return null;
+  }
+  async mettreAJourWifiPrincipal() {
+    return null;
+  }
   async definirCopro() {
     return null;
   }

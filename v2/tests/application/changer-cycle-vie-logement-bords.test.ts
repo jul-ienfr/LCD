@@ -34,6 +34,10 @@ function depotLogements(
     trouverParCode: (t, c) => base.trouverParCode(t, c),
     trouverParId: (t, id) => base.trouverParId(t, id),
     mettreAJourGuide: (t, id, data) => base.mettreAJourGuide(t, id, data),
+    mettreAJourWifiInvite: (t, id, data) =>
+      base.mettreAJourWifiInvite(t, id, data),
+    mettreAJourWifiPrincipal: (t, id, data) =>
+      base.mettreAJourWifiPrincipal(t, id, data),
     definirCopro: (t, id, v) => base.definirCopro(t, id, v),
     definirCutoff: (t, id, j) => base.definirCutoff(t, id, j),
     definirBuffer: (t, id, j) => base.definirBuffer(t, id, j),
