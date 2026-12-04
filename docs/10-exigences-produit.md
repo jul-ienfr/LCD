@@ -3,8 +3,8 @@
 ```text
 Statut : ACTIF
 Propriétaire : fondateur
-Dernière vérification : 2026-11-14
-Remplace / remplacé par : docs/archive/v1/10-socle-v2.md
+Dernière vérification : 2026-12-04
+Remplace / remplacé par : —
 Source de vérité : specs/002-parite-lodgify/spec.md, specs/004-ergonomie-experience-client/spec.md, specs/005-mise-en-production/spec.md
 ```
 

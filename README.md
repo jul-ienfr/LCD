@@ -3,13 +3,14 @@
 ```text
 Statut : ACTIF
 Propriétaire : fondateur
-Dernière vérification : 2026-11-14
+Dernière vérification : 2026-12-04
 Remplace / remplacé par : —
 Source de vérité : git (tag v2.0.0-rc2) + docs/registres/etat-reel.md
 ```
 
 Application de conciergerie locative saisonnière. La **V2** (SvelteKit 3,
-PostgreSQL, Docker) remplace la V1 (Next.js, gelée et archivée).
+PostgreSQL, Docker) remplace la V1 (Next.js), supprimée du dépôt et de
+l'historique git le 2026-12-04.
 
 ## État au 2026-11-14
 
@@ -45,4 +46,5 @@ PostgreSQL, Docker) remplace la V1 (Next.js, gelée et archivée).
 - Le code et les tests font foi ; un document daté dit ce qui a été vérifié.
 - Aucune action externe (signature, DNS, SMTP, paiement) n'est annoncée comme
   faite avant sa preuve.
-- Le corpus V1 est immuable dans [`docs/archive/v1/`](docs/archive/v1/).
+- La V1 a été supprimée (code, lab, déploiement, archives) ; seules les
+  données de migration sont conservées dans `v2/data/migration-v1/`.

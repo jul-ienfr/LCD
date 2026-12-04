@@ -10,7 +10,6 @@ on:
       - "v2/**"
       - "docs/**"
       - "specs/**"
-      - "deploy/**"
       - "README.md"
       - ".github/workflows/**"
       - ".gitleaks.toml"
@@ -19,7 +18,6 @@ on:
       - "v2/**"
       - "docs/**"
       - "specs/**"
-      - "deploy/**"
       - "README.md"
       - ".github/workflows/**"
       - ".gitleaks.toml"
@@ -44,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Contrôle de fraîcheur documentaire
-        run: pwsh ./deploy/test-docs.ps1
+        run: pwsh ./v2/scripts/test-docs.ps1
 
   web:
     runs-on: ubuntu-latest

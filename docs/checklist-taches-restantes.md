@@ -1,11 +1,11 @@
 # Checklist — 55 tâches restantes terrain/box/externe (base 60-execution-v6 §60.2 v6)
 
 ```text
-Statut : ACTIF — périmètre V1 terrain uniquement
+Statut : ARCHIVE — périmètre V1 supprimé le 2026-12-04
 Propriétaire : fondateur
-Dernière vérification : 2026-11-14
+Dernière vérification : 2026-12-04
 Remplace / remplacé par : —
-Source de vérité : docs/archive/v1/60-execution-v6.md
+Source de vérité : —
 ```
 
 > **Cette checklist ne suit que les tâches terrain/box/externe de la V1.**

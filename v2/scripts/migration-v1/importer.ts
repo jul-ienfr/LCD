@@ -42,7 +42,7 @@ function lireOptions(argv: string[]): Options {
   };
   return {
     appliquer: argv.includes("--appliquer"),
-    sources: resolve(valeur("--sources", "../custom")),
+    sources: resolve(valeur("--sources", "data/migration-v1")),
     sortie: resolve(valeur("--sortie", "../docs/ops/migration-2026-11")),
     slug: valeur("--slug", process.env.LCD_TENANT_SLUG ?? "lcd"),
   };

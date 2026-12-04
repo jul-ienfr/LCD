@@ -179,17 +179,6 @@ describe("workflows planifiés : garde-fous", () => {
   });
 });
 
-describe("ci (V1) : ne se déclenche plus sur les chemins de la v2", () => {
-  it("filtre ses déclenchements sur les chemins de la V1", () => {
-    const workflow = lireWorkflow("ci.yml");
-    const push = workflow.on?.push as { paths?: string[] } | undefined;
-    const paths = push?.paths ?? [];
-    expect(paths.length).toBeGreaterThan(0);
-    expect(paths.some((chemin) => chemin.startsWith("v2"))).toBe(false);
-    expect(paths).toContain("web/**");
-  });
-});
-
 describe("npm ci prépare les types (alias @/ pour tsx)", () => {
   // `tsx` résout l'alias `@/…` via `node_modules/$app/tsconfig.json`, un
   // placeholder que seul `svelte-kit sync` crée. Sans le script `prepare`,

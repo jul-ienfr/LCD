@@ -3,8 +3,8 @@
 ```text
 Statut : ACTIF
 Propriétaire : fondateur
-Dernière vérification : 2026-11-14
-Remplace / remplacé par : docs/README.md (index V1 historique)
+Dernière vérification : 2026-12-04
+Remplace / remplacé par : —
 Source de vérité : ce fichier pour la carte ; chaque document pour son contenu
 ```
 
@@ -12,9 +12,7 @@ Source de vérité : ce fichier pour la carte ; chaque document pour son contenu
 **Inventaire exhaustif** : `docs/analyses/inventaire-documentation-2026-11-14.csv`
 (306 documents, avec statut et propriétaire).
 
-> Ce fichier est la carte de navigation. L'ancien index généré
-> `docs/README.md` décrit le corpus V1 numéroté : il est conservé pour
-> l'histoire. Le corpus V1 lui-même est archivé dans `docs/archive/v1/`.
+> Ce fichier est la carte de navigation de la V2.
 
 ## Cinq sources de vérité
 
@@ -37,10 +35,8 @@ Source de vérité : ce fichier pour la carte ; chaque document pour son contenu
 | Savoir ce qui reste à faire | `docs/plans/PLAN-GLOBAL-SPEC-KIT-2026-11-14.md` | ACTIF |
 | Calendrier de mise en production | `docs/plans/ROADMAP-GO-LIVE-2026-11-14.md` | ACTIF |
 | Déployer ou exploiter | `docs/ops/runbook-production.md` (VPS) · `docs/ops/runbook-northflank.md` (test gratuit) | ACTIF |
-| Basculer la V1 vers la V2 | `docs/ops/runbook-bascule.md` | ACTIF |
 | Exécuter la recette | `docs/ops/recette-2026-11/journal.md` | ACTIF |
 | Réagir à un incident | `docs/ops/runbook-production.md` §11 | ACTIF |
-| Reprendre la V1 | `docs/plans/PLAN-MIGRATION-V1-V2.md` | ACTIF |
 
 ## Décisions (ADR)
 
@@ -114,7 +110,6 @@ Côté application :
 | `docs/analyses/AUDIT-L1-EXISTANT.md` | audit de l'existant (historique) | ARCHIVE |
 | `docs/analyses/LODGIFY-VS-LCD-2026-11.md` | comparaison concurrentielle | ACTIF |
 | `docs/analyses/inventaire-documentation-2026-11-14.csv` | inventaire machine des 306 documents | GÉNÉRÉ |
-| `docs/archive/v1/AUDIT-COMPLET-PLANS-VS-V2.md` | écart plans initiaux / implémentation (09/11) | ARCHIVE |
 
 ## Registres
 
@@ -127,32 +122,11 @@ Côté application :
 | `docs/registres/benchmark-oss.md` | veille logicielle libre | ACTIF |
 | `docs/registres/radar-projets-rea-replica.md` | veille terrain | ACTIF |
 | `docs/registres/teardowns-rea.md` | analyse concurrentielle | ACTIF |
-| `docs/archive/v1/exigences.csv` | exigences V1 figées | ARCHIVE |
-
-## Corpus V1 numéroté
-
-Tout le corpus V1 est immuable dans `docs/archive/v1/` (voir son README).
-Il ne décrit **pas** l'état de la V2 SvelteKit.
-
-| Document | Rôle |
-|---|---|
-| `docs/archive/v1/10-socle-v2.md` | socle V1 (remplacé par `docs/10-exigences-produit.md`) |
-| `docs/archive/v1/20-architecture-contrats.md` | architecture V1 (remplacée par `docs/20-architecture-v2.md`) |
-| `docs/archive/v1/30-passerelle-v5.md` | passerelle de parc |
-| `docs/archive/v1/40-logement-v5.md` | logement, planning, prix |
-| `docs/archive/v1/50-technique-box-v5.md` | box et terrain |
-| `docs/archive/v1/60-execution-v6.md` | exécution V6 |
-| `docs/archive/v1/70-front-v1.md` / `71-production-locale.md` | front V1 et production locale |
-| `docs/archive/v1/72-runbooks-v1.md` | runbooks R-01 → R-11 |
-| `docs/archive/v1/73` → `78` | inventaires générés, versions, reconstruction, rôles, stack |
-| `docs/archive/v1/decisions-parc/` | décisions du parc V1 |
-| `docs/archive/v1/r*-prep.md` | préparations R-01 → R-10 |
 
 ## Archives
 
 | Dossier | Contenu | Statut |
 |---|---|---|
-| `docs/archive/v1/` | corpus V1 complet, immuable | ARCHIVE |
 | `docs/archive/DEPLOIEMENT-NETLIFY-2026-11.md` | déploiement Netlify abandonné | ARCHIVE |
 | `docs/plans-archives/` | versions successives des plans V1 (v1 → v4) | ARCHIVE |
 | `docs/log1/`, `docs/log2/`, `docs/parc/` | journaux et notes V1 | ARCHIVE |

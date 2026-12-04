@@ -3,13 +3,13 @@
 ```text
 Statut : ACTIF
 Propriétaire : exploitation
-Dernière vérification : 2026-11-14
-Remplace / remplacé par : docs/archive/v1/72-runbooks-v1.md
+Dernière vérification : 2026-12-04
+Remplace / remplacé par : —
 Source de vérité : docs/ops/, v2/
 ```
 
-Les runbooks V1 (R-01 → R-11) sont archivés dans
-`docs/archive/v1/72-runbooks-v1.md` et ne décrivent plus l'exploitation.
+Les runbooks V1 (R-01 → R-11) ont été supprimés avec la V1 le 2026-12-04
+et ne décrivent plus l'exploitation.
 
 ## Runbooks actifs
 

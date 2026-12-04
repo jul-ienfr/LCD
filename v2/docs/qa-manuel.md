@@ -54,7 +54,7 @@ Ordre conseillé : public → voyageur → staff → environnement. Instance pro
 | QA-018 | quota assistant | 100 brouillons/mois ; remise à zéro contrôlée sur une base de recette uniquement |
 | QA-019 | seeds | `db:seed` puis `db:seed-demo` idempotents |
 | QA-020 | nettoyage | `npm run db:nettoyer-recette` en dry-run, puis `--appliquer` avec confirmation |
-| QA-021 | piles V1 | ne jamais lancer `deploy/demarrer.ps1` ni `lab-run.ps1` (AGENTS.md) |
+| QA-021 | purge V1 | aucun script, conteneur ni image de la pile V1 ne subsiste |
 
 ## Preuve
 

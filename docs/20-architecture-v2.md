@@ -3,8 +3,8 @@
 ```text
 Statut : ACTIF
 Propriétaire : fondateur
-Dernière vérification : 2026-11-14
-Remplace / remplacé par : docs/archive/v1/20-architecture-contrats.md
+Dernière vérification : 2026-12-04
+Remplace / remplacé par : —
 Source de vérité : v2/src/, v2/drizzle/, v2/compose.prod.yml, docs/80-stack-sveltekit.md
 ```
 

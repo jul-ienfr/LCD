@@ -1,6 +1,9 @@
 /**
  * Inventaire V1 en lecture seule (spec 005, US3 — T100, T101, T104).
  *
+ * Sources conservées dans `v2/data/migration-v1/` depuis la purge V1
+ * du 2026-12-04.
+ *
  * Usage :
  *   npm run migration:inventaire
  *   tsx scripts/migration-v1/inventaire.ts --sortie ../docs/ops/migration-2026-11
@@ -21,7 +24,7 @@ function lireOptions(argv: string[]): Options {
     return defaut;
   };
   return {
-    sources: resolve(valeur("--sources", "../custom")),
+    sources: resolve(valeur("--sources", "data/migration-v1")),
     sortie: resolve(valeur("--sortie", "../docs/ops/migration-2026-11")),
   };
 }

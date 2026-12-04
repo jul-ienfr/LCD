@@ -1,42 +1,22 @@
 # LCD — jamais commité (privé / runtime / secrets)
-# Versionné : code + *.example + docs/templates/ seuls.
+# Versionné : code, *.example et docs/templates/ seuls.
 
-# Secrets — jamais commités (P1-9)
+# Secrets et état runtime
 secrets.yaml
-custom/branding.yaml
-!custom/branding.yaml.example
-# Design du site : état RUNTIME écrit par le dashboard super_admin (/systeme).
-# L'example documente la forme ; le fichier réel suit le déploiement.
-custom/design.yaml
-!custom/design.yaml.example
-
-# F3 IdP — secrets et comptes Authelia REELS (P1-9) ; l'EXAMPLE versionné
-# reste tracked (documente la forme), la copie reelle est toujours hors git.
-deploy/.env
-deploy/authelia/users.yml
-deploy/authelia/db.sqlite*
-# Secrets TOTP enrôlés (equivalent de l'app d'authentification, lu par la
-# recette test-idp.ps1 pour eviter un re-enrolement a chaque passage).
-deploy/authelia/totp-secrets.json
-
-# F5 — inventaire des SLOTS de secrets (§S3.5-V5 / F5) : METADONNEES seulement
-# (aucune valeur, ni derivee), mais le fichier est ECRIT par la passerelle
-# (rotation declaree via POST /v1/secrets/rotate) = etat runtime, jamais
-# versionne, comme les registres lab. L'example documente la forme.
-custom/*/secrets-registre.yaml
-custom/*/secrets-registre.yaml.tmp
-custom/*/secrets-registre*.tmp
-!custom/*/secrets-registre.yaml.example
-!custom/*/secrets-registre.yaml.EXAMPLE
-
-# V4 — sauvegardes restic locales : le DEPOT est chiffre mais volumineux, et
-# le MOT DE PASSE du depot ne doit jamais entrer dans git (sans lui, depot
-# illisible : c'est le but). Conserver le mot de passe hors machine.
-deploy/backups/
-
-# V6 — veille : etat runtime et journal d'alertes (jamais dans git ; le code
-# de veille et la batterie, eux, sont versionnes).
-deploy/veille/
+.data/
+v2/.data/
+/config/
+*.log
+*.jsonl
+*.pid
+__pycache__/
+*.pyc
+*.backup
+*.tar
+backups/
+coordinator_backup.json
+state-test-*/
+/state/
 
 # Instances privées par logement / parc (P1-7)
 docs/log1/
@@ -45,22 +25,13 @@ docs/parc/
 docs/strategie-famille/
 !docs/templates/
 
-# Runtime HA /config/ — backup chiffré quotidien + hebdo hors site (P1-1)
-/config/
-*.log
-*.jsonl
-
-# V2 — stockage local des photos de preuve (volume runtime, jamais versionné)
-.data/
-v2/.data/
-
 # Rapports d'outils à la racine (gitleaks, etc.)
 /.artifacts/
 
-# Dépendances et caches d'outils à la racine (Vitest écrit /node_modules/.vite)
+# Dépendances et caches d'outils (Vitest écrit /node_modules/.vite)
 /node_modules/
 
-# V2 — artefacts de build et rapports de tests (jamais versionnés)
+# V2 — artefacts de build et rapports de tests
 v2/.svelte-kit/
 v2/build/
 v2/test-results*/
@@ -68,72 +39,22 @@ v2/playwright-report/
 v2/node_modules/
 v2/coverage/
 
-# Backups / images / coordinator
-*.backup
-*.tar
-backups/
-coordinator_backup.json
-
-# Runtime moteurs locaux custom/* (P2 — JAMAIS commité : brouillons, ICS, JSONL)
-custom/*/state/
-lab/*state*/
-lab/secrets.lab.yaml
-lab/*.log
-# Registres lab ÉCRITS par le CRUD /parc/* et /parc/annonces/* (copies dédiées,
-# jamais logements.yaml). Les modèles (locations.modele.yaml, annonces.modele.yaml)
-# sont VERSIONNÉS : ils servent de référence remise à zéro en tête de §56/§57.
-# Les snapshots horodatés vivent dans le volume passerelle-state, pas ici.
-lab/parc-registre/*.yaml
-!lab/parc-registre/locations.yaml
-!lab/parc-registre/locations.modele.yaml
-!lab/parc-registre/annonces.yaml
-!lab/parc-registre/annonces.modele.yaml
-!lab/parc-registre/entites.yaml
-!lab/parc-registre/entites.modele.yaml
-!lab/parc-registre/mandats.yaml
-!lab/parc-registre/mandats.modele.yaml
-!lab/parc-registre/prospects.yaml
-!lab/parc-registre/prospects.modele.yaml
-state-test-*/
-# Ancien emplacement racine (passerelle-parc avant résolution par config) :
-/state/
-*.pid
-__pycache__/
-*.pyc
-
-# Frontend web/ (Next.js, déployable Vercel + self-hosted Docker — jamais
-# commité : build + deps + types générés ; le LOCK est versionné pour des
-# builds reproductibles locaux + CI + Docker, jamais de `npm install` flottant)
-web/node_modules/
-web/.next/
-web/out/
-web/next-env.d.ts
-web/tsconfig.tsbuildinfo
-
-# CA racine Caddy exportee pour un poste client (artefact local, jamais versionne :
-# reproduite par la commande imprimee par deploy/lan-ouvrir.ps1)
-deploy/*.crt
-
 # OS / éditeurs
 .DS_Store
 Thumbs.db
 *.swp
 *~
 
-# Outillage local (config machine, audits locaux — jamais versionnés)
+# Outillage local (config machine, audits locaux)
 .claude/*
-# Skills replica (radar concurrentiel §S10 — versionnés, MIT, outillage lab)
+# Skills replica (versionnés, MIT)
 !.claude/skills/
 !.claude/skills/**
-deploy/compaction.log
-deploy/pare-feu.log
 
 # Local Netlify folder
 .netlify
 
 # Brouillons de mise au point : jamais versionnés.
-# Un fichier `zz-*` dans e2e/ est ramassé par Playwright (testDir ./e2e) et
-# s'exécute dans la suite, alors qu'il sert à instrumenter un parcours.
 v2/e2e/zz-*.spec.ts
 v2/tmp-*
 tmp-*.diff

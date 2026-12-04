@@ -10,10 +10,6 @@
 #
 # Les montées mineures et correctifs partent groupées (une PR lisible par
 # semaine) ; les montées majeures restent des PR individuelles, à relire.
-#
-# `web/` (pile V1, gelée par AGENTS.md) est volontairement absent : ses
-# propositions ne seraient prouvées par aucune CI (sa batterie lab est rouge
-# sur ses propres chemins, préexistant) et rouvriraient du code gelé.
 version: 2
 
 updates:

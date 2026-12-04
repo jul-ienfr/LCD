@@ -411,7 +411,7 @@ const MANUELS = [
   ["QA-018", "Quota assistant : 100 brouillons/mois, remise à zéro encadrée."],
   ["QA-019", "Seeds : `db:seed` puis `db:seed-demo` idempotents (écriture)."],
   ["QA-020", "Nettoyage : dry-run puis `--appliquer` avec confirmation."],
-  ["QA-021", "Piles V1 : ne jamais lancer `deploy/demarrer.ps1` ni `lab-run.ps1`."],
+  ["QA-021", "Purge V1 : aucun script, conteneur ni image de la pile V1 ne subsiste."],
   ["REC-001…REC-155", "Hors pré-requis automatisables : voir le journal de recette pour le détail."],
 ];
 
