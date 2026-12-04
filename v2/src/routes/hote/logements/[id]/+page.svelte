@@ -1,5 +1,6 @@
 <script lang="ts">
   import { traductionsDetails } from "@/lib/i18n-details";
+  import WifiPartage from "@/lib/components/ui/wifi-partage.svelte";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -60,6 +61,18 @@
           />
         </label>
       </div>
+
+      {#if data.logement.wifiSsid && data.logement.wifiPassword}
+        <WifiPartage
+          ssid={data.logement.wifiSsid}
+          qrUrl={data.logement.wifiQrUrl}
+          profilUrl={data.logement.wifiProfilUrl}
+          titre="Partager le Wi-Fi au voyageur"
+          conseil="Ce QR code se scanne avec l’appareil photo Android ou iPhone : le téléphone propose de rejoindre le réseau."
+          iphone="Profil iPhone (.mobileconfig)"
+          android="Android : scanner le QR code (Réglages › Wi-Fi le propose aussi)."
+        />
+      {/if}
 
       <label class="ui-champ-groupe">
         <span class="ui-label">{t.gConsignes}</span>

@@ -10,6 +10,7 @@
    */
   import BarreActionMobile from "@/lib/components/ui/barre-action-mobile.svelte";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
+  import WifiPartage from "@/lib/components/ui/wifi-partage.svelte";
   import CarteEssentielle from "@/lib/components/voyageur/carte-essentielle.svelte";
   import SommaireSejour from "@/lib/components/voyageur/sommaire-sejour.svelte";
   import { traductionsVoyageur } from "@/lib/i18n/public/voyageur";
@@ -249,6 +250,19 @@
             {/if}
             {#if data.logement.wifiPassword}
               <div><dt class="text-encre-faine">{tv.motDePasseWifi}</dt><dd class="font-mono font-medium">{data.logement.wifiPassword}</dd></div>
+            {/if}
+            {#if data.logement.wifiSsid && data.logement.wifiPassword}
+              <div class="sm:col-span-2">
+                <WifiPartage
+                  ssid={data.logement.wifiSsid}
+                  qrUrl={data.logement.wifiQrUrl}
+                  profilUrl={data.logement.wifiProfilUrl}
+                  titre={tv.wifiPartageTitre}
+                  conseil={tv.wifiPartageConseil}
+                  iphone={tv.wifiPartageIphone}
+                  android={tv.wifiPartageAndroid}
+                />
+              </div>
             {/if}
             {#if data.logement.urgenceTel}
               <div><dt class="text-encre-faine">{tv.urgence}</dt><dd class="font-medium">{data.logement.urgenceTel}</dd></div>

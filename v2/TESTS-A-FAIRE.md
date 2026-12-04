@@ -69,6 +69,12 @@ pas configurés. Les tests locaux déjà faits sont rappelés en fin de document
 ## 2. Gestion locative
 
 - [ ] Création/modification logement, guide, WiFi, règles.
+- [ ] Wi-Fi au voyageur : avec un logement renseigné (SSID + mot de passe),
+  ouvrir le lien voyageur signé sur un Android réel — l’appareil photo du QR
+  propose de rejoindre le réseau — puis sur un iPhone : le bouton
+  « iPhone : ajouter le réseau » télécharge un profil, Réglages affiche
+  « Non signé » et l’installation ajoute le Wi-Fi. Vérifier aussi que le
+  `/guide/[token]` et la fiche logement staff affichent le même QR.
 - [ ] Onboarding : nouveau logement « Non publiable » et absent de
   `/reserver` ; cocher la vérification copro le rend publiable ; « Publier le
   logement » le rend visible ; « Dépublier » le remasque (audits

@@ -53,6 +53,8 @@ export const load: PageServerLoad = async (event) => {
       urgenceTel: logement.urgenceTel ?? "",
       wifiSsid: logement.wifiSsid ?? "",
       wifiPassword: logement.wifiPassword ?? "",
+      wifiQrUrl: `/api/wifi/${logement.id}/qr`,
+      wifiProfilUrl: `/api/wifi/${logement.id}/profil`,
       checkinInstructions: logement.checkinInstructions ?? "",
       regles: logement.regles ?? "",
       guideTexte: logement.guideTexte ?? "",

@@ -159,6 +159,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
     checkinInstructions: logement.checkinInstructions ?? null,
     wifiSsid: logement.wifiSsid ?? null,
     wifiPassword: logement.wifiPassword ?? null,
+    wifiQrUrl: `/api/wifi/${logement.id}/qr?t=${encodeURIComponent(params.token)}`,
+    wifiProfilUrl: `/api/wifi/${logement.id}/profil?t=${encodeURIComponent(params.token)}`,
     urgenceTel: logement.urgenceTel ?? null,
     guidePartenaireNom: logement.guidePartenaireNom ?? null,
     guidePartenaireUrl: logement.guidePartenaireUrl ?? null,

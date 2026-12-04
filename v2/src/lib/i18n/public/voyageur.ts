@@ -36,6 +36,10 @@ export interface TraductionsVoyageur {
   /** Wi-Fi. */
   reseauWifi: string;
   motDePasseWifi: string;
+  wifiPartageTitre: string;
+  wifiPartageConseil: string;
+  wifiPartageIphone: string;
+  wifiPartageAndroid: string;
   /** Horaires. */
   horaires: string;
   arrivee: string;
@@ -102,6 +106,10 @@ const FR: TraductionsVoyageur = {
   itineraireCarte: "Ouvrir l’itinéraire",
   reseauWifi: "Réseau Wi-Fi",
   motDePasseWifi: "Mot de passe Wi-Fi",
+  wifiPartageTitre: "Ajouter le Wi-Fi à mon téléphone",
+  wifiPartageConseil: "Scannez ce QR code avec l’appareil photo : le téléphone propose de rejoindre le réseau.",
+  wifiPartageIphone: "iPhone : ajouter le réseau",
+  wifiPartageAndroid: "Android : scannez le QR code avec l’appareil photo (ou Réglages › Wi-Fi).",
   horaires: "Horaires",
   arrivee: "Arrivée",
   depart: "Départ",
@@ -159,6 +167,10 @@ const EN: TraductionsVoyageur = {
   itineraireCarte: "Open directions",
   reseauWifi: "Wi-Fi network",
   motDePasseWifi: "Wi-Fi password",
+  wifiPartageTitre: "Add Wi-Fi to my phone",
+  wifiPartageConseil: "Scan this QR code with the camera: your phone offers to join the network.",
+  wifiPartageIphone: "iPhone: add the network",
+  wifiPartageAndroid: "Android: scan the QR code with the camera (or Settings › Wi-Fi).",
   horaires: "Times",
   arrivee: "Arrival",
   depart: "Departure",
@@ -216,6 +228,10 @@ const ES: TraductionsVoyageur = {
   itineraireCarte: "Abrir la ruta",
   reseauWifi: "Red Wi-Fi",
   motDePasseWifi: "Contraseña Wi-Fi",
+  wifiPartageTitre: "Añadir el Wi-Fi a mi teléfono",
+  wifiPartageConseil: "Escanee este código QR con la cámara: el teléfono propone unirse a la red.",
+  wifiPartageIphone: "iPhone: añadir la red",
+  wifiPartageAndroid: "Android: escanee el código QR con la cámara (o Ajustes › Wi-Fi).",
   horaires: "Horarios",
   arrivee: "Llegada",
   depart: "Salida",
@@ -273,6 +289,10 @@ const IT: TraductionsVoyageur = {
   itineraireCarte: "Apri il percorso",
   reseauWifi: "Rete Wi-Fi",
   motDePasseWifi: "Password Wi-Fi",
+  wifiPartageTitre: "Aggiungi il Wi-Fi al telefono",
+  wifiPartageConseil: "Scansiona questo QR code con la fotocamera: il telefono propone di unirsi alla rete.",
+  wifiPartageIphone: "iPhone: aggiungi la rete",
+  wifiPartageAndroid: "Android: scansiona il QR code con la fotocamera (o Impostazioni › Wi-Fi).",
   horaires: "Orari",
   arrivee: "Arrivo",
   depart: "Partenza",
@@ -330,6 +350,10 @@ const DE: TraductionsVoyageur = {
   itineraireCarte: "Route öffnen",
   reseauWifi: "WLAN-Netz",
   motDePasseWifi: "WLAN-Passwort",
+  wifiPartageTitre: "WLAN zum Telefon hinzufügen",
+  wifiPartageConseil: "Scannen Sie diesen QR-Code mit der Kamera: das Telefon schlägt vor, dem Netz beizutreten.",
+  wifiPartageIphone: "iPhone: Netzwerk hinzufügen",
+  wifiPartageAndroid: "Android: QR-Code mit der Kamera scannen (oder Einstellungen › WLAN).",
   horaires: "Zeiten",
   arrivee: "Anreise",
   depart: "Abreise",
@@ -387,6 +411,10 @@ const NL: TraductionsVoyageur = {
   itineraireCarte: "Route openen",
   reseauWifi: "Wifi-netwerk",
   motDePasseWifi: "Wifi-wachtwoord",
+  wifiPartageTitre: "Wifi aan mijn telefoon toevoegen",
+  wifiPartageConseil: "Scan deze QR-code met de camera: je telefoon stelt voor om lid te worden van het netwerk.",
+  wifiPartageIphone: "iPhone: netwerk toevoegen",
+  wifiPartageAndroid: "Android: scan de QR-code met de camera (of Instellingen › Wifi).",
   horaires: "Tijden",
   arrivee: "Aankomst",
   depart: "Vertrek",

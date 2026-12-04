@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ActionData, PageData } from "./$types";
+  import WifiPartage from "@/lib/components/ui/wifi-partage.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -92,6 +93,17 @@
             ? ` / ${data.wifiPassword}`
             : ""}
         </p>
+      {/if}
+      {#if data.wifiSsid && data.wifiPassword}
+        <WifiPartage
+          ssid={data.wifiSsid}
+          qrUrl={data.wifiQrUrl}
+          profilUrl={data.wifiProfilUrl}
+          titre="Ajouter le Wi-Fi à mon téléphone"
+          conseil="Scannez ce QR code avec l’appareil photo : le téléphone propose de rejoindre le réseau."
+          iphone="iPhone : ajouter le réseau"
+          android="Android : scannez le QR code avec l’appareil photo (ou Réglages › Wi-Fi)."
+        />
       {/if}
       {#if data.urgenceTel}
         <p>
