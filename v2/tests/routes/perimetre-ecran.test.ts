@@ -11,6 +11,23 @@
 import { describe, expect, it, vi } from "vitest";
 
 const etat = vi.hoisted(() => ({
+  comptes: [
+    { id: "u-admin", name: "Admin", email: "admin@test", role: "admin", actif: true },
+    { id: "u-hote", name: "Hôte", email: "hote@test", role: "hote", actif: true },
+  ],
+  groupes: [
+    {
+      id: "g1",
+      nom: "Équipe A",
+      description: null,
+      actif: true,
+      createdAt: new Date("2026-01-01"),
+      membres: ["u-hote"],
+      logements: [{ logementId: "log-1", niveau: "lecture" }],
+    },
+  ],
+  porteesReelles: [{ userId: "u-hote", portee: "restreinte" }],
+  attributions: [{ userId: "u-hote", logementId: "log-1", niveau: "gestion" }],
   portees: [] as Array<{ userId: string; portee: string }>,
   retires: [] as Array<{ userId: string; logementId: string }>,
   utilisateurs: {
@@ -45,7 +62,7 @@ vi.mock("@/infrastructure/db/repositories/user-repository", () => ({
       return etat.utilisateurs[id] ?? null;
     }
     async listerParTenant() {
-      return [];
+      return etat.comptes;
     }
   },
 }));
@@ -53,7 +70,7 @@ vi.mock("@/infrastructure/db/repositories/user-repository", () => ({
 vi.mock("@/infrastructure/db/repositories/logement-repository", () => ({
   DrizzleLogementRepository: class {
     async listerParTenant() {
-      return [];
+      return [{ id: "log-1", nom: "Villa", code: "V1" }];
     }
     async trouverParId(_tenantId: string, id: string) {
       return id === "log-1" ? { id: "log-1", nom: "Villa", code: "V1" } : null;
@@ -64,13 +81,13 @@ vi.mock("@/infrastructure/db/repositories/logement-repository", () => ({
 vi.mock("@/infrastructure/db/repositories/perimetre-repository", () => ({
   DrizzlePerimetreRepository: class {
     async listerGroupes() {
-      return [];
+      return etat.groupes;
     }
     async listerPortees() {
-      return [];
+      return etat.porteesReelles;
     }
     async listerAttributions() {
-      return [];
+      return etat.attributions;
     }
     async definirPortee(
       _tenantId: string,
@@ -89,7 +106,7 @@ vi.mock("@/infrastructure/db/repositories/perimetre-repository", () => ({
   },
 }));
 
-import { actions } from "@/routes/hote/perimetre/+page.server";
+import { actions, load } from "@/routes/hote/perimetre/+page.server";
 
 const portee = actions.portee as NonNullable<typeof actions.portee>;
 const retirer = actions.retirer as NonNullable<typeof actions.retirer>;
@@ -104,6 +121,33 @@ function requete(champs: Record<string, string>) {
     locals: {},
   };
 }
+
+describe("/hote/perimetre — chargement", () => {
+  it("rend les droits directs, les droits de groupe et la portée", async () => {
+    const donnees = (await load({
+      url: new URL("https://lcd.test/hote/perimetre"),
+      locals: {},
+    } as never)) as {
+      comptes: Array<{
+        id: string;
+        portee: string;
+        droits: Array<{ logement: string; niveau: string }>;
+        viaGroupes: Array<{ groupe: string }>;
+      }>;
+      groupes: Array<{ nom: string; membres: Array<{ nom: string }> }>;
+    };
+
+    const hote = donnees.comptes.find((compte) => compte.id === "u-hote");
+    expect(hote?.portee).toBe("restreinte");
+    expect(hote?.droits).toEqual([
+      { logementId: "log-1", niveau: "gestion", logement: "Villa" },
+    ]);
+    expect(hote?.viaGroupes).toEqual([
+      { logementId: "log-1", niveau: "lecture", groupe: "Équipe A", logement: "Villa" },
+    ]);
+    expect(donnees.groupes[0]?.membres[0]?.nom).toBe("Hôte");
+  });
+});
 
 describe("/hote/perimetre — portée d'un compte", () => {
   it("enregistre la portée d'un compte ordinaire", async () => {
