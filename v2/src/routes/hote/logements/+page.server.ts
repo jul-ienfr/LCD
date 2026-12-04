@@ -28,6 +28,9 @@ export const load: PageServerLoad = async (event) => {
     langue: langueRequete(event),
     tenantId,
     tous,
+    // Un compte restreint ne crée pas de logement : le serveur le refuse, et
+    // l'écran ne doit pas proposer un formulaire qui échouera.
+    peutCreer: perimetre.toutLeTenant,
     logements: logements.map((logement) => ({
       id: logement.id,
       code: logement.code,

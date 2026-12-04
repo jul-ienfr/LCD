@@ -29,6 +29,7 @@
     </p>
   </header>
 
+  {#if data.peutCreer}
   <section class="ui-carte space-y-4">
     <div class="space-y-1">
       <h2 class="text-lg font-semibold">{t.ajouter}</h2>
@@ -86,6 +87,7 @@
       </button>
     </form>
   </section>
+  {/if}
 
   <section class="space-y-3">
     <h2 class="text-lg font-semibold">
