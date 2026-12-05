@@ -43,11 +43,11 @@ template:
           {% else %}local seul{% endif %}
       - name: log1_config_ok
         unique_id: log1_config_ok
-        # Rouge si copro.verifiee:false (mise en ligne BLOQUÉE) — decision-engine lit custom/logements.yaml
+        # Rouge si copro.verifiee:false (mise en ligne BLOQUÉE) — decision-engine lit v2/data/migration-v1/logements.yaml
         state: "{{ states('input_boolean.log1_copro_verifiee') }}"
         attributes:
           blocage_motif: >
-            {% if is_state('input_boolean.log1_copro_verifiee', 'off') %}copro non vérifiée — voir custom/logements.yaml{% endif %}
+            {% if is_state('input_boolean.log1_copro_verifiee', 'off') %}copro non vérifiée — voir v2/data/migration-v1/logements.yaml{% endif %}
       # Stubs coûts LLM/Jev (Phase 7 P7-4/P7-5 écrase — alerte >5 € Vue Supervision)
       - name: llm_cout_mois
         unique_id: llm_cout_mois
@@ -65,7 +65,7 @@ input_boolean:
   # dernier (wizard / adaptateur runtime-box) se restaure.
   log1_copro_verifiee:
     name: "log1 copro vérifiée (accord écrit + Cerfa)"
-  # Features on/off ← custom/logements.yaml log1.features: (§1.5.5, §1.6.4-1)
+  # Features on/off ← v2/data/migration-v1/logements.yaml log1.features: (§1.5.5, §1.6.4-1)
   # 1 feature = 1 flag + 1 dossier + 1 dashboard visibility:
   log1_enable_smart_lock:
     name: "log1 smart lock (on = Nuki, off = boîte à clés)"

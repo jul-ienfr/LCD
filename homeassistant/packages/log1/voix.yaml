@@ -31,7 +31,7 @@
 # Squelettes Phase 7 — TODO-BOX : décommenter quand proxy :4000 + secrets.yaml réel posés.
 # P7-2 `rest_command.lcd_chat` (cf. §7 + checklist P7-2/P7-4) :
 #   - POST proxy unique http://<ip-lan>:4000/v1/chat/completions (HA ne parle qu'au proxy)
-#   - model = chaîne lue dans custom/llm-proxy/routing.json (usage voix : primaire UI + fallbacks N)
+#   - model = chaîne lue dans le routage LLM V2 (usage voix : primaire UI + fallbacks N)
 #   - forçage ponctuel : input_text.logX_llm_model_override > routing.json[logX.voix] > routing.json[global.voix] > local forcé
 #   - input_boolean.llm_eu_only = raccourci force lcd-chat-eu quand WAN OK
 #   - temperature 0.2, max_tokens 250, timeout 8 s voix, retry 1 par étage + cooldown 30 s

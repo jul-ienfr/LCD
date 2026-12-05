@@ -29,7 +29,7 @@ Trois faits ont changé depuis l'écriture du plan initial :
    neuve naît dans le Marketplace.
 3. La box cible est une **VM HAOS sous Proxmox** (P1-1). Le Supervisor y est
    disponible, donc le magasin d'**Apps** l'est aussi — mais **pas** en lab, où
-   HA tourne en conteneur simple (`lab/docker-compose.yml`).
+   HA tourne en conteneur simple (`l'environnement de test HA`).
 
 ## Décision
 
@@ -77,7 +77,7 @@ HA** (`entity_registry_enabled_default = False`). Personne ne relaie une
 ### 5. `qui` humain obligatoire, aucun compte machine inventé
 
 La passerelle `POST /v1/action` exige un `qui` correspondant à un **compte
-humain** de `custom/acces.yaml` ; elle refuse `auto`, `llm`, `jev`, `moteur-*`
+humain** de `v2/data/migration-v1/acces.yaml` ; elle refuse `auto`, `llm`, `jev`, `moteur-*`
 et les inconnus en `400/403`. Une automatisation HA n'est pas une personne.
 
 L'intégration ne crée donc **pas** de compte machine de complaisance. Le champ
@@ -95,7 +95,7 @@ seule juge du RBAC, de l'idempotence et du journal.
 ## Écart ouvert, à trancher
 
 **La passerelle n'expose aucune authentification machine.** Elle est protégée
-en amont par Authelia et le réseau WireGuard (`custom/passerelle-parc/Caddyfile`),
+en amont par Authelia et le réseau WireGuard (V1 supprimée),
 mais un appelant qui atteint `:8443` directement n'est pas authentifié par la
 passerelle elle-même.
 

@@ -90,7 +90,7 @@ views:
       - type: markdown
         content: >
           Inventaire (`inventaire_biens: on`) : scan QR/NFC → fiche bien
-          (`custom/inventaire/log2/biens.yaml`).
+          (`l'inventaire V2`).
         visibility:
           - condition: state
             entity: input_boolean.log2_enable_inventaire_biens

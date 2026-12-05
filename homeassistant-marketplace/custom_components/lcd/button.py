@@ -2,7 +2,7 @@
 
 **Ce que ce fichier n'est pas** : un accès libre aux moteurs. La passerelle
 parc n'accepte que les actions de son allowlist fermée (`CIBLES` dans
-`custom/passerelle-parc/gateway.py`), avec un `qui` humain, un `ref`
+la passerelle parc V1, supprimée), avec un `qui` humain, un `ref`
 idempotent et un double journal. Un bouton HA est un raccourci vers cette
 route, jamais un contournement.
 
@@ -65,7 +65,7 @@ class BoutonAction(EntiteLogement, ButtonEntity):
         if not qui:
             raise HomeAssistantError(
                 "Aucun compte humain configuré (`qui`). La passerelle refuse les "
-                "comptes machine : renseignez un identifiant de `custom/acces.yaml` "
+                "comptes machine : renseignez un identifiant de `v2/data/migration-v1/acces.yaml` "
                 "dans les options de l'intégration."
             )
         if self.action not in KNOWN_ACTIONS:

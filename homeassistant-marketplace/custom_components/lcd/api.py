@@ -43,7 +43,7 @@ class LcdResponseError(LcdError):
 
 
 class LcdClient:
-    """Client de la passerelle parc (`custom/passerelle-parc/`, :8443).
+    """Client de la passerelle parc (V1 supprimée, :8443).
 
     La passerelle est en **lecture seule** par défaut. Elle n'expose aucun
     mécanisme d'authentification machine natif aujourd'hui : en production

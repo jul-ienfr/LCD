@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Passerelle parc LCD",
-        "description": "Adresse de la passerelle parc LCD (`custom/passerelle-parc`, port 8443). Accessible depuis la box en LAN ou en WireGuard — jamais par Internet.",
+        "description": "Adresse de la passerelle parc LCD (V1 supprimée, port 8443). Accessible depuis la box en LAN ou en WireGuard — jamais par Internet.",
         "data": {
           "base_url": "Adresse de la passerelle",
           "token": "Jeton d'accès (facultatif)",
@@ -51,7 +51,7 @@
         },
         "data_description": {
           "scan_interval": "Entre 60 et 3600. La passerelle a son propre cache de 90 s : inutile de descendre plus bas.",
-          "qui": "Identifiant d'une personne de `custom/acces.yaml` (ex. `personne_02`). Obligatoire pour utiliser les boutons d'action : la passerelle refuse les comptes machine.",
+          "qui": "Identifiant d'une personne de `v2/data/migration-v1/acces.yaml` (ex. `personne_02`). Obligatoire pour utiliser les boutons d'action : la passerelle refuse les comptes machine.",
           "site_code": "Le code du site tel que déclaré dans v2 (table `sites`), ex. `site_santa_severa`. Nécessaire pour que l'ouverture d'une porte soit rattachée au bon site.",
           "webhook_url": "Ex. `https://api.exemple.fr/api/ha/evenements`. Vide = aucun événement envoyé (la porte s'ouvre quand même, mais v2 n'en garde pas de trace).",
           "webhook_secret": "Le même `HA_WEBHOOK_SECRET` que côté v2. Il signe chaque événement en HMAC-SHA256.",

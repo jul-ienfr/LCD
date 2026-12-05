@@ -19,7 +19,7 @@ CONF_BASE_URL: Final = "base_url"
 CONF_TOKEN: Final = "token"
 CONF_VERIFY_SSL: Final = "verify_ssl"
 CONF_SCAN_INTERVAL: Final = "scan_interval"
-# Compte humain de `custom/acces.yaml` (ex. `personne_02`) sous lequel les
+# Compte humain de `v2/data/migration-v1/acces.yaml` (ex. `personne_02`) sous lequel les
 # écritures relayées depuis HA sont tracées. Jamais un compte machine :
 # la passerelle refuse `auto`, `llm`, `jev`, `moteur-*` (400).
 CONF_QUI: Final = "qui"
@@ -29,7 +29,7 @@ DEFAULT_VERIFY_SSL: Final = True
 MIN_SCAN_INTERVAL: Final = 60
 MAX_SCAN_INTERVAL: Final = 3600
 
-# --- Routes passerelle (custom/passerelle-parc/gateway.py, lecture) ----------
+# --- Routes passerelle (V1 supprimée, lecture) ----------
 ROUTE_HEALTH: Final = "/health"
 ROUTE_READY: Final = "/ready"
 ROUTE_APERCU_PARC: Final = "/api/apercu-parc"
@@ -39,7 +39,7 @@ ROUTE_ACTION: Final = "/v1/action"
 
 # --- Actions relayables (allowlist fermée côté passerelle) -------------------
 # Ne JAMAIS élargir ici : cette liste est un miroir de `CIBLES` dans
-# `custom/passerelle-parc/gateway.py`. Toute action absente là-bas ressort en
+# la passerelle parc V1 (supprimée). Toute action absente là-bas ressort en
 # 403 ; l'ajouter ici ne la débloque pas, et l'y oublier ne la bloque pas.
 # La source de vérité reste la passerelle : ce miroir sert à ne pas exposer
 # dans HA un service que la passerelle refusera.

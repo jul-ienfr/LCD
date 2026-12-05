@@ -43,7 +43,7 @@ input_boolean:
   # le dernier état (l'adaptateur runtime-box flipppe via services).
   log2_copro_verifiee:
     name: "log2 copro vérifiée (accord écrit + Cerfa)"
-  # Features on/off ← custom/logements.yaml log2.features: (§1.5.5, §1.6.4-1)
+  # Features on/off ← v2/data/migration-v1/logements.yaml log2.features: (§1.5.5, §1.6.4-1)
   # 1 feature = 1 flag + 1 dossier + 1 dashboard visibility:
   log2_enable_smart_lock:
     name: "log2 smart lock (on = Nuki, off = boîte à clés)"

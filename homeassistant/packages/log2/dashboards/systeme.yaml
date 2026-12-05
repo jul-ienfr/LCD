@@ -1,7 +1,7 @@
 # homeassistant/packages/log2/dashboards/systeme.yaml — Dashboard SYSTÈME log2 (§1.6.4).
 # super_admin/admin seuls. `copro.verifiee: false` = mise en ligne BLOQUÉE.
 # Visibility §1.6 + §1.6.4-1 : switcher `input_select.logement_actif in [log2, tous]`
-# + `input_boolean.log2_enable_*` (§1.5.5, miroir custom/logements.yaml LIGHT).
+# + `input_boolean.log2_enable_*` (§1.5.5, miroir v2/data/migration-v1/logements.yaml LIGHT).
 
 title: Système
 views:

@@ -106,7 +106,7 @@ views:
       - type: markdown
         content: >
           Inventaire (`inventaire_biens: on`) : scan QR/NFC → fiche bien
-          (`custom/inventaire/log1/biens.yaml`), alertes dormant >90 j /
+          (`l'inventaire V2`), alertes dormant >90 j /
           état ≤2 / garantie <30 j.
         visibility:
           - condition: state

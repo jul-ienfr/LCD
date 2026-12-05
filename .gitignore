@@ -21,7 +21,6 @@ state-test-*/
 # Instances privées par logement / parc (P1-7)
 docs/log1/
 docs/log2/
-docs/parc/
 docs/strategie-famille/
 !docs/templates/
 

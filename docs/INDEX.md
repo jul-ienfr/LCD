@@ -123,13 +123,12 @@ Côté application :
 | `docs/registres/radar-projets-rea-replica.md` | veille terrain | ACTIF |
 | `docs/registres/teardowns-rea.md` | analyse concurrentielle | ACTIF |
 
-## Archives
+## Documents privés (hors git)
 
-| Dossier | Contenu | Statut |
-|---|---|---|
-| `docs/archive/DEPLOIEMENT-NETLIFY-2026-11.md` | déploiement Netlify abandonné | ARCHIVE |
-| `docs/plans-archives/` | versions successives des plans V1 (v1 → v4) | ARCHIVE |
-| `docs/log1/`, `docs/log2/`, `docs/parc/` | journaux et notes V1 | ARCHIVE |
+| Dossier | Contenu |
+|---|---|
+| `docs/log1/`, `docs/log2/` | dossiers de copropriété (règlement, PV d'AG, accord syndic, mairie) |
+| `docs/strategie-famille/` | notes familiales et financières |
 
 ## Annexes actives
 

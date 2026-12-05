@@ -2,7 +2,7 @@
 # Wizard onboarding §2.7, routage :8050 (panel_iframe), supervision, kill-switch jev_enabled.
 # super_admin/admin seuls. `copro.verifiee: false` = mise en ligne BLOQUÉE (carte rouge).
 # Visibility §1.6 + §1.6.4-1 : `input_select.logement_actif in [log1, tous]` sur toutes les vues/cartes.
-# Features on/off : `input_boolean.log1_enable_*` (§1.5.5, miroir custom/logements.yaml).
+# Features on/off : `input_boolean.log1_enable_*` (§1.5.5, miroir v2/data/migration-v1/logements.yaml).
 
 title: Système
 views:
@@ -55,7 +55,7 @@ views:
               - tous
       - type: markdown
         content: >
-          Features on/off par logement (`custom/logements.yaml`, §1.5.1) :
+          Features on/off par logement (`v2/data/migration-v1/logements.yaml`, §1.5.1) :
           toggle → écrit YAML + reload + backup auto + entrée `decision.log1.jsonl`.
           Désactivation incendie/vanne = double confirmation + motif.
         visibility:

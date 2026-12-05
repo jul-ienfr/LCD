@@ -154,7 +154,7 @@ pas qu'une nouvelle version existe.
 - **Lecture par défaut.** Les écritures sont des boutons désactivés dans le
   registre HA ; il faut les activer exprès.
 - **Aucun compte machine inventé.** Un bouton exige un `qui`humain
-  (`custom/acces.yaml`), sinon il refuse de partir.
+  (`v2/data/migration-v1/acces.yaml`), sinon il refuse de partir.
 - **La passerelle reste seule juge** de l'allowlist, du RBAC et du journal.
 - **Pas d'authentification machine côté passerelle aujourd'hui** : l'intégration
   envoie un jeton si on en configure un, mais la passerelle l'ignore encore.

@@ -6,7 +6,7 @@ Cette page est le mode d'emploi de l'intégration, pas la décision d'architectu
 ## Ce qu'elle fait
 
 L'intégration relie Home Assistant à la **passerelle parc LCD** (celle qui
-tourne sur le VPS du parc, `custom/passerelle-parc/`). Elle lit l'aperçu du
+tournait sur le VPS du parc, supprimée avec la V1 le 2026-12-04). Elle lit l'aperçu du
 parc et le présente comme des entités HA, une box devenant un appareil.
 
 Elle ne parle **jamais** aux moteurs directement, et ne contourne aucune règle
@@ -77,7 +77,7 @@ l'entrée n'est pas créée.
 | Option | Rôle |
 |---|---|
 | **Intervalle de rafraîchissement** | 60 à 3600 s, défaut 300. La passerelle a son propre cache de 90 s : descendre plus bas ne rafraîchit rien. |
-| **Compte humain (`qui`)** | Identifiant d'une personne de `custom/acces.yaml`. Obligatoire pour les boutons. |
+| **Compte humain (`qui`)** | Identifiant d'une personne de `v2/data/migration-v1/acces.yaml`. Obligatoire pour les boutons. |
 | **Vérifier le certificat TLS** | Identique au champ de configuration. |
 | **Code site (`site_code`)** | Identifiant du site pour les événements porte envoyés à v2. |
 | **URL webhook v2 (`webhook_url`)** | Endpoint qui reçoit les événements signés, ex. `https://v2.exemple.fr/api/ha/evenements`. |
