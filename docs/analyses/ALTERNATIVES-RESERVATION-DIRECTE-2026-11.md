@@ -18,7 +18,7 @@ Documenter les sites et outils nommés dans la capture WhatsApp du 2026-11-26, a
 - **Clean-room / R-12** : comportement et positionnement observés depuis des sources publiques uniquement ; aucune copie de code, design, textes marketing, marques déposées ou assets. Les formulations ci-dessous sont des résumés factuels, pas des reprises.
 - **Source primaire** : OCR + lecture de la capture WhatsApp fournie le 2026-11-26. L'OCR est bruité ; les éléments non lisibles sont marqués comme tels.
 - **Vérification publique** : requêtes HTTP directes et lecture des pages publiques accessibles le 2026-11-26. Aucun compte créé, aucune connexion, aucun essai produit, aucun audit CGU/tarifs, aucun test de paiement, aucun contournement d'authentification/DRM/paywall, aucune attaque de backend, aucun scraping automatisé.
-- **Pas un teardown** : pas de VM lab dédiée, pas de journal des cibles REA rempli avant observation, pas de compte lab propre, pas de fiche `R-0X` dans `docs/registres/teardowns-rea.md`. Toute piste promue au rang de teardown doit suivre `docs/runbook-setup-lab-rea.md` et le format de `docs/registres/teardowns-rea.md`.
+- **Pas un teardown** : pas de VM lab dédiée, pas de journal des cibles REA rempli avant observation, pas de compte lab propre, pas de fiche `R-0X` dans `docs/registres/teardowns-rea.md`. Toute piste promue au rang de teardown doit suivre `docs/runbooks/runbook-setup-lab-rea.md` et le format de `docs/registres/teardowns-rea.md`.
 - Ce document n'est pas un test fonctionnel ni une recommandation d'achat/intégration. Il sert à décider quelles pistes méritent un audit plus profond.
 
 ## Éléments extraits de la capture
@@ -94,7 +94,7 @@ Documenter les sites et outils nommés dans la capture WhatsApp du 2026-11-26, a
 ## Décision / suivi
 
 - **Aucun écart LCD prioritaire identifié à ce stade** : le screening ne prouve pas un manque produit LCD. Il identifie des cibles de veille.
-- **Pas de promotion en fiche REA sans cadrage** : avant R-11/R-12..., exiger VM lab isolée, compte lab dédié, journal des cibles, preuves comportementales et limites écrites (`docs/runbook-setup-lab-rea.md`).
+- **Pas de promotion en fiche REA sans cadrage** : avant R-11/R-12..., exiger VM lab isolée, compte lab dédié, journal des cibles, preuves comportementales et limites écrites (`docs/runbooks/runbook-setup-lab-rea.md`).
 - **Pas d'intégration / pas de nommage commercial** sans vérifier le service exact, les CGU, les tarifs, le périmètre fonctionnel et l'autorisation d'usage des marques.
 - Si l'objectif est la veille « réservation directe », prioriser Driing puis Tot-Ora pour une qualification plus précise.
 - Si l'objectif est la veille « canaux de distribution », confirmer d'abord si Greengo/Localoge/Locadirect désignent bien les services publics identifiés ci-dessus.

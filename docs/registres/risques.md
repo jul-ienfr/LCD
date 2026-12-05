@@ -11,7 +11,7 @@
 | R-07 | Dépassement seuils P1→P2→P3 par surprise | M×M | Seuils uniques §S4 + revue mensuelle + `procedure-migration-p2-p3.md` | super_admin | mensuel |
 | R-08 | Chargeback 180j sans dossier <7j | M×M | Dossier pré-assemblé + chargeback 1-tap (Should) + caution par canal tracée | comptable | par litige |
 | R-09 | Contamination licence GPL (copier-coller HotelDruid/QloApps/Vik/ERPNext) | M×H | Inspiration fonctionnelle OK, copier-coller NON en repo privé/client ; MIT/Apache seul réutilisable tel quel (benchmark OSS) | super_admin | avant toute reprise |
-| R-10 | Fuite token / vol box-VPS-vault | M×H | `runbook-fuite-token.md` + `runbook-vol-box-vps-vault.md` + rotation 90j `X-LCD-Box` + révocation `acces.yaml` | super_admin | drill avant G3 |
+| R-10 | Fuite token / vol box-VPS-vault | M×H | `docs/runbooks/runbook-fuite-token.md` + `docs/runbooks/runbook-vol-box-vps-vault.md` + rotation 90j `X-LCD-Box` + révocation `acces.yaml` | super_admin | drill avant G3 |
 | R-11 | Bac-a-sable contamine par donnees reelles (PII/secrets/commits) | MxH | Faux jeu LAB marque seul + secrets lab faux gitignores + jamais PII reelle + runtime jamais committe + reset down -v + checkout fixtures (REQ-S-004) | super_admin | continu |
 | R-12 | Teardown REA contamine le repo (code/design pompé, CGU violée, backend attaqué) | M×H | Clean-room §S10 (socle v1) : comportement seul + preuves + limites, jamais de dump ; lab isolé sans secrets + journal des cibles + juriste comme mandats/CGV ; P10-9b + registre `teardowns-rea.md` | super_admin | continu |
 | R-13 | Dépendance à un fournisseur unique de distribution | H×H | ADR-01 + benchmark, contrat avec export/résiliation, iCal maintenu, monitoring et réconciliation, plan de retrait | fondateur | avant L1 |

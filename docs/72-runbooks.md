@@ -5,7 +5,7 @@ Statut : ACTIF
 Propriétaire : exploitation
 Dernière vérification : 2026-12-04
 Remplace / remplacé par : —
-Source de vérité : docs/ops/, v2/
+Source de vérité : docs/ops/, docs/runbooks/, v2/
 ```
 
 Les runbooks V1 (R-01 → R-11) ont été supprimés avec la V1 le 2026-12-04
@@ -23,6 +23,11 @@ et ne décrivent plus l'exploitation.
 | OTA, channel manager, ICS | `v2/RUNBOOK-OTA.md` |
 | Débloquer les gates externes | `docs/runbooks/debloquer-gates-externes.md` |
 | Distribution temps réel | `docs/runbooks/distribution-temps-reel.md` |
+| Export comptable | `docs/runbooks/runbook-export-comptable.md` |
+| Fuite de token / compromission | `docs/runbooks/runbook-fuite-token.md` |
+| Panne passerelle / restauration WireGuard | `docs/runbooks/runbook-panne-wg-restore.md` |
+| Setup du lab REA (VM isolée) | `docs/runbooks/runbook-setup-lab-rea.md` |
+| Vol de box / VPS / coffre | `docs/runbooks/runbook-vol-box-vps-vault.md` |
 
 ## Règle
 

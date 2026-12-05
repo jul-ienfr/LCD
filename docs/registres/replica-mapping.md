@@ -49,4 +49,4 @@
   angle entrepreneur (ce que les users détestent de ces inbox) → décision
   retenir (spec maison → 7 j vitrine) ou écarter (motif).
 - **Statut** : cadrage prêt, exécution lab en attente (VM isolée + comptes
-  lab à préparer, voir `docs/runbook-setup-lab-rea.md` §1).
+  lab à préparer, voir `docs/runbooks/runbook-setup-lab-rea.md` §1).

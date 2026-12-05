@@ -138,18 +138,14 @@ restent valides.
 | Document | Rôle | Statut |
 |---|---|---|
 | `docs/ag-sas-p10-12.md` | assemblée générale / SAS | ACTIF |
-| `docs/checklist-taches-restantes.md` | tâches terrain V1 (55 items) | ACTIF |
+| `docs/checklist-taches-restantes.md` | tâches terrain V1 (55 items) | ARCHIVE |
 | `docs/decision-serrure-acces.md` | décision serrure et accès | ACTIF |
 | `docs/marque-formation-p10-11.md` | marque et formation | ACTIF |
 | `docs/panier-p0-chiffre.md` | panier P0 chiffré | ACTIF |
 | `docs/revue-modele-eco-p10-10.md` | revue du modèle économique | ACTIF |
-| `docs/runbook-export-comptable.md` | export comptable | ACTIF |
-| `docs/runbook-fuite-token.md` | fuite de token | ACTIF |
-| `docs/runbook-panne-wg-restore.md` | panne passerelle / restauration | ACTIF |
-| `docs/runbook-setup-lab-rea.md` | mise en place du lab de rea | ACTIF |
-| `docs/runbook-vol-box-vps-vault.md` | vol de box / VPS / coffre | ACTIF |
 | `docs/suivi-p0-terrain.md` | suivi P0 terrain | ACTIF |
-| `docs/README.md` | index V1 généré le 2026-10-24 | ARCHIVE |
+
+Les runbooks sont classés dans `docs/runbooks/` et indexés par `docs/72-runbooks.md`.
 
 ## Règles de lecture
 
