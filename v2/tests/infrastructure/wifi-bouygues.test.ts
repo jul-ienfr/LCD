@@ -59,6 +59,29 @@ function routeurStandard(): Routeur {
         ],
       };
     }
+    if (appel.url.includes("/api/v1/wireless/24")) {
+      if (appel.methode === "GET") {
+        return {
+          corps: {
+            wireless: {
+              ssid: "Maison",
+              security: { passphrase: "CleMaison" },
+            },
+          },
+        };
+      }
+      return { corps: {} };
+    }
+    if (appel.url.includes("/api/v1/wireless/5")) {
+      if (appel.methode === "GET") {
+        return {
+          corps: {
+            wireless: { ssid: "Maison", security: { passphrase: "CleMaison" } },
+          },
+        };
+      }
+      return { corps: {} };
+    }
     if (appel.url.includes("/api/v1/wireless/guest")) {
       if (appel.methode === "GET") {
         return {
@@ -207,5 +230,43 @@ describe("wifi Bbox : clé invité", () => {
       .map((appel) => Object.fromEntries(new URLSearchParams(appel.corps)));
     expect(coupures).toContainEqual({ enable: "1" });
     expect(coupures).toContainEqual({ enable: "0" });
+  });
+});
+
+describe("wifi Bbox : réseau principal", () => {
+  it("lit le SSID et la clé de la bande 2,4 GHz", async () => {
+    const { fetchImpl } = mock(routeurStandard());
+    const valeurs = await creerWifiBouygues(config(fetchImpl)).lireReseauPrincipal();
+    expect(valeurs).toEqual({ ssid: "Maison", cle: "CleMaison" });
+  });
+
+  it("écrit ssid et wpaKey sur les bandes présentes", async () => {
+    const { fetchImpl, appels } = mock(routeurStandard());
+    const valeurs = await creerWifiBouygues(config(fetchImpl)).changerReseauPrincipal({
+      ssid: "Nouveau",
+      cle: "NouvelleCle123",
+    });
+    expect(valeurs).toEqual({ ssid: "Nouveau", cle: "NouvelleCle123" });
+    const ecritures = appels
+      .filter(
+        (appel) =>
+          appel.methode === "PUT" && /\/wireless\/(24|5|6)/.test(appel.url),
+      )
+      .map((appel) => ({
+        url: appel.url.replace(/\?btoken=.*/, ""),
+        champs: Object.fromEntries(new URLSearchParams(appel.corps)),
+      }));
+    expect(ecritures).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          url: expect.stringContaining("/wireless/24"),
+          champs: { ssid: "Nouveau", wpaKey: "NouvelleCle123" },
+        }),
+        expect.objectContaining({
+          url: expect.stringContaining("/wireless/5"),
+          champs: { ssid: "Nouveau", wpaKey: "NouvelleCle123" },
+        }),
+      ]),
+    );
   });
 });

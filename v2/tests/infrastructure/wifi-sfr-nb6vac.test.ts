@@ -39,6 +39,10 @@ function htmlConfig(): string {
       <option value="7">7 jours</option>
     </select>
     <input type="submit" name="guest_post" value="Appliquer" />
+    <input type="text" name="ap_ssid" value="Maison" />
+    <input type="text" name="ap_ssid_ac" value="Maison5" />
+    <input type="submit" name="ap_post" value="Appliquer" />
+    <input type="submit" name="ac_post" value="Appliquer" />
   </form>
   </body></html>`;
 }
@@ -49,6 +53,14 @@ function htmlSecurite(): string {
     <input type="hidden" name="csrf" value="csrf-secu" />
     <input type="password" name="wlan_guest_wpakey" value="" />
     <button type="submit" name="submit_guest" value="Enregistrer">OK</button>
+  </form>
+  <form id="form_wlan_encryption" action="/wifi/security" method="post">
+    <input type="password" name="wlan_wpakey" value="CleMaison" />
+    <input type="submit" name="submit_ap" value="OK" />
+  </form>
+  <form id="form_wlan_ac_encryption" action="/wifi/security" method="post">
+    <input type="password" name="wlan_ac_wpakey" value="CleMaison5" />
+    <input type="submit" name="submit_ac" value="OK" />
   </form>
   </body></html>`;
 }
@@ -176,5 +188,48 @@ describe("wifi SFR NB6VAC : bascule automatique", () => {
     const champs = Object.fromEntries(new URLSearchParams(configPost!.corps));
     expect(champs.guest_active).toBeUndefined();
     expect(champs.guest_post).toBe("Appliquer");
+  });
+});
+
+
+describe("wifi SFR NB6VAC : réseau principal", () => {
+  it("lit le SSID principal du formulaire", async () => {
+    const { fetchImpl } = mock();
+    const valeurs = await creerWifiSfr({
+      ...config(fetchImpl),
+      variante: "nb6vac",
+    }).lireReseauPrincipal();
+    expect(valeurs).toEqual({ ssid: "Maison", cle: "CleMaison" });
+  });
+
+  it("applique SSID et clé sur les deux radios", async () => {
+    const { fetchImpl, appels } = mock();
+    await creerWifiSfr({
+      ...config(fetchImpl),
+      variante: "nb6vac",
+    }).changerReseauPrincipal({ ssid: "Nouveau", cle: "NouvelleCle123" });
+
+    const configPost = appels.find(
+      (appel) => appel.url.endsWith("/wifi/config") && appel.methode === "POST",
+    );
+    const champsConfig = Object.fromEntries(
+      new URLSearchParams(configPost!.corps),
+    );
+    expect(champsConfig).toMatchObject({ ap_ssid: "Nouveau" });
+    expect(champsConfig.ap_post).toBe("Appliquer");
+
+    const secuPosts = appels.filter(
+      (appel) =>
+        appel.url.endsWith("/wifi/security") && appel.methode === "POST",
+    );
+    const champsSecu = secuPosts.map((appel) =>
+      Object.fromEntries(new URLSearchParams(appel.corps)),
+    );
+    expect(champsSecu).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ wlan_wpakey: "NouvelleCle123" }),
+        expect.objectContaining({ wlan_ac_wpakey: "NouvelleCle123" }),
+      ]),
+    );
   });
 });

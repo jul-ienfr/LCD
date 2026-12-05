@@ -47,7 +47,11 @@ function routeurStandard(): Routeur {
     if (methode === "auth.checkToken") {
       return `<rsp stat="ok"><auth token="${SESSION}"/></rsp>`;
     }
-    if (methode?.startsWith("guest.")) {
+    if (methode === "wlan.getInfo" || methode === "wlan5.getInfo") {
+      const suffixe = methode === "wlan5.getInfo" ? "5" : "";
+      return `<rsp stat="ok"><${methode.split(".")[0]}><wl0 ssid="Maison${suffixe}" wpakey="CleMaison${suffixe}"/></${methode.split(".")[0]}></rsp>`;
+    }
+    if (methode?.startsWith("guest.") || methode?.startsWith("wlan.") || methode?.startsWith("wlan5.")) {
       return `<rsp stat="ok"></rsp>`;
     }
     return { statut: 500, xml: `<rsp stat="fail"><err code="500" msg="inconnue"/></rsp>` };
@@ -163,5 +167,33 @@ describe("wifi SFR : clé invité", () => {
           new URL(appel.url).searchParams.get("method") === "guest.disable",
       ),
     ).toBe(true);
+  });
+});
+
+describe("wifi SFR : réseau principal (neufbox)", () => {
+  it("lit le SSID et la clé du wl0", async () => {
+    const { fetchImpl } = mock(routeurStandard());
+    const valeurs = await creerWifiSfr(config(fetchImpl)).lireReseauPrincipal();
+    expect(valeurs).toEqual({ ssid: "Maison", cle: "CleMaison" });
+  });
+
+  it("applique SSID et clé sur 2,4 et 5 GHz", async () => {
+    const { fetchImpl, appels } = mock(routeurStandard());
+    const valeurs = await creerWifiSfr(config(fetchImpl)).changerReseauPrincipal({
+      ssid: "Nouveau",
+      cle: "NouvelleCle123",
+    });
+    expect(valeurs).toEqual({ ssid: "Nouveau", cle: "NouvelleCle123" });
+    const methodes = appels
+      .filter((appel) => appel.methode === "POST")
+      .map((appel) => new URL(appel.url).searchParams.get("method"));
+    expect(methodes).toEqual(
+      expect.arrayContaining([
+        "wlan.setWl0Ssid",
+        "wlan.setWl0Wpakey",
+        "wlan5.setWl0Ssid",
+        "wlan5.setWl0Wpakey",
+      ]),
+    );
   });
 });

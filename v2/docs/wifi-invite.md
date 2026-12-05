@@ -163,13 +163,22 @@ clé et de ne pas recréer une clé encore valable.
   à défaut, la Livebox utilise le mot de passe d'usine dérivé de la clé
   d'étiquette (8 premiers caractères), fourni par
   `wifi_principal_password`. Freebox exige toujours `appId`/`appToken`.
-- Capacité optionnelle `WifiPrincipalPort`, testée par `aWifiPrincipal()` :
-  Freebox et Livebox l'implémentent ; SFR et Bbox restent sur l'invité.
+- Capacité `WifiPrincipalPort`, testée par `aWifiPrincipal()` : les quatre
+  opérateurs l'implémentent désormais.
 - Freebox : lecture/écriture par `wifi/bss/` ; seuls les BSS dont le SSID
   diffère du SSID invité sont modifiés. La forme exacte du PUT reste à
   confirmer sur firmware réel.
 - Livebox : l'interface principale est celle qui ne contient pas « guest » ;
   l'écriture porte `SSID` et `Security.KeyPassPhrase`.
+- SFR : neufbox lit `wlan.getInfo` / `wlan5.getInfo` (`wl0.ssid`,
+  `wl0.wpakey`) et écrit `wlan.setWl0Ssid` / `wlan.setWl0Wpakey` (idem
+  `wlan5`) ; NB6VAC lit `ap_ssid`/`ap_ssid_ac` dans
+  `form_access_point_config` et écrit les formulaires
+  `form_wlan_encryption` / `form_wlan_ac_encryption`. La radio 5 GHz est
+  appliquée seulement si elle existe.
+- Bbox : lecture par `GET /wireless/24|5|6`, écriture `PUT /wireless/{bande}`
+  avec `ssid` et `wpaKey` ; seules les bandes qui répondent en lecture sont
+  écrites.
 
 ## Recette sur box réelle
 
@@ -181,6 +190,11 @@ clé et de ne pas recréer une clé encore valable.
   (`getMIBs`), vérifier l'isolation, vérifier la reconnexion après rotation.
 - **SFR** : vérifier `auth.getToken` sur le modèle (NB6/NB6VAC), créer une clé,
   se connecter au SSID invité, vérifier l'isolation, couper via `guest.disable`.
+- **Réseau principal SFR** : lire `wlan.getInfo`, changer SSID/clé, vérifier
+  la reconnexion des appareils du propriétaire, puis contrôler que le Wi‑Fi
+  invité n'a pas été touché.
+- **Réseau principal Bbox** : lire `/wireless/24`, changer `ssid`/`wpaKey`,
+  vérifier la même clé sur 5/6 GHz, puis l'isolation invité.
 - **Bbox** : vérifier le login (attention au verrouillage 429), créer une clé,
   vérifier que `guest24` et `guest5` portent la même clé, couper le réseau.
 - Vérifier la portée du SSID invité dans toutes les pièces (répéteurs/mesh).
@@ -198,6 +212,10 @@ clé et de ne pas recréer une clé encore valable.
 - Réseau principal Livebox : le SSID est envoyé avec la sécurité dans
   `setWLANConfig` ; certains firmwares peuvent l'ignorer (la clé, elle, est
   bien appliquée).
+- Réseau principal SFR/Bbox : les champs suivent les protocoles documentés
+  (`wl0.ssid/wpakey`, `ap_ssid*`, `ssid/wpaKey`) mais ne sont pas vérifiés
+  sur box réelle ; l'écriture 5 GHz échoue proprement quand la radio est
+  absente.
 - SFR : deux variantes couvertes (neufbox et NB6VAC), mais les identifiants
   de formulaire NB6VAC peuvent changer avec un firmware ; en cas d'échec,
   l'adapter se déclare indisponible et le repli manuel s'applique.

@@ -19,7 +19,9 @@
 import type {
   CleInvite,
   ConfigBoxWifi,
+  ReseauPrincipal,
   WifiInvitePort,
+  WifiPrincipalPort,
 } from "@/application/ports/wifi-invite";
 import { ErreurMetier } from "@/domain/erreurs";
 import { genererCleInvite } from "@/domain/wifi-invite";
@@ -39,7 +41,9 @@ interface ReponseBbox {
   [cle: string]: unknown;
 }
 
-export function creerWifiBouygues(config: ConfigBouygues): WifiInvitePort {
+export function creerWifiBouygues(
+  config: ConfigBouygues,
+): WifiInvitePort & WifiPrincipalPort {
   const fetchImpl = config.fetchImpl ?? fetch;
   const racine = config.baseUrl.replace(/\/+$/u, "");
   const api = `${racine}/api/v1`;
@@ -197,6 +201,56 @@ export function creerWifiBouygues(config: ConfigBouygues): WifiInvitePort {
     return { ssid: null, passphrase: null };
   }
 
+  /** Extrait SSID/clé d'une réponse de bande (`/wireless/24`). */
+  function bandePrincipale(donnees: ReponseBbox): {
+    ssid: string | null;
+    cle: string | null;
+  } {
+    const bande =
+      donnees.wireless && typeof donnees.wireless === "object"
+        ? (donnees.wireless as Record<string, unknown>)
+        : donnees;
+    const ssidBrut = bande.ssid;
+    const ssid =
+      typeof ssidBrut === "string"
+        ? ssidBrut
+        : ssidBrut && typeof ssidBrut === "object"
+          ? ((ssidBrut as Record<string, unknown>).SSID as string | undefined) ??
+            ((ssidBrut as Record<string, unknown>).ssid as string | undefined) ??
+            null
+          : null;
+    const securite =
+      bande.security && typeof bande.security === "object"
+        ? (bande.security as Record<string, unknown>)
+        : {};
+    const cleBrute =
+      securite.passphrase ?? securite.key ?? bande.wpaKey ?? bande.passphrase;
+    return {
+      ssid: ssid?.trim() || null,
+      cle: typeof cleBrute === "string" && cleBrute.length > 0 ? cleBrute : null,
+    };
+  }
+
+  async function lireBande(bande: string): Promise<ReseauPrincipal | null> {
+    try {
+      const donnees = await requete("GET", `/wireless/${bande}`);
+      const valeurs = bandePrincipale(donnees);
+      return valeurs.ssid ? { ssid: valeurs.ssid, cle: valeurs.cle } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function ecrireBande(
+    bande: string,
+    input: { ssid: string; cle: string },
+  ): Promise<void> {
+    await requete("PUT", `/wireless/${bande}`, {
+      form: { ssid: input.ssid, wpaKey: input.cle },
+      btokenRequis: true,
+    });
+  }
+
   return {
     nom: "Bbox",
 
@@ -250,6 +304,29 @@ export function creerWifiBouygues(config: ConfigBouygues): WifiInvitePort {
         form: { enable: "0" },
         btokenRequis: true,
       });
+    },
+
+    async lireReseauPrincipal(): Promise<ReseauPrincipal | null> {
+      await session();
+      for (const bande of ["24", "5", "6"]) {
+        const valeurs = await lireBande(bande);
+        if (valeurs) return valeurs;
+      }
+      return null;
+    },
+
+    async changerReseauPrincipal(input: {
+      ssid: string;
+      cle: string;
+    }): Promise<ReseauPrincipal> {
+      await session();
+      // La bande 2,4 GHz existe sur tous les modèles ; 5 et 6 GHz seulement
+      // sur certains. On écrit celles qui répondent en lecture.
+      await ecrireBande("24", input);
+      for (const bande of ["5", "6"]) {
+        if (await lireBande(bande)) await ecrireBande(bande, input);
+      }
+      return input;
     },
   };
 }

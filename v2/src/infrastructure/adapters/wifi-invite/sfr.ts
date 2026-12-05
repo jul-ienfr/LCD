@@ -22,7 +22,9 @@
 import type {
   CleInvite,
   ConfigBoxWifi,
+  ReseauPrincipal,
   WifiInvitePort,
+  WifiPrincipalPort,
 } from "@/application/ports/wifi-invite";
 import { ErreurMetier } from "@/domain/erreurs";
 import { genererCleInvite } from "@/domain/wifi-invite";
@@ -175,7 +177,9 @@ function attributBool(balise: string, nom: string): boolean {
   return new RegExp(`\\b${nom}(\\s|=|>|/)`, "iu").test(balise);
 }
 
-export function creerWifiSfr(config: ConfigSfr): WifiInvitePort {
+export function creerWifiSfr(
+  config: ConfigSfr,
+): WifiInvitePort & WifiPrincipalPort {
   const fetchImpl = config.fetchImpl ?? fetch;
   const racine = config.baseUrl.replace(/\/+$/u, "");
   const apiBase = (
@@ -430,6 +434,93 @@ export function creerWifiSfr(config: ConfigSfr): WifiInvitePort {
     }
   }
 
+  /** Lit le SSID/clé d'un namespace wlan (2,4 GHz) ou wlan5 (5 GHz). */
+  async function lireWlanXml(
+    namespace: "wlan" | "wlan5",
+  ): Promise<ReseauPrincipal | null> {
+    const xml = await appelerXml(`${namespace}.getInfo`);
+    const debut = xml.indexOf("<wl0");
+    if (debut < 0) return null;
+    const fin = xml.indexOf(">", debut);
+    const balise = xml.slice(debut, fin < 0 ? undefined : fin);
+    const ssid = valeurAttribut(balise, "ssid")?.trim() ?? "";
+    if (!ssid) return null;
+    const cle = valeurAttribut(balise, "wpakey");
+    return { ssid, cle: cle && cle.length > 0 ? cle : null };
+  }
+
+  async function changerWlanXml(
+    namespace: "wlan" | "wlan5",
+    input: { ssid: string; cle: string },
+  ): Promise<void> {
+    const courant = await sessionNeufbox();
+    await appelerXml(
+      `${namespace}.setWl0Ssid`,
+      { token: courant, ssid: input.ssid },
+      true,
+    );
+    await appelerXml(
+      `${namespace}.setWl0Wpakey`,
+      { token: courant, wpakey: input.cle },
+      true,
+    );
+  }
+
+  async function lirePrincipalWeb(): Promise<ReseauPrincipal | null> {
+    await sessionWebPrete();
+    const configPage = await requeteWeb("/wifi/config");
+    const configForm = extraireFormulaire(
+      await configPage.text(),
+      "form_access_point_config",
+    );
+    const ssid = configForm?.champs.ap_ssid?.trim() ?? "";
+    if (!ssid) return null;
+    const secuPage = await requeteWeb("/wifi/security");
+    const secuForm = extraireFormulaire(
+      await secuPage.text(),
+      "form_wlan_encryption",
+    );
+    const cle = secuForm?.champs.wlan_wpakey ?? null;
+    return { ssid, cle: cle && cle.length > 0 ? cle : null };
+  }
+
+  async function changerPrincipalWeb(input: {
+    ssid: string;
+    cle: string;
+  }): Promise<void> {
+    await sessionWebPrete();
+    await soumettreFormulaire(
+      "/wifi/config",
+      "form_access_point_config",
+      { ap_ssid: input.ssid },
+      "ap_post",
+    );
+    await soumettreFormulaire(
+      "/wifi/security",
+      "form_wlan_encryption",
+      { wlan_wpakey: input.cle },
+      "submit_ap",
+    );
+    // Certains modèles exposent aussi une radio 5 GHz distincte : on applique
+    // la même valeur si le formulaire existe, sans échouer quand il est absent.
+    try {
+      await soumettreFormulaire(
+        "/wifi/config",
+        "form_access_point_config",
+        { ap_ssid_ac: input.ssid },
+        "ac_post",
+      );
+      await soumettreFormulaire(
+        "/wifi/security",
+        "form_wlan_ac_encryption",
+        { wlan_ac_wpakey: input.cle },
+        "submit_ac",
+      );
+    } catch {
+      // Radio 5 GHz absente de ce modèle : le 2,4 GHz a bien été appliqué.
+    }
+  }
+
   async function creerCleNeufbox(input: {
     dureeHeures: number;
   }): Promise<CleInvite> {
@@ -512,6 +603,36 @@ export function creerWifiSfr(config: ConfigSfr): WifiInvitePort {
         { guest_active: "off" },
         "guest_post",
       );
+    },
+
+    async lireReseauPrincipal(): Promise<ReseauPrincipal | null> {
+      const variante = await garantirVariante();
+      if (variante === "nb6vac") return lirePrincipalWeb();
+      try {
+        return await lireWlanXml("wlan");
+      } catch {
+        return lireWlanXml("wlan5");
+      }
+    },
+
+    async changerReseauPrincipal(input: {
+      ssid: string;
+      cle: string;
+    }): Promise<ReseauPrincipal> {
+      const variante = await garantirVariante();
+      if (variante === "nb6vac") {
+        await changerPrincipalWeb(input);
+        return input;
+      }
+      await changerWlanXml("wlan", input);
+      // La radio 5 GHz peut ne pas exister : on l'applique si elle répond.
+      try {
+        await lireWlanXml("wlan5");
+        await changerWlanXml("wlan5", input);
+      } catch {
+        // Modèle 2,4 GHz uniquement.
+      }
+      return input;
     },
   };
 }
