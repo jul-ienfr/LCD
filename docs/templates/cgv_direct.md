@@ -1,6 +1,6 @@
 # CGV direct — Conditions Générales de Vente (FR source, validée humain + relecture juriste initiale OBLIGATOIRE avant mise en ligne)
 # Template docs/templates/ — moteur direct §4-bis (§12.2). Plan type 14 articles (recommandé DGCCRF).
-# Variables {{ }} injectées depuis custom/logements.yaml + custom/branding.yaml + données résa moteur direct.
+# Variables {{ }} injectées depuis v2/data/migration-v1/logements.yaml + la configuration de marque V2 + données résa moteur direct.
 # Placeholders {{ }} INTOUCHABLES par la traduction (§5.7-ter) : montants, dates, heures, adresses,
 # noms propres, n° enregistrement = injectés APRÈS traduction. Traductions EN/ES/IT/DE validées humain,
 # toute autre maternelle = auto LLM badge auto. Garde-fou pré-publication : M-JEV-1 (Noul clause_abusive_R2121

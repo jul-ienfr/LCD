@@ -25,7 +25,7 @@ production :
 
 Les documents internes confirment déjà cette conclusion :
 
-- `docs/plans-archives/Plan Technique LCD - Pipeline automatisation complet.md:540` :
+- Plan Technique LCD (V1, supprimé le 2026-12-04) :
   « pas de temps réel gratuit viable — API Airbnb/Booking réservées aux
   partenaires agréés (pas de self-service), aucun channel manager open source
   maintenu avec push OTA (HotelDruid = moteur direct + iCal, pas de connecteur
@@ -34,13 +34,13 @@ Les documents internes confirment déjà cette conclusion :
   249 €/an, avec API 2-way Airbnb/Booking/Expedia, mais il faut le core
   VikBooking en plus. La recommandation est « acheter plutôt que réécrire » si
   le 2-way devient nécessaire.
-- `docs/plans-archives/Plan Passerelle Generale Parc - Pilotage Complet v1.md:114-128` :
+- Plan Passerelle Générale Parc v1 (V1, supprimé le 2026-12-04) :
   Airbnb est fermé aux partenaires agréés, Booking demande une certification
   Connectivity Provider, iCal n'est pas une source de vérité en production, et
   un channel manager agréé est envisagé au-delà de 10 unités.
 - `docs/registres/a-trancher.md:10` : T-03 impose le 0 € strict et la réécriture
   maison pour la V1 ; la V2 a livré le channel manager iCal, pas les API OTA.
-- `custom/passerelle-parc/README.md:253-256` : jamais d'écriture OTA automatique,
+- Passerelle parc V1 (supprimée le 2026-12-04) : jamais d'écriture OTA automatique,
   pas de channel manager 2-voies sans API fermée/certification.
 
 ## 3. Résultats de la recherche Internet

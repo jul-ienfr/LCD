@@ -51,4 +51,4 @@ cible visée (R-0X), compte lab utilisé (identifiant lab, jamais de mot de pass
 - [ ] Fiche complète (comportement + preuves + limites) dans `teardowns-rea.md`.
 - [ ] Journal des cibles à jour (fiche + décision).
 - [ ] Si retenu : spec maison chiffrée → P10-9b → 7 j vitrine log1.
-- [ ] Commit docs seuls sur `lab/docker` (+ push), traçabilité changelog + etat-reel.
+- [ ] Commit docs seuls sur `v2` (+ push), traçabilité changelog + etat-reel.

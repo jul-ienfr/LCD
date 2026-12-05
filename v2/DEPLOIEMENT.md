@@ -11,8 +11,7 @@ Source de vérité : v2/scripts/deployer.sh
 - **Cible retenue** : VPS Docker + Caddy + PostgreSQL (ADR-06, 2026-11-14)
 - **Procédure complète** : `docs/ops/runbook-production.md`
 - **Guide VPS détaillé** : `v2/DEPLOIEMENT-VPS.md`
-- **Ancienne cible Netlify** : archivée dans
-  `docs/archive/DEPLOIEMENT-NETLIFY-2026-11.md` — ne plus l'utiliser.
+- **Ancienne cible Netlify** : abandonnée, note supprimée avec la V1 le 2026-12-04.
 
 ## 1. Pré-requis
 

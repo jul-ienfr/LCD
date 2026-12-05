@@ -1,7 +1,7 @@
 # P10-10 — Revue modèle éco (trimestrielle, §S8)
 
 > Norme : socle v1 §S8 (modèle éco figé, revu trimestriel).
-> Moteur : `journal_revenus` (`custom/passerelle-parc/mandats.py`, batterie §71 verte) — la revue CHIFFRE, elle ne recode rien.
+> Moteur : `journal_revenus` (moteur V1 supprimé le 2026-12-04) — la revue CHIFFRE, elle ne recode rien.
 > Registre décision : `docs/registres/a-trancher.md` si arbitrage (prix, seuils, recrutement).
 
 ## 1. Forfaits rappel (§S1, `FORFAITS` figé)

@@ -5,7 +5,7 @@
 # (RUNTIME /config/ = gitignoré, JAMAIS commité) + preuve d'acceptation opposable.
 # Direct : contrat signé EXIGÉ avant envoi PIN. OTA : règlement via messagerie plateforme déjà traçé.
 # Placeholders {{ }} INTOUCHABLES par la traduction (§5.7-ter) : montants, dates, heures, adresses,
-# noms propres = injectés APRÈS traduction. Montants depuis custom/logements.yaml + moteur direct,
+# noms propres = injectés APRÈS traduction. Montants depuis v2/data/migration-v1/logements.yaml + moteur direct,
 # JAMAIS inventés. Phrase caution VERBATIM obligatoire (M-LLM-1, ne jamais reformuler) :
 # « Une empreinte de XXX EUR sera demandée à l'arrivée et libérée sous 7 jours après état des lieux. »
 # Mentions L.111-1 / L.112-1 / L.221-28 / L.612-1 + médiateur nom+site + ODR OBLIGATOIRES.

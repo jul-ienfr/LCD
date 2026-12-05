@@ -1,6 +1,6 @@
 # Règlement intérieur — {{ logement }} ({{ marque }})
 # Template versionné docs/templates/ — variables {{ marque }} + {{ logement }} + heures calmes {{ heures_calmes }}.
-# Instance par logement générée au wizard depuis custom/logements.yaml (copro art. 8/9) + custom/branding.yaml.
+# Instance par logement générée au wizard depuis v2/data/migration-v1/logements.yaml (copro art. 8/9) + la configuration de marque V2.
 # FR = langue source validée humain. Traductions ES/IT/DE validées humain, toute autre maternelle = auto LLM badge auto.
 
 1. Occupants max : {{ occupants_max }}. Fêtes interdites. Heures calmes : {{ heures_calmes }}.
