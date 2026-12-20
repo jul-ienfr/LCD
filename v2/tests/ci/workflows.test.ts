@@ -482,4 +482,15 @@ describe("garde-fou Archify en CI (spec 011, FR-018)", () => {
     expect(codes.length).toBeGreaterThan(0);
     expect(codes.some((code) => code.includes("cycle"))).toBe(false);
   });
+
+  it("les modifications de la baseline ou de l'outil déclenchent la CI", () => {
+    const push = workflow.on?.push as
+      | { branches?: string[]; paths?: string[] }
+      | undefined;
+    const pull = workflow.on?.pull_request as { paths?: string[] } | undefined;
+    for (const paths of [push?.paths ?? [], pull?.paths ?? []]) {
+      expect(paths).toContain(".archify/**");
+      expect(paths).toContain(".claude/skills/archify/**");
+    }
+  });
 });
