@@ -1366,8 +1366,8 @@
     {
       "id": "COUP-212982faa4c5",
       "code": "coupling/concentration",
-      "reason": "baseline T051 2026-12-15 after G3: 0 cycle, existing complexity accepted",
-      "sha256": "94769827772b99fb85c58a7ee84a65b674b208981f7b45e4f494f306edbd0a63"
+      "reason": "Revue 2026-12-20 : concentration de infrastructure/db/schema.ts (4823 lignes, seuil 1500) acceptee comme dette connue apres ajout des tables et colonnes des migrations 0128-0151 ; aucune nouvelle fonction critique, 0 cycle.",
+      "sha256": "be01cc1d58687e747a88b01621530ce2c948288e5818912068b2d634705b77de"
     },
     {
       "id": "COUP-6dcec7aab1eb",
@@ -1378,8 +1378,8 @@
     {
       "id": "COUP-86ee7736b6fd",
       "code": "coupling/concentration",
-      "reason": "Revue 2026-12-19 : preuves rafraichies apres lots i18n, decoupage T034 et ajout de la mesure d'usage ; concentration du module lib/i18n (43 % des lignes, 132132 sur 304772, 177 fichiers) acceptee comme dette connue, comme schema.ts et rapports-calculs.ts",
-      "sha256": "bb68af2c930df7f26fd685c04e86e1ffe7eec70ba0302cc2c6a4ed3b318a6c28"
+      "reason": "Revue 2026-12-20 : module lib/i18n, 43 % des lignes analysees (132157 sur 304801, 177 fichiers), concentration confirmee comme dette connue apres consolidation des catalogues et facades i18n ; 0 cycle.",
+      "sha256": "f8b086ea6a74ccb598a58ff0301cba2f09cb7ed3ec69e2c593cfecbb7598736d"
     },
     {
       "id": "COUP-eaba5fc1d55c",
@@ -1390,14 +1390,14 @@
     {
       "id": "COUP-f3c6eae8a57d",
       "code": "coupling/internal-leak",
-      "reason": "baseline T051 2026-12-15 after G3: 0 cycle, existing complexity accepted",
-      "sha256": "930b81373889484a97662ed559c3485455ec5db97dd5d694ba89e8e9ac0c9dec"
+      "reason": "Revue 2026-12-20 : application/ports sans fichier d'entree (1 module importe 89 des 111 fichiers directement, 262 imports), fuite interne preexistante acceptee comme dette d'architecture ; 0 cycle.",
+      "sha256": "bad4f8dd17dc93fb41cb44e1cb9c4cac63f1640838107305d35d17996d8ef4ce"
     },
     {
       "id": "COUP-fd8003ec3d2f",
       "code": "coupling/internal-leak",
-      "reason": "baseline T051 2026-12-15 after G3: 0 cycle, existing complexity accepted",
-      "sha256": "96c1dd2550637293116e016e44f812fdcfbfa9346a3b9f06c7bb8bee1453922d"
+      "reason": "Revue 2026-12-20 : lib/i18n sans fichier d'entree (1 module importe 4 des 177 fichiers directement, 81 imports), fuite interne preexistante acceptee comme dette d'architecture ; 0 cycle.",
+      "sha256": "4ba54e60df104c364df4799c8ec2935857f7b04765f06c55e1e34f6f05aa02a9"
     }
   ]
 }
