@@ -11,6 +11,7 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { DrizzleRestrictionSejourRepository } from "@/infrastructure/db/repositories/restriction-sejour-repository";
 import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-repository";
+import { DrizzleTarificationRepository } from "@/infrastructure/db/repositories/tarification-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsDemandes } from "@/lib/i18n-demandes";
 import { logErreur } from "@/lib/logger";
@@ -27,6 +28,8 @@ function texte(donnees: FormData, nom: string): string {
 const STATUTS_FILTRE = ["nouvelle", "qualifiee", "convertie", "refusee"] as const;
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsDemandes(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const filtre = event.url.searchParams.get("statut") ?? "";
@@ -82,6 +85,7 @@ function demanderReservation(): DemanderReservationDirecte {
     new DrizzleBlocageRepository(),
     new DrizzleLogementRepository(),
     new DrizzleRestrictionSejourRepository(),
+    new DrizzleTarificationRepository(),
   );
 }
 

@@ -1,16 +1,18 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsMissions } from "@/lib/i18n-missions";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
-  import { traductionsTournee } from "@/lib/i18n-tournee";
+  
+  
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
 
-  const t = $derived(traductionsMissions(data.langue));
-  const tt = $derived(traductionsTournee(data.langue));
-  const statuts = $derived(traductionsStatuts(data.langue));
+  const t = $derived(data.t);
+  const tt = $derived(data.tt);
+  const statuts = $derived(data.statuts);
 </script>
 
 <svelte:head>
@@ -23,8 +25,8 @@
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
         {t.espace}
       </p>
-      <h1 class="text-3xl font-semibold tracking-tight">{t.titre(data.moisLibelle)}</h1>
-      <p class="text-encre-douce">{t.resume(data.missions.length, data.prestataires.length)}</p>
+      <h1 class="text-3xl font-semibold tracking-tight">{tf(t.titre, { mois: data.moisLibelle }, data.langue)}</h1>
+      <p class="text-encre-douce">{tf(t.resume, { extras: data.missions.length, commandes: data.prestataires.length }, data.langue)}</p>
     </div>
   </header>
 
@@ -35,7 +37,7 @@
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href="/hote/missions/tournee">
       {tt.titrePage}
     </a>
-    <a class="ui-lien-action ml-auto text-sm" href="/presta">{t.espacePresta}</a>
+    <a class="ui-lien-action ms-auto text-sm" href="/presta">{t.espacePresta}</a>
   </div>
 
   {#if data.ok}
@@ -45,7 +47,7 @@
       {:else if data.ok === "preuve_refusee"}
         {t.okPreuveRefusee}
       {:else if data.okRef && data.okDate}
-        {t.creeePour(data.okRef, data.okDate)}
+        {tf(t.creeePour, { ref: data.okRef, date: data.okDate }, data.langue)}
       {:else}
         {t.creee}
       {/if}
@@ -145,9 +147,9 @@
             {#if mission.pointage !== "non_commence"}
               <p class="mt-1 text-sm">
                 {#if mission.finReelle}
-                  {t.pointageFin(mission.debutReel ?? "?", mission.finReelle)}
+                  {tf(t.pointageFin, { debut: mission.debutReel ?? "?", fin: mission.finReelle }, data.langue)}
                 {:else}
-                  {t.pointageDebut(mission.debutReel ?? "?")}
+                  {tf(t.pointageDebut, { heure: mission.debutReel ?? "?" }, data.langue)}
                 {/if}
                 {#if mission.debutHorsLigne || mission.finHorsLigne}
                   <span class="text-encre-faine">· {t.pointageHorsLigne}</span>
@@ -155,7 +157,7 @@
               </p>
               {#if mission.dureeReelle !== null}
                 <p class="mt-1 text-sm text-encre-douce">
-                  {t.dureeReelle(mission.dureeReelle, mission.dureePrevue, mission.ecart ?? "")}
+                  {tf(t.dureeReelle, { reelle: mission.dureeReelle, prevue: mission.dureePrevue, ecart: mission.ecart ?? "" }, data.langue)}
                 </p>
               {/if}
             {/if}
@@ -170,15 +172,15 @@
                 <span class="ui-badge">{t.preuveStatuts[mission.preuve]}</span>
               {/if}
               {#if mission.preuveSoumiseLe}
-                <span class="ml-2 text-xs text-encre-faine">{t.preuveSoumiseLe(mission.preuveSoumiseLe)}</span>
+                <span class="ms-2 text-xs text-encre-faine">{tf(t.preuveSoumiseLe, { le: mission.preuveSoumiseLe }, data.langue)}</span>
               {/if}
               {#if mission.preuveValideeLe && mission.preuveValideePar}
-                <span class="ml-2 text-xs text-encre-faine">
-                  {t.preuveValideeLe(mission.preuveValideeLe, mission.preuveValideePar)}
+                <span class="ms-2 text-xs text-encre-faine">
+                  {tf(t.preuveValideeLe, { le: mission.preuveValideeLe, qui: mission.preuveValideePar }, data.langue)}
                 </span>
               {/if}
               {#if mission.preuve === "refusee" && mission.preuveMotif}
-                <p role="alert" class="ui-alerte ui-alerte--danger">{t.preuveMotif(mission.preuveMotif)}</p>
+                <p role="alert" class="ui-alerte ui-alerte--danger">{tf(t.preuveMotif, { motif: mission.preuveMotif }, data.langue)}</p>
               {/if}
 
               {#if mission.preuveAHacher}
@@ -194,7 +196,7 @@
                       maxlength={data.motifRefusMax}
                     ></textarea>
                     <span class="text-xs text-encre-faine">
-                      {t.motifRefusAide(data.motifRefusMin, data.motifRefusMax)}
+                      {tf(t.motifRefusAide, { min: data.motifRefusMin, max: data.motifRefusMax }, data.langue)}
                     </span>
                   </label>
                   <div class="flex flex-wrap gap-2">

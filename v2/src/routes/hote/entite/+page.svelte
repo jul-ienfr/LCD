@@ -89,5 +89,51 @@
         <button class="ui-bouton ui-bouton--primaire" type="submit">{data.t.enregistrer}</button>
       </form>
     </section>
+
+    <section class="ui-carte space-y-4">
+      <div>
+        <h2 class="text-lg font-semibold">{data.t.feParamTitre}</h2>
+        <p class="mt-1 text-sm text-encre-douce">{data.t.feParamAide}</p>
+      </div>
+      {#if data.facturationOk}
+        <p role="status" class="ui-alerte ui-alerte--ok">{data.t.feParamOk}</p>
+      {/if}
+      {#if data.erreurFacturationTexte}
+        <p role="alert" class="ui-alerte ui-alerte--danger">{data.erreurFacturationTexte}</p>
+      {/if}
+      <form class="space-y-4" method="POST" action="?/facturation">
+        <label class="block space-y-2">
+          <span class="ui-label">{data.t.feParamPays}</span>
+          <input
+            class="ui-champ w-24 font-mono uppercase"
+            name="pays"
+            maxlength="2"
+            minlength="2"
+            pattern="[A-Za-z]&#123;2&#125;"
+            required
+            defaultValue={data.facturation.pays}
+          />
+        </label>
+        <fieldset class="space-y-2">
+          <legend class="ui-label">{data.t.feParamFormats}</legend>
+          <div class="flex flex-wrap gap-4">
+            {#each data.formatsDisponibles as format (format.valeur)}
+              <label class="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="formats"
+                  value={format.valeur}
+                  defaultChecked={data.facturation.formats.includes(format.valeur)}
+                />
+                <span class="font-mono">{format.valeur}</span>
+              </label>
+            {/each}
+          </div>
+        </fieldset>
+        <button class="ui-bouton ui-bouton--primaire" type="submit">
+          {data.t.feParamEnregistrer}
+        </button>
+      </form>
+    </section>
   {/if}
 </main>

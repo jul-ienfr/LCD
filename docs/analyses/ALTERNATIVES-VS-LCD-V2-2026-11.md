@@ -4,6 +4,7 @@
 Statut : BROUILLON DE VEILLE
 Propriétaire : fondateur
 Dernière vérification : 2026-11-26
+Mise à jour : 2026-12-05 — analyse exhaustive des 8 cibles dans `docs/analyses/alternatives-2026-12/` (ce document reste la comparaison courte Driing/Tot-Ora/GreenGo/Localoge)
 Source primaire : docs/analyses/ALTERNATIVES-RESERVATION-DIRECTE-2026-11.md (capture WhatsApp 2026-11-26, OCR partiel)
 Méthode : synthèse clean-room depuis sources publiques déjà consignées dans le dépôt + documentation LCD V2 ; pas de nouveau teardown, pas de compte créé, pas de test produit
 Périmètre : alternatives nommées dans la capture ; pas une recommandation produit

@@ -251,6 +251,58 @@ export function documentOpenApi(origine: string): Record<string, unknown> {
           responses: reponseListe,
         },
       },
+      "/api/v1/statistiques": {
+        get: {
+          summary: "Statistiques par logement sur une période",
+          security: [{ cleApi: ["statistiques:lire"] }],
+          parameters: [
+            {
+              name: "debut",
+              in: "query",
+              required: false,
+              schema: { type: "string", format: "date" },
+            },
+            {
+              name: "fin",
+              in: "query",
+              required: false,
+              schema: { type: "string", format: "date" },
+            },
+            {
+              name: "mois",
+              in: "query",
+              required: false,
+              schema: { type: "string", pattern: "^\\d{4}-\\d{2}$" },
+            },
+          ],
+          responses: {
+            "200": { description: "Statistiques agrégées par logement" },
+          },
+        },
+      },
+      "/api/v1/statistiques/historique": {
+        get: {
+          summary: "Historique journalier des KPI (snapshots)",
+          security: [{ cleApi: ["statistiques:lire"] }],
+          parameters: [
+            {
+              name: "debut",
+              in: "query",
+              required: false,
+              schema: { type: "string", format: "date" },
+            },
+            {
+              name: "fin",
+              in: "query",
+              required: false,
+              schema: { type: "string", format: "date" },
+            },
+          ],
+          responses: {
+            "200": { description: "Snapshots journaliers par date" },
+          },
+        },
+      },
     },
   };
 }

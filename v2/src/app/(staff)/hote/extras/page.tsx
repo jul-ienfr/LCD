@@ -108,7 +108,7 @@ export default async function PageExtras() {
                       : "Tous les logements"}
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <p className="font-medium">
                     {formaterEuros(extra.prixCentimes)}
                   </p>

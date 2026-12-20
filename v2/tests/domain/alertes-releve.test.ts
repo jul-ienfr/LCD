@@ -3,6 +3,7 @@ import {
   alerterSurEcartRapprochement,
   alerterSurImpayes,
   alerterSurMargesNegatives,
+  construireAlertesKpi,
   construireAlertesReleves,
   SEUIL_ECART_BP,
 } from "@/domain/alertes-releve";
@@ -199,6 +200,53 @@ describe("construireAlertesReleves (T509)", () => {
           },
         ],
         lignesReleve: [ligne(10_000)],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("alertes de seuils KPI", () => {
+  it("déclenche occupation basse, DSO et annulations au-delà des seuils", () => {
+    const alertes = construireAlertesKpi({
+      tauxOccupation: 0.1,
+      dsoJours: 100,
+      tauxAnnulation: 0.4,
+    });
+    expect(alertes.map((alerte) => alerte.type).sort()).toEqual([
+      "annulations_elevees",
+      "dso_eleve",
+      "occupation_basse",
+    ]);
+    expect(alertes.every((alerte) => alerte.severite === "danger")).toBe(true);
+  });
+
+  it("signale une alerte simple entre le seuil et le double du seuil", () => {
+    const alertes = construireAlertesKpi({
+      tauxOccupation: 0.3,
+      dsoJours: 70,
+      tauxAnnulation: 0.25,
+    });
+    expect(alertes.map((alerte) => alerte.type).sort()).toEqual([
+      "annulations_elevees",
+      "dso_eleve",
+      "occupation_basse",
+    ]);
+    expect(alertes.every((alerte) => alerte.severite === "alerte")).toBe(true);
+  });
+
+  it("ne signale rien quand les indicateurs sont dans les seuils ou absents", () => {
+    expect(
+      construireAlertesKpi({
+        tauxOccupation: 0.8,
+        dsoJours: 20,
+        tauxAnnulation: 0.05,
+      }),
+    ).toEqual([]);
+    expect(
+      construireAlertesKpi({
+        tauxOccupation: null,
+        dsoJours: null,
+        tauxAnnulation: null,
       }),
     ).toEqual([]);
   });

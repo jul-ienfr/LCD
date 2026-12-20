@@ -6,12 +6,16 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleParametresFiscauxRepository } from "@/infrastructure/db/repositories/parametres-fiscaux-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
 import { env } from "@/lib/env";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsFactures } from "@/lib/i18n-factures";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
 import type { RequestHandler } from "./$types";
 
 const ROLES = ["admin", "hote", "comptable"];
 
-export const GET: RequestHandler = async ({ params, locals }) => {
+export const GET: RequestHandler = async (event) => {
+  const { params, locals } = event;
+  const t = traductionsFactures(langueRequete(event));
   const session = locals.session;
   const refus = verifierAccesApi(session, ROLES);
   if (refus) return refus;
@@ -21,7 +25,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     tenantId,
     params.id,
   );
-  if (!facture) return new Response("Facture introuvable", { status: 404 });
+  if (!facture) return new Response(t.factureIntrouvable, { status: 404 });
 
   const [logement, tenant, fiscal] = await Promise.all([
     new DrizzleLogementRepository().trouverParId(tenantId, facture.logementId),

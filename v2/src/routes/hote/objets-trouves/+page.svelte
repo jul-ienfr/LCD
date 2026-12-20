@@ -1,15 +1,16 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import { FORFAIT_OBJET_CENTIMES, JOURS_AVANT_DON } from "@/domain/objet-trouve";
   import { formaterEuros } from "@/lib/format";
-  import { traductionsRelation } from "@/lib/i18n-relation";
-
+  
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
 
-  const t = $derived(traductionsRelation(data.langue));
+  const t = $derived(data.t);
 
   const classesStatut: Record<string, string> = {
     trouve: "ui-badge ui-badge--alerte",
@@ -20,7 +21,7 @@
 
   function messageOk(ok: string): string {
     if (ok === "trouve") return t.okTrouve;
-    if (ok === "reclame") return t.okReclame(formaterEuros(FORFAIT_OBJET_CENTIMES));
+    if (ok === "reclame") return tf(t.okReclame, { montant: formaterEuros(FORFAIT_OBJET_CENTIMES) }, data.langue);
     if (ok === "envoye") return t.okEnvoye;
     if (ok === "donne") return t.okDonne;
     return t.okTrouve;
@@ -38,7 +39,7 @@
         {t.oSurtitre}
       </p>
       <h1 class="text-3xl font-semibold tracking-tight">{t.oTitre}</h1>
-      <p class="text-encre-douce">{t.oDescription(JOURS_AVANT_DON)}</p>
+      <p class="text-encre-douce">{tf(t.oDescription, { jours: JOURS_AVANT_DON }, data.langue)}</p>
     </div>
     <a class="inline-flex min-h-11 items-center text-sm underline" href="/hote">{t.retourTableau}</a>
   </header>
@@ -163,7 +164,7 @@
     </section>
 
     <section class="space-y-3">
-      <h2 class="text-lg font-semibold">{t.registreDe(logement.nom)}</h2>
+      <h2 class="text-lg font-semibold">{tf(t.registreDe, { nom: logement.nom }, data.langue)}</h2>
       {#if data.objets.length === 0}
         <p
           class="rounded-2xl border border-dashed border-bordure p-6 text-encre-douce"
@@ -179,7 +180,7 @@
                   {t.statuts[objet.statut] ?? objet.libelleStatut}
                 </span>
                 <span class="text-xs text-encre-faine">
-                  {t.trouveLeLabel(objet.trouveLe)}
+                  {tf(t.trouveLeLabel, { date: objet.trouveLe }, data.langue)}
                 </span>
               </div>
               <div>
@@ -200,7 +201,7 @@
               {/if}
               {#if objet.envoyeLe}
                 <p class="text-sm text-encre-douce">
-                  {t.envoyeLeLabel(objet.envoyeLe)}
+                  {tf(t.envoyeLeLabel, { date: objet.envoyeLe }, data.langue)}
                 </p>
               {/if}
 
@@ -238,7 +239,7 @@
                       class="ui-bouton ui-bouton--secondaire ui-bouton--petit"
                       type="submit"
                     >
-                      {t.marquerReclame(formaterEuros(FORFAIT_OBJET_CENTIMES))}
+                      {tf(t.marquerReclame, { montant: formaterEuros(FORFAIT_OBJET_CENTIMES) }, data.langue)}
                     </button>
                   </form>
                 </details>
@@ -268,7 +269,7 @@
                     </form>
                   {:else}
                     <p class="text-encre-faine">
-                      {t.donDans(objet.joursRestants)}
+                      {tf(t.donDans, { jours: objet.joursRestants }, data.langue)}
                     </p>
                   {/if}
                 {/if}

@@ -25,7 +25,7 @@ describe("UI clés API — T710", () => {
   it("n'affiche la clé en clair qu'au retour de création", () => {
     expect(serveur).toContain("return { cleClair: cle, nom: entite.nom }");
     expect(page).toContain("data-cle-clair");
-    expect(page).toContain("elle ne sera plus jamais affichée");
+    expect(page).toContain("{t.copierMaintenant}");
   });
 
   it("propose les six scopes et les actions natives", () => {

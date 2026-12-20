@@ -2,6 +2,7 @@ import { redirect, type RequestEvent } from "@sveltejs/kit";
 import { deuxFacteursRequis } from "@/domain/securite";
 import { emailDansAllowlistSuperAdmin } from "@/domain/utilisateur";
 import { env } from "@/lib/env";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 import { lireApercu } from "@/lib/server/apercu";
 
 export type SessionApp = NonNullable<App.Locals["session"]>;
@@ -31,7 +32,7 @@ export function verifierAccesApi(
   const roleBrut = session.user.role ?? "";
   const role = roleBrut === "operateur" ? "hote" : roleBrut;
   if (!estSuperAdmin(session) && !roles.includes(role)) {
-    return new Response("Accès refusé", { status: 403 });
+    return new Response(traductionsApiInterne("fr").accesRefuse, { status: 403 });
   }
   if (
     deuxFacteursRequis(

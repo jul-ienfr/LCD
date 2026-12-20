@@ -38,8 +38,18 @@ test("tourisme : lieu global, filtre catégorie et affichage voyageur", async ({
   await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
 
   await page.goto("/hote/planning?mois=2026-12");
-  await page.selectOption('select[name="logement"]', { label: logementNom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  // Navigation client SvelteKit : sans attendre l'URL, Playwright remplit le
+  // formulaire de l'ancien logement (déjà réservé sur ces dates).
+  const filtre = page.locator('select[name="logement"]');
+  await filtre.selectOption({ label: logementNom });
+  const logementId = await filtre.inputValue();
+  await Promise.all([
+    page.waitForURL((url) => url.searchParams.get("logement") === logementId),
+    page.getByRole("button", { name: "Afficher" }).click(),
+  ]);
+  await expect(
+    page.locator('form[action^="?/creer"] select[name="logementId"]'),
+  ).toHaveValue(logementId);
   await page.fill('input[name="ref"]', ref);
   await page.fill('input[name="debut"]', "2026-12-01");
   await page.fill('input[name="fin"]', "2026-12-04");

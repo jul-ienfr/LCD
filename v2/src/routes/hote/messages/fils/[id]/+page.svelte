@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { formaterAvecOptions } from "@/lib/i18n/formater";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { PageData } from "./$types";
   import { LIBELLES_CANAL_FIL } from "@/domain/fil-voyageur";
-  import { messageFils } from "@/lib/i18n-fils";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
+  
 
   let { data, form }: {
     data: PageData;
@@ -23,14 +24,14 @@
   } = $props();
 
   const t = $derived(data.t);
-  const statuts = $derived(traductionsStatuts((data as { langue?: string }).langue));
+  const statuts = $derived(data.statuts);
   const ok = $derived(data.ok);
 
   const brouillons = $derived(data.messages.filter((m) => m.statut === "brouillon"));
 
   function dateHeure(valeur: Date | string): string {
     const date = valeur instanceof Date ? valeur : new Date(valeur);
-    return date.toLocaleString("fr-FR", {
+    return formaterAvecOptions(date, data.langueInterface, {
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
@@ -59,7 +60,7 @@
     </p>
   </header>
 
-  {#if ok}<p class="ui-alerte ui-alerte--succes" role="status">{messageFils(t, ok)}</p>{/if}
+  {#if data.okMessage}<p class="ui-alerte ui-alerte--succes" role="status">{data.okMessage}</p>{/if}
   {#if form?.erreur}<p class="ui-alerte ui-alerte--danger" role="alert">{form.erreur}</p>{/if}
 
   <section class="space-y-3" aria-label={t.colonneMessages}>
@@ -128,6 +129,15 @@
 
   <section class="ui-carte space-y-4">
     <h2 class="text-xl font-semibold">{t.repondre}</h2>
+    {#if data.fenetreWhatsApp.ouverte}
+      <p class="text-sm text-encre-faine">
+        {tf(t.whatsappFenetreOuverte, { heures: data.fenetreWhatsApp.heuresRestantes }, data.langueInterface)}
+      </p>
+    {:else}
+      <p class="ui-alerte ui-alerte--alerte" role="status">
+        {t.whatsappFenetreFermee}
+      </p>
+    {/if}
     <form method="POST" action="?/repondre" class="space-y-3">
       <div class="grid gap-3 sm:grid-cols-3">
         <label class="ui-champ-groupe">
@@ -148,6 +158,10 @@
         <!-- `defaultValue` (non contrôlé) : l'hydratation ne réécrit pas la
              saisie déjà tapée pendant le chargement de la page. -->
         <textarea class="ui-champ" name="contenu" rows="6" required defaultValue={form?.contenu ?? ""}></textarea>
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="modele" value="1" />
+        {tf(t.whatsappModele, { nom: data.modeleWhatsApp.nom }, data.langueInterface)}
       </label>
       <div class="flex flex-wrap gap-2">
         <button class="ui-bouton" type="submit">{t.envoyer}</button>
@@ -219,9 +233,9 @@
   <section class="ui-carte space-y-3">
     <h2 class="text-xl font-semibold">{t.consignes}</h2>
     <ul class="space-y-1 text-sm">
-      <li>Email : {data.fil.consentements.email ? "autorisé" : "retiré"}</li>
-      <li>SMS : {data.fil.consentements.sms ? "autorisé" : "retiré"}</li>
-      <li>WhatsApp : {data.fil.consentements.whatsapp ? "autorisé" : "retiré"}</li>
+      <li>{tf(t.consentementEmail, { etat: data.fil.consentements.email ? t.consentementAutorise : t.consentementRetire }, data.langueInterface)}</li>
+      <li>{tf(t.consentementSms, { etat: data.fil.consentements.sms ? t.consentementAutorise : t.consentementRetire }, data.langueInterface)}</li>
+      <li>{tf(t.consentementWhatsapp, { etat: data.fil.consentements.whatsapp ? t.consentementAutorise : t.consentementRetire }, data.langueInterface)}</li>
     </ul>
     <form method="POST" action="?/consentement" class="flex flex-wrap items-end gap-2">
       <label class="ui-champ-groupe">

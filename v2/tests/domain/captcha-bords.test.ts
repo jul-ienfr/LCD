@@ -56,4 +56,32 @@ describe("verifierChallengeCaptcha — bords", () => {
       }),
     ).toBe(false);
   });
+
+  it("refuse chaque champ obligatoire manquant séparément", () => {
+    const signer = (payload: unknown) => {
+      const charge = Buffer.from(JSON.stringify(payload), "utf8").toString(
+        "base64url",
+      );
+      const signature = createHmac("sha256", SECRET)
+        .update(charge)
+        .digest("base64url");
+      return `${charge}.${signature}`;
+    };
+    const e = Date.now() + 60_000;
+    for (const payload of [
+      { e, n: "n" }, // h manquant
+      { e, h: "h" }, // n manquant
+      { e: "pas-un-nombre", n: "n", h: "h" },
+    ]) {
+      expect(
+        verifierChallengeCaptcha({
+          secret: SECRET,
+          token: signer(payload),
+          nonce: "n",
+          reponse: "1",
+        }),
+        JSON.stringify(payload),
+      ).toBe(false);
+    }
+  });
 });

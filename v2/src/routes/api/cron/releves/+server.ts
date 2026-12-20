@@ -32,20 +32,25 @@ import {
   selectionnerRelevesAGenerer,
 } from "@/application/use-cases/planifier-releves";
 import type { RequestHandler } from "@sveltejs/kit";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 async function executer(request: Request, url: URL) {
+  const langue = langueRequeteApi({ request, url });
+  const tApi = traductionsApiInterne(langue);
   if (!env.CRON_SECRET) {
     return json(
-      { ok: false, erreur: "CRON_SECRET non configuré." },
+      { ok: false, erreur: tApi.cronSecretNonConfigure },
       { status: 503 },
     );
   }
   if (!cronSecretValide(request.headers.get("authorization"), env.CRON_SECRET)) {
-    return json({ ok: false, erreur: "Non autorisé." }, { status: 401 });
+    return json({ ok: false, erreur: tApi.nonAutorise }, { status: 401 });
   }
   if (!dbAdmin) {
     return json(
-      { ok: false, erreur: "Base d'administration indisponible." },
+      { ok: false, erreur: tApi.baseAdminIndisponible },
       { status: 503 },
     );
   }
@@ -59,12 +64,12 @@ async function executer(request: Request, url: URL) {
       return json({
         ok: true,
         simulation,
-        message: `Aucun relevé à générer le ${aujourdhui}.`,
+        message: tf(tApi.aucunReleveAGenerer, { date: aujourdhui }, langue),
       });
     }
 
     const actifs = await dbAdmin
-      .select({ id: tenants.id, slug: tenants.slug })
+      .select({ id: tenants.id, slug: tenants.slug, nom: tenants.nom })
       .from(tenants)
       .where(eq(tenants.statut, "actif"));
 
@@ -128,6 +133,8 @@ async function executer(request: Request, url: URL) {
                     emailDestinataire,
                     proprietaireNom: proprio.proprietaireNom,
                     cleStockage: `releves/${tenant.id}/${releve.id}`,
+                    langue: proprio.proprietaireLangue,
+                    tenantNom: tenant.nom,
                   });
                   if (!resultat.dejaEnvoye) envoyes += 1;
                 } catch (erreurEnvoi) {
@@ -151,7 +158,7 @@ async function executer(request: Request, url: URL) {
   } catch (erreur) {
     logErreur("cronReleves", erreur);
     return json(
-      { ok: false, erreur: "Erreur pendant la génération des relevés." },
+      { ok: false, erreur: tApi.erreurGenerationReleves },
       { status: 500 },
     );
   }

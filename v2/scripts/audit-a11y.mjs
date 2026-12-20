@@ -233,7 +233,11 @@ console.log(
 
 await mkdir(outDir, { recursive: true });
 
-const browser = await chromium.launch();
+// En local, réutiliser le navigateur système (Edge) comme la suite e2e :
+// le Chromium fourni par Playwright peut ne pas être installé. En CI, le
+// runner installe ses navigateurs et `CI=true` laisse le choix par défaut.
+const canal = process.env.PLAYWRIGHT_CHANNEL ?? (process.env.CI ? undefined : "msedge");
+const browser = await chromium.launch(canal ? { channel: canal } : {});
 storageState = await ouvrirSessionStaff(browser);
 const results = [];
 
@@ -349,12 +353,15 @@ if (modeStaff || modePublic || modeVerifier) {
     (resultat) => (resultat.seriousOrCritical ?? 0) > 0,
   );
   const enErreur = results.filter((resultat) => resultat.error);
+  const enStatut = results.filter(
+    (resultat) => typeof resultat.status === "number" && resultat.status >= 400,
+  );
   const total = results.reduce(
     (somme, resultat) => somme + (resultat.violations?.length ?? 0),
     0,
   );
   console.log(
-    `\nBilan a11y ${perimetre} : ${results.length} routes, ${total} violation(s), ${enEchec.length} route(s) en échec, ${enErreur.length} erreur(s).`,
+    `\nBilan a11y ${perimetre} : ${results.length} routes, ${total} violation(s), ${enEchec.length} route(s) en échec, ${enErreur.length} erreur(s), ${enStatut.length} route(s) en statut >= 400.`,
   );
   for (const resultat of enEchec) {
     console.error(
@@ -364,11 +371,14 @@ if (modeStaff || modePublic || modeVerifier) {
   for (const resultat of enErreur) {
     console.error(`  ${resultat.route} → ${resultat.error}`);
   }
-  if (enEchec.length + enErreur.length > 0) {
+  for (const resultat of enStatut) {
+    console.error(`  ${resultat.route} → statut HTTP ${resultat.status}`);
+  }
+  if (enEchec.length + enErreur.length + enStatut.length > 0) {
     console.error(`Gate a11y ${perimetre} : ÉCHEC (code de sortie 1).`);
     process.exit(1);
   }
   console.log(
-    `Gate a11y ${perimetre} : OK (0 violation serious/critical, 0 erreur).`,
+    `Gate a11y ${perimetre} : OK (0 violation serious/critical, 0 erreur, 0 statut >= 400).`,
   );
 }

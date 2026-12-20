@@ -136,4 +136,47 @@ test("avis : dépôt voyageur sans JS, unicité et modération hôte", async ({
     page.getByRole("heading", { name: "Avis voyageurs" }),
   ).toHaveCount(0);
   await expect(page.getByText(commentaire)).toHaveCount(0);
+
+  // Avis externe importé depuis un extranet, puis réponse publique.
+  await page.goto("/hote/avis");
+  await page.selectOption('select[name="logementId"]', { label: nomLogement });
+  await page.selectOption('select[name="source"]', "booking");
+  await page.fill('input[name="externalId"]', `AVIS-B-${suffix}`);
+  await page.fill('input[name="nom"]', "Paul Externe");
+  await page.fill('input[name="note"]', "4");
+  await page.fill('textarea[name="commentaire"]', `Très bon séjour ${suffix}`);
+  await page.getByRole("button", { name: "Importer l'avis" }).click();
+  const ligneExterne = page
+    .locator("li")
+    .filter({ hasText: "Paul Externe" })
+    .filter({ hasText: nomLogement })
+    .first();
+  await expect(ligneExterne).toContainText("Booking");
+  await expect(ligneExterne).toContainText(`Très bon séjour ${suffix}`);
+
+  await ligneExterne
+    .locator('input[name="reponse"]')
+    .fill("Merci Paul, à bientôt !");
+  await ligneExterne.getByRole("button", { name: "Répondre" }).click();
+  await expect(
+    page
+      .locator("li")
+      .filter({ hasText: "Paul Externe" })
+      .filter({ hasText: nomLogement })
+      .first(),
+  ).toContainText("Merci Paul, à bientôt !");
+
+  // Rejouer le même import ne crée pas de doublon.
+  await page.selectOption('select[name="logementId"]', { label: nomLogement });
+  await page.selectOption('select[name="source"]', "booking");
+  await page.fill('input[name="externalId"]', `AVIS-B-${suffix}`);
+  await page.fill('input[name="nom"]', "Paul Externe");
+  await page.fill('input[name="note"]', "4");
+  await page.getByRole("button", { name: "Importer l'avis" }).click();
+  await expect(
+    page
+      .locator("li")
+      .filter({ hasText: "Paul Externe" })
+      .filter({ hasText: nomLogement }),
+  ).toHaveCount(1);
 });

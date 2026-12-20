@@ -104,4 +104,67 @@ describe("webhook Stripe : identifiant d'événement (FR-024)", () => {
       creerPaiementStripe().verifierEtLireWebhook('{"id":"evt_1"}', "t=1,v1=dead"),
     ).rejects.toThrow("Signature Stripe invalide.");
   });
+
+  it("convertit amount_capturable_updated en empreinte autorisée", async () => {
+    const evenement = await lire({
+      id: "evt_pi_autorise",
+      type: "payment_intent.amount_capturable_updated",
+      data: {
+        object: {
+          id: "pi_caution_1",
+          amount: 50_000,
+          amount_capturable: 50_000,
+          currency: "eur",
+          metadata: { tenant_id: "t1", caution_id: "c1" },
+        },
+      },
+    });
+
+    expect(evenement.type).toBe("empreinte");
+    if (evenement.type !== "empreinte") return;
+    expect(evenement.sousType).toBe("autorisee");
+    expect(evenement.paymentIntentId).toBe("pi_caution_1");
+    expect(evenement.montantCentimes).toBe(50_000);
+    expect(evenement.metadata.caution_id).toBe("c1");
+  });
+
+  it("convertit payment_intent.succeeded en empreinte capturée", async () => {
+    const evenement = await lire({
+      id: "evt_pi_capture",
+      type: "payment_intent.succeeded",
+      data: {
+        object: {
+          id: "pi_caution_1",
+          amount: 50_000,
+          amount_received: 12_000,
+          currency: "eur",
+          metadata: { tenant_id: "t1", caution_id: "c1" },
+        },
+      },
+    });
+
+    expect(evenement.type).toBe("empreinte");
+    if (evenement.type !== "empreinte") return;
+    expect(evenement.sousType).toBe("capturee");
+    expect(evenement.montantCentimes).toBe(12_000);
+  });
+
+  it("convertit payment_intent.canceled en empreinte annulée", async () => {
+    const evenement = await lire({
+      id: "evt_pi_annule",
+      type: "payment_intent.canceled",
+      data: {
+        object: {
+          id: "pi_caution_1",
+          amount: 50_000,
+          currency: "eur",
+          metadata: { tenant_id: "t1", caution_id: "c1" },
+        },
+      },
+    });
+
+    expect(evenement.type).toBe("empreinte");
+    if (evenement.type !== "empreinte") return;
+    expect(evenement.sousType).toBe("annulee");
+  });
 });

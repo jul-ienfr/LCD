@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formaterMessage } from "@/lib/i18n/message";
 import { LANGUES } from "@/lib/i18n";
 import {
   CODES_ERREUR_PRESTA,
@@ -10,10 +11,9 @@ import {
 const REFERENCE: TraductionsPresta = traductionsPresta("fr");
 
 /**
- * Libellés composés : ce sont des fonctions (masquées par `masquerFonctions`,
- * donc invisibles dans `Object.keys`). Chacune est appelée ici explicitement
- * avec des arguments représentatifs ; un libellé composé ajouté au dictionnaire
- * sans argument d'essai fait échouer le test.
+ * Libellés composés : les messages fonctions ont été convertis en chaînes ICU.
+ * La branche fonction reste couverte au cas où un libellé interpolé reviendrait :
+ * chaque fonction serait appelée explicitement avec des arguments représentatifs.
  */
 const ARGUMENTS: Record<string, string[]> = {
   resume: ["3"],
@@ -24,8 +24,6 @@ const ARGUMENTS: Record<string, string[]> = {
   preuveSoumiseLe: ["23/11/2026 08:12"],
   preuveValideeLe: ["23/11/2026 08:12", "equipe@lcd.test"],
   refusACorriger: ["photo illisible"],
-  terrainFileEnAttente: ["2"],
-  terrainSynchronise: ["2"],
 };
 
 /** Toutes les clés propres, fonctions comprises (`Object.keys` les cache). */
@@ -67,28 +65,22 @@ describe("dictionnaire de l'espace prestataire (FR-038)", () => {
     }
   });
 
-  it("masque les libellés composés pour rester sérialisable", () => {
-    // Le layout et la page importent le dictionnaire directement ; cette
-    // propriété garantit qu'aucun dictionnaire de ce type ne peut casser un
-    // `load` en y transmettant une fonction.
-    const enumerables = Object.keys(REFERENCE);
-    for (const cle of Object.keys(ARGUMENTS)) {
-      expect(enumerables, cle).not.toContain(cle);
-    }
-  });
-
   it("compose les libellés avec les valeurs reçues", () => {
     for (const langue of LANGUES) {
       const t = traductionsPresta(langue);
-      expect(t.resume(1)).not.toBe(t.resume(4));
-      expect(t.offresTitre(2)).toContain("2");
-      expect(t.dureePrevue("1 h 30")).toContain("1 h 30");
-      expect(t.prevu("1 h 30")).toContain("1 h 30");
-      expect(t.recuLe("23/11/2026 08:12")).toContain("23/11/2026 08:12");
-      expect(t.preuveValideeLe("23/11/2026 08:12", "equipe@lcd.test")).toContain(
-        "equipe@lcd.test",
-      );
-      expect(t.refusACorriger("photo illisible")).toContain("photo illisible");
+      expect(formaterMessage(t.resume, { missions: 1 }, "fr-FR")).not.toBe(formaterMessage(t.resume, { missions: 4 }, "fr-FR"));
+      expect(formaterMessage(t.offresTitre, { offres: 2 }, "fr-FR")).toContain("2");
+      expect(formaterMessage(t.dureePrevue, { duree: "1 h 30" }, "fr-FR")).toContain("1 h 30");
+      expect(formaterMessage(t.prevu, { duree: "1 h 30" }, "fr-FR")).toContain("1 h 30");
+      expect(formaterMessage(t.recuLe, { quand: "23/11/2026 08:12" }, "fr-FR")).toContain("23/11/2026 08:12");
+      expect(
+        formaterMessage(
+          t.preuveValideeLe,
+          { le: "23/11/2026 08:12", qui: "equipe@lcd.test" },
+          "fr-FR",
+        ),
+      ).toContain("equipe@lcd.test");
+      expect(formaterMessage(t.refusACorriger, { motif: "photo illisible" }, "fr-FR")).toContain("photo illisible");
     }
   });
 
@@ -132,7 +124,7 @@ describe("dictionnaire de l'espace prestataire (FR-038)", () => {
   });
 
   it("replie sur le français pour une langue inconnue", () => {
-    for (const inconnue of ["nl", "pt-BR", "FR", "", null, undefined]) {
+    for (const inconnue of ["xx", "zz-ZZ", "", null, undefined]) {
       expect(traductionsPresta(inconnue).espace).toBe(REFERENCE.espace);
       expect(traductionsPresta(inconnue).erreurs.droits).toBe(REFERENCE.erreurs.droits);
     }

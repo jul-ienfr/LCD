@@ -10,8 +10,8 @@ import {
 import { ErreurMetier } from "@/domain/erreurs";
 
 describe("domaine formation", () => {
-  it("expose quatre modules avec des étapes uniques", () => {
-    expect(MODULES_FORMATION).toHaveLength(4);
+  it("expose huit modules avec des étapes uniques", () => {
+    expect(MODULES_FORMATION).toHaveLength(8);
     const modules = new Set<string>();
     for (const moduleFormation of MODULES_FORMATION) {
       expect(modules.has(moduleFormation.code)).toBe(false);

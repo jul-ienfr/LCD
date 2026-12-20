@@ -44,6 +44,11 @@ function versSite(row: typeof lcdSites.$inferSelect): Site {
     baseUrl: row.baseUrl,
     runtime: row.runtime === "moli" ? "moli" : "ha",
     actif: row.actif,
+    agentTokenHash: row.agentTokenHash ?? null,
+    agentTokenPrefixe: row.agentTokenPrefixe ?? null,
+    agentTransport: row.agentTransport === "wireguard" ? "wireguard" : "https",
+    agentDernierContactLe: row.agentDernierContactLe?.toISOString() ?? null,
+    agentVersion: row.agentVersion ?? null,
   };
 }
 

@@ -1,4 +1,5 @@
 import { ajouterJours, dateIsoValide } from "./calendrier";
+import { joursGap } from "./gap-nights";
 
 export interface OccupationAri {
   debut: string;
@@ -55,6 +56,10 @@ export function construireCalendrierAri(input: {
   tarifs: readonly TarifAri[];
   cutoffJours?: number;
   bufferJours?: number;
+  /** Remises de comblement de trou, la plus petite fenêtre gagne. */
+  reglesGap?: readonly { nuitsMax: number; remiseBp: number }[];
+  /** Plancher de vente par nuit, 0 = aucun. */
+  plancherCentimes?: number;
 }): CalendrierAri {
   if (
     !dateIsoValide(input.debut) ||
@@ -65,6 +70,15 @@ export function construireCalendrierAri(input: {
   }
 
   const bufferJours = Math.max(0, Math.min(7, input.bufferJours ?? 0));
+  // Le trou se mesure après le buffer de préparation : une nuit qui reste
+  // bloquée pour le ménage ne doit pas être bradée comme une gap night.
+  const occupationsGap =
+    bufferJours > 0
+      ? input.occupations.map((occupation) => ({
+          debut: occupation.debut,
+          fin: ajouterJours(occupation.fin, bufferJours),
+        }))
+      : input.occupations;
   const occupes = new Set<string>();
   for (const occupation of input.occupations) {
     if (
@@ -97,6 +111,48 @@ export function construireCalendrierAri(input: {
     ) {
       tarifsParDate.set(tarif.date, tarif.prixCentimes);
     }
+  }
+
+  // Un trou entre deux séjours se brade, sans jamais passer sous le plancher.
+  const remiseGapParDate = new Map<string, number>();
+  for (const regle of input.reglesGap ?? []) {
+    if (
+      !Number.isInteger(regle.nuitsMax) ||
+      regle.nuitsMax < 1 ||
+      regle.nuitsMax > 14 ||
+      !Number.isInteger(regle.remiseBp) ||
+      regle.remiseBp < 0 ||
+      regle.remiseBp > 9_000
+    ) {
+      continue;
+    }
+    const gaps = joursGap({
+      debut: input.debut,
+      fin: input.fin,
+      occupations: occupationsGap,
+      nuitsMax: regle.nuitsMax,
+    });
+    for (const date of gaps) {
+      const existante = remiseGapParDate.get(date);
+      if (existante === undefined || regle.nuitsMax < existante) {
+        remiseGapParDate.set(date, regle.nuitsMax);
+      }
+    }
+  }
+  const plancher =
+    Number.isInteger(input.plancherCentimes) && input.plancherCentimes! > 0
+      ? input.plancherCentimes!
+      : 1;
+  for (const [date, prix] of tarifsParDate) {
+    const regle = (input.reglesGap ?? []).find(
+      (candidate) => candidate.nuitsMax === remiseGapParDate.get(date),
+    );
+    if (!regle) continue;
+    const remise = Math.max(
+      1,
+      Math.round((prix * (10_000 - regle.remiseBp)) / 10_000),
+    );
+    tarifsParDate.set(date, Math.max(plancher, remise));
   }
 
   const cutoffJours = Math.max(0, input.cutoffJours ?? 0);

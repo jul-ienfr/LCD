@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { afficherLogement } from "./aide-planning";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@lcd.test";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe-2026!";
@@ -27,8 +28,7 @@ test("voyageur : lien signé, incident sans JS, idempotence et outbox", async ({
   await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
 
   await page.goto("/hote/planning?mois=2026-12");
-  await page.selectOption('select[name="logement"]', { label: nom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, nom);
   await page.fill('input[name="ref"]', refResa);
   await page.fill('input[name="clientNom"]', "Voyageur Test");
   await page.fill('input[name="debut"]', "2026-12-01");

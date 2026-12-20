@@ -5,6 +5,9 @@
  * en un geste. Chaque bascule est tracée dans l'audit ; la lecture n'étant pas
  * mise en cache, la requête suivante voit l'état écrit, sans redéploiement.
  */
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsMaintenance } from "@/lib/i18n-staff";
 import { fail, redirect } from "@sveltejs/kit";
 import {
   lireEtatMaintenance,
@@ -22,6 +25,7 @@ import type { Actions, PageServerLoad } from "./$types";
 const depots = new DrizzleParametresSiteRepository();
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
   const session = requireSuperAdmin(event);
   let brut: string | null = null;
   try {
@@ -30,6 +34,9 @@ export const load: PageServerLoad = async (event) => {
     logErreur("supervision.maintenance.lecture", erreur);
   }
   return {
+    langue,
+    tNav: traductionsNavigation(langue),
+    t: traductionsMaintenance(langue),
     email: session.user.email,
     etat: lireEtatMaintenance(brut),
     confirmer: event.url.searchParams.get("maintenance") === "confirmer",
@@ -69,7 +76,9 @@ export const actions = {
       return { ok: true, actif: true };
     } catch (erreur) {
       logErreur("supervision.maintenance.activer", erreur);
-      return fail(500, { erreur: "Activation impossible." });
+      return fail(500, {
+        erreur: traductionsMaintenance(langueRequete(event)).activationImpossible,
+      });
     }
   },
 
@@ -99,7 +108,9 @@ export const actions = {
       return { ok: true, actif: false };
     } catch (erreur) {
       logErreur("supervision.maintenance.desactiver", erreur);
-      return fail(500, { erreur: "Désactivation impossible." });
+      return fail(500, {
+        erreur: traductionsMaintenance(langueRequete(event)).desactivationImpossible,
+      });
     }
   },
 } satisfies Actions;

@@ -17,6 +17,7 @@ import type { RequestHandler } from "@sveltejs/kit";
 import { cronSecretValide } from "@/lib/cron-secret";
 import { env } from "@/lib/env";
 import { executerTache, type StatutExecution } from "./journal-execution";
+import { reponseTacheMigree } from "./role-processus";
 
 export interface OptionsCronJournal {
   /** Codes HTTP où la tâche a tourné sans rien faire (module désactivé). */
@@ -33,6 +34,12 @@ export function cronAvecJournal(
   const statutsIgnores = new Set(options.statutsIgnores ?? []);
   const statutsSucces = new Set(options.statutsSucces ?? []);
   return async (event) => {
+    // Spec 011 (FR-005) : tâche migrée vers le worker déployé — le web refuse
+    // le déclenchement HTTP avant tout secret et toute journalisation, pour
+    // ne jamais avoir deux déclencheurs actifs en parallèle.
+    const migree = reponseTacheMigree(nom);
+    if (migree) return migree;
+
     // Sans secret configuré ou avec un secret invalide, la route répond
     // elle-même 503/401 : on ne journalise pas, l'absence fera foi.
     const authentifie =

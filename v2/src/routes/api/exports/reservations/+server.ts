@@ -1,9 +1,9 @@
-import { ajouterJours, joursDuMois, moisCourant, moisValide } from "@/domain/calendrier";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { filtrerParLogement, filtrerParPerimetre } from "@/domain/perimetre";
 import { celluleCsv } from "@/lib/csv";
 import { perimetreDeSession } from "@/lib/server/perimetre";
+import { periodeExportDepuisUrl } from "@/lib/server/periode-export";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
 import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
@@ -17,14 +17,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   const refus = verifierAccesApi(session, ["admin", "hote", "comptable"]);
   if (refus) return refus;
 
-  const moisParam = url.searchParams.get("mois");
-  const mois = moisParam && moisValide(moisParam) ? moisParam : moisCourant();
-  const jours = joursDuMois(mois);
-  const premier = jours[0];
-  const dernier = jours[jours.length - 1];
-  if (!premier || !dernier) {
-    return new Response("Mois invalide", { status: 400 });
-  }
+  const periode = periodeExportDepuisUrl(url);
 
   const tenantId = tenantIdDeSession(session!);
   const { zoneId } = await resoudreFiltreZone(url, tenantId);
@@ -40,8 +33,8 @@ export const GET: RequestHandler = async ({ locals, url }) => {
     perimetre,
     await new DrizzleReservationRepository().listerParMois(
       tenantId,
-      premier,
-      ajouterJours(dernier, 1),
+      periode.debut,
+      periode.finExclue,
       zoneId,
     ),
   );
@@ -71,7 +64,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   return new Response(csv, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="reservations-${mois}.csv"`,
+      "content-disposition": `attachment; filename="reservations-${periode.libelle}.csv"`,
       "cache-control": "private, no-store",
     },
   });

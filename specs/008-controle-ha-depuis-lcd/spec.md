@@ -1,9 +1,9 @@
 # Feature Specification: Contrôle du Home Assistant de l'appartement depuis LCD
 
 ```text
-Statut : BROUILLON — à valider avant plan
+Statut : IMPLÉMENTÉ — 49/49 tâches, preuves dans `preuves.md` (2026-12-05)
 Propriétaire : fondateur
-Dernière vérification : 2026-12-02
+Dernière vérification : 2026-12-05
 Remplace / remplacé par : —
 Source de vérité : specs/008-controle-ha-depuis-lcd/spec.md
 ```

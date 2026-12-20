@@ -1,11 +1,13 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsSecurite } from "@/lib/i18n-securite";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const t = $derived(traductionsSecurite(data.langue));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -33,7 +35,7 @@
     {#if data.deuxfacteurs === "actif"}
       <p class="ui-alerte ui-alerte--succes" role="status">{t.active2fa}</p>
     {/if}
-    {#if form?.ok && form.message === "2FA désactivée."}
+    {#if form?.ok && form.message === t.desactivee2fa}
       <p class="ui-alerte ui-alerte--succes" role="status">{form.message}</p>
     {/if}
 
@@ -78,7 +80,7 @@
   <section class="ui-carte space-y-4">
     <div>
       <h2 class="text-lg font-semibold">{t.sessionsActives}</h2>
-      <p class="mt-1 text-sm text-encre-douce">{t.sessionsOuvertes(data.totalSessions)}</p>
+      <p class="mt-1 text-sm text-encre-douce">{tf(t.sessionsOuvertes, { n: data.totalSessions }, data.langue)}</p>
     </div>
     {#if data.sessionsEtat === "ok"}<p role="status" class="ui-alerte ui-alerte--succes">{t.sessionsFermees}</p>{/if}
     {#if data.sessionsEtat === "erreur"}<p role="alert" class="ui-alerte ui-alerte--danger">{t.sessionsEchec}</p>{/if}
@@ -86,10 +88,10 @@
       {#each data.sessions as element (element.id)}
         <li class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
           <div>
-            <p class="font-medium">{element.navigateur}{#if element.actuelle}<span class="ml-2 ui-etiquette border-accent text-accent">{t.sessionCourante}</span>{/if}</p>
+            <p class="font-medium">{element.navigateur}{#if element.actuelle}<span class="ms-2 ui-etiquette border-accent text-accent">{t.sessionCourante}</span>{/if}</p>
             <p class="text-xs text-encre-faine">{element.createdAt} · {element.ip}</p>
           </div>
-          <p class="text-xs text-encre-douce">{t.expireLe(element.expiresAt)}</p>
+          <p class="text-xs text-encre-douce">{tf(t.expireLe, { date: element.expiresAt }, data.langue)}</p>
         </li>
       {/each}
     </ul>

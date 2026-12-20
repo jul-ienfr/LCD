@@ -12,10 +12,16 @@ import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
 import { requireSession, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { traductionsSupport } from "@/lib/i18n-support";
 
 const STATUTS: StatutTicket[] = ["ouvert", "en_cours", "resolu", "ferme"];
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const statuts = traductionsStatuts(langue);
+  const t = traductionsSupport(langue);
   const session = requireSession(event);
   const tenantId = tenantIdDeSession(session);
   const repo = new DrizzleTicketRepository();
@@ -29,6 +35,9 @@ export const load: PageServerLoad = async (event) => {
   const messages = await repo.listerMessages(tenantId, ticket.id);
 
   return {
+    statuts,
+    t,
+    langue,
     estStaff,
     ticket: {
       id: ticket.id,
@@ -59,10 +68,10 @@ export const actions = {
         tenantId,
         ticketId,
       );
-      if (!ticket) return fail(404, { ok: false, message: "Ticket introuvable." });
+      if (!ticket) return fail(404, { ok: false, code: "erreurIntrouvable" as const, statut: "" });
       const estStaff = ["admin", "hote"].includes(session.user.role ?? "");
       if (!estStaff && ticket.createdByUserId !== session.user.id) {
-        return fail(403, { ok: false, message: "Accès refusé à ce ticket." });
+        return fail(403, { ok: false, code: "erreurAcces" as const, statut: "" });
       }
       await new AjouterMessageTicket(
         new DrizzleTicketRepository(),
@@ -83,11 +92,11 @@ export const actions = {
           payload: {},
         }),
       );
-      return { ok: true, message: "Réponse envoyée." };
+      return { ok: true, code: "okReponse" as const, statut: ticket.statut };
     } catch (error) {
-      if (error instanceof ErreurMetier) return fail(400, { ok: false, message: error.message });
+      if (error instanceof ErreurMetier) return fail(400, { ok: false, code: "metier" as const, message: error.message, statut: "" });
       logErreur("support.repondre", error, { tenantId, ticketId });
-      return fail(500, { ok: false, message: "Erreur inattendue. Réessayez." });
+      return fail(500, { ok: false, code: "erreurInattendue" as const, statut: "" });
     }
   },
 
@@ -97,7 +106,7 @@ export const actions = {
     const donnees = await event.request.formData();
     const ticketId = String(donnees.get("ticketId") ?? "");
     const statut = String(donnees.get("statut") ?? "") as StatutTicket;
-    if (!STATUTS.includes(statut)) return fail(400, { ok: false, message: "Statut invalide." });
+    if (!STATUTS.includes(statut)) return fail(400, { ok: false, code: "erreurStatut" as const, statut: "" });
     try {
       const ticket = await new ChangerStatutTicket(
         new DrizzleTicketRepository(),
@@ -112,11 +121,11 @@ export const actions = {
           payload: { statut: ticket.statut },
         }),
       );
-      return { ok: true, message: `Statut : ${ticket.statut}.` };
+      return { ok: true, code: "okStatut" as const, statut: ticket.statut };
     } catch (error) {
-      if (error instanceof ErreurMetier) return fail(400, { ok: false, message: error.message });
+      if (error instanceof ErreurMetier) return fail(400, { ok: false, code: "metier" as const, message: error.message, statut: "" });
       logErreur("support.statut", error, { tenantId, ticketId });
-      return fail(500, { ok: false, message: "Erreur inattendue." });
+      return fail(500, { ok: false, code: "erreurInattendue" as const, statut: "" });
     }
   },
 } satisfies Actions;

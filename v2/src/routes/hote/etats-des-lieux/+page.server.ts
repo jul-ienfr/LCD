@@ -5,7 +5,6 @@ import {
   analyserEtatDesLieux,
   estBrouillon,
   TYPES_ETAT_DES_LIEUX,
-  type TypeEtatDesLieux,
 } from "@/domain/etat-des-lieux";
 import { ErreurMetier } from "@/domain/erreurs";
 import { ETATS_BIEN, LIBELLES_ETAT, type EtatBien } from "@/domain/inventaire";
@@ -23,11 +22,7 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
-
-const LIBELLES_TYPE: Record<TypeEtatDesLieux, string> = {
-  entree: "Entrée",
-  sortie: "Sortie",
-};
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 function lien(logementId: string, params: Record<string, string> = {}): string {
   return `/hote/etats-des-lieux?${new URLSearchParams({
@@ -37,6 +32,9 @@ function lien(logementId: string, params: Record<string, string> = {}): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsEtatsDesLieux(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const perimetre = await perimetreDeSession(session, tenantId);
@@ -46,8 +44,8 @@ export const load: PageServerLoad = async (event) => {
   );
 
   if (logements.length === 0) {
-    return {
-      t: traductionsEtatsDesLieux(langueRequete(event)),
+    return { tNav,
+      t,
       vide: true,
       logements: [],
       logement: null,
@@ -58,7 +56,7 @@ export const load: PageServerLoad = async (event) => {
       aujourdHui: aujourdHuiIso(),
       types: TYPES_ETAT_DES_LIEUX.map((valeur) => ({
         valeur,
-        libelle: LIBELLES_TYPE[valeur],
+        libelle: t[valeur],
       })),
       etatsBien: ETATS_BIEN.map((valeur) => ({
         valeur,
@@ -71,7 +69,7 @@ export const load: PageServerLoad = async (event) => {
   const logement =
     logements.find((entree) => entree.id === event.url.searchParams.get("logement")) ??
     logements[0];
-  if (!logement) throw new Error("Aucun logement disponible.");
+  if (!logement) throw new Error(t.aucunLogement);
 
   const [biens, reservationsDuLogement, etats] = await Promise.all([
     new DrizzleBiensRepository().listerParLogement(tenantId, logement.id),
@@ -89,8 +87,8 @@ export const load: PageServerLoad = async (event) => {
     reservationsDuLogement.map((reservation) => [reservation.id, reservation]),
   );
 
-  return {
-    t: traductionsEtatsDesLieux(langueRequete(event)),
+  return { tNav,
+    t,
     vide: false,
     logements: logements.map((entree) => ({ id: entree.id, nom: entree.nom })),
     logement: { id: logement.id, nom: logement.nom, code: logement.code },
@@ -118,12 +116,12 @@ export const load: PageServerLoad = async (event) => {
           id: etat.id,
           ref: etat.ref,
           type: etat.type,
-          typeLabel: LIBELLES_TYPE[etat.type],
+          typeLabel: t[etat.type],
           brouillon: estBrouillon(etat),
           date: etat.date,
           reservation: etat.reservationId
-            ? reservationParId.get(etat.reservationId)?.ref ?? "Séjour lié"
-            : "Sans séjour",
+            ? reservationParId.get(etat.reservationId)?.ref ?? t.sejourLie
+            : t.sansSejour,
           manquants: analyse.manquants.length,
           degrades: analyse.degrades.length,
           coutRemplacement: formaterEuros(analyse.coutRemplacementCentimes),
@@ -133,7 +131,7 @@ export const load: PageServerLoad = async (event) => {
     aujourdHui: aujourdHuiIso(),
     types: TYPES_ETAT_DES_LIEUX.map((valeur) => ({
       valeur,
-      libelle: LIBELLES_TYPE[valeur],
+      libelle: t[valeur],
     })),
     etatsBien: ETATS_BIEN.map((valeur) => ({
       valeur,

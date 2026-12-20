@@ -3,7 +3,7 @@ import type {
   AvisRepository,
   CreerAvisData,
 } from "@/application/ports/avis-repository";
-import type { Avis, StatutAvis } from "@/domain/avis";
+import type { Avis, SourceAvis, StatutAvis } from "@/domain/avis";
 import { withTenant } from "../client";
 import { avis } from "../schema";
 
@@ -17,6 +17,11 @@ function versDomaine(row: typeof avis.$inferSelect): Avis {
     nom: row.nom,
     note: row.note,
     commentaire: row.commentaire,
+    source: row.source as SourceAvis,
+    externalId: row.externalId,
+    dateExterne: row.dateExterne,
+    reponse: row.reponse,
+    repondLe: row.repondLe,
     statut: row.statut as StatutAvis,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -31,11 +36,14 @@ export class DrizzleAvisRepository implements AvisRepository {
         .values({
           tenantId: data.tenantId,
           logementId: data.logementId,
-          reservationId: data.reservationId,
+          reservationId: data.reservationId ?? null,
           ref: data.ref,
           nom: data.nom,
           note: data.note,
           commentaire: data.commentaire,
+          source: data.source ?? "direct",
+          externalId: data.externalId ?? null,
+          dateExterne: data.dateExterne ?? null,
         })
         .returning();
       if (!row) throw new Error("Avis : aucune ligne retournée.");
@@ -90,6 +98,42 @@ export class DrizzleAvisRepository implements AvisRepository {
         )
         .orderBy(desc(avis.createdAt));
       return rows.map(versDomaine);
+    });
+  }
+
+  async trouverParExterne(
+    tenantId: string,
+    source: SourceAvis,
+    externalId: string,
+  ): Promise<Avis | null> {
+    return withTenant(tenantId, async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(avis)
+        .where(
+          and(
+            eq(avis.tenantId, tenantId),
+            eq(avis.source, source),
+            eq(avis.externalId, externalId),
+          ),
+        )
+        .limit(1);
+      return row ? versDomaine(row) : null;
+    });
+  }
+
+  async repondre(
+    tenantId: string,
+    id: string,
+    reponse: string,
+  ): Promise<Avis | null> {
+    return withTenant(tenantId, async (tx) => {
+      const [row] = await tx
+        .update(avis)
+        .set({ reponse, repondLe: new Date(), updatedAt: new Date() })
+        .where(and(eq(avis.tenantId, tenantId), eq(avis.id, id)))
+        .returning();
+      return row ? versDomaine(row) : null;
     });
   }
 

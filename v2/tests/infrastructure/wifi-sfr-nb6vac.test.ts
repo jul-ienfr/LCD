@@ -143,7 +143,10 @@ describe("wifi SFR NB6VAC : bascule automatique", () => {
     });
     expect(cle.ssid).toBe("LCD-Guest-log3");
     expect(cle.cle).toHaveLength(12);
-    expect(appels[0]?.url).toContain("/api/1.0/");
+    // La sonde FGW (nonce public) passe d'abord ; elle ne répond pas ici,
+    // donc l'adapter bascule sur neufbox puis sur les formulaires.
+    expect(appels[0]?.url).toContain("/ss-json/fgw.nonce.json");
+    expect(appels.some((appel) => appel.url.includes("/api/1.0/"))).toBe(true);
 
     const configPost = appels.find(
       (appel) => appel.url.endsWith("/wifi/config") && appel.methode === "POST",

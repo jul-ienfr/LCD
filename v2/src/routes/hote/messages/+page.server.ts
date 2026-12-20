@@ -24,6 +24,7 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { formaterDateHeure } from "@/lib/i18n/formater";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
@@ -37,6 +38,9 @@ function retour(logementId: string, suffixe: string): never {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsVoyageurs(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const logements = filtrerParPerimetre(
@@ -53,8 +57,6 @@ export const load: PageServerLoad = async (event) => {
         logement.id,
       )
     : [];
-
-  const langue = langueRequete(event);
   return {
     langue,
     t: traductionsVoyageurs(langue),
@@ -68,10 +70,7 @@ export const load: PageServerLoad = async (event) => {
       destinataire: message.destinataire,
       contenu: message.contenu,
       statut: message.statut,
-      date: new Intl.DateTimeFormat("fr-FR", {
-        dateStyle: "short",
-        timeStyle: "short",
-      }).format(message.envoyeAt ?? message.createdAt),
+      date: formaterDateHeure(message.envoyeAt ?? message.createdAt, langue, "short"),
     })),
     brouillons: messages.filter((message) => message.statut === "brouillon")
       .length,

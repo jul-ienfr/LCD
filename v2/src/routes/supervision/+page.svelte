@@ -1,74 +1,89 @@
 <script lang="ts">
+  import { formaterDateHeure, formaterEuros } from "@/lib/i18n/formater";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import NavSuperAdmin from "@/lib/components/nav-super-admin.svelte";
   import type { PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
 
   let { data }: { data: PageData } = $props();
-  const tNav = $derived(traductionsNavigation(data.langue));
-  const statuts = $derived(traductionsStatuts(data.langue));
+  const langue = $derived(data.langue);
+  const tNav = $derived(data.tNav);
+  const t = $derived(data.t);
+  const statuts = $derived(data.statuts);
 
   const totals = $derived(
     data.situation
       ? [
-          ["Espaces", data.situation.totals.tenants],
-          ["Logements", data.situation.totals.logements],
-          ["Réservations", data.situation.totals.reservations],
-          ["Comptes actifs", data.situation.totals.utilisateurs],
-          ["Audits 24 h", data.situation.totals.audits24h],
+          [t.totalEspaces, data.situation.totals.tenants],
+          [t.totalLogements, data.situation.totals.logements],
+          [t.totalReservations, data.situation.totals.reservations],
+          [t.totalComptes, data.situation.totals.utilisateurs],
+          [t.totalAudits24h, data.situation.totals.audits24h],
+          [t.totalReservations30j, data.situation.totals.reservations30j],
+          [
+            t.totalGmv30j,
+            formaterEuros(data.situation.totals.gmv30jCentimes, langue),
+          ],
         ]
       : [],
   );
 
-  const dateHeure = new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "short",
-    timeStyle: "short",
+  const dateHeure = {
+    format: (d: Date) => formaterDateHeure(d, langue, "short"),
+  };
+
+  const libelleEtat = $derived<Record<string, string>>({
+    ok: t.etatOk,
+    retard: t.etatRetard,
+    erreur: t.etatErreur,
+    jamais: t.etatJamais,
   });
 
-  const libelleEtat: Record<string, string> = {
-    ok: "OK",
-    retard: "En retard",
-    erreur: "En échec",
-    jamais: "Jamais exécutée",
-  };
+  const libelleStatutStripe = $derived<Record<string, string>>({
+    recu: t.stripeRecu,
+    traite: t.stripeTraite,
+    ignore: t.stripeIgnore,
+    echec: t.stripeEchec,
+  });
 
-  const libelleStatutStripe: Record<string, string> = {
-    recu: "Reçu",
-    traite: "Traité",
-    ignore: "Ignoré",
-    echec: "En échec",
-  };
-
-  const libelleTypeStripe: Record<string, string> = {
-    paiement_reussi: "Paiement",
-    litige: "Litige",
-    autre: "Autre",
-  };
+  const libelleTypeStripe = $derived<Record<string, string>>({
+    paiement_reussi: t.stripePaiement,
+    litige: t.stripeLitige,
+    autre: t.stripeAutre,
+  });
 
   function ageTexte(minutes: number | null): string {
     if (minutes === null) return "—";
-    if (minutes < 60) return `il y a ${minutes} min`;
+    if (minutes < 60) return tf(t.ageMinutes, { minutes });
     const heures = Math.floor(minutes / 60);
-    if (heures < 48) return `il y a ${heures} h`;
-    return `il y a ${Math.floor(heures / 24)} j`;
+    if (heures < 48) return tf(t.ageHeures, { heures });
+    return tf(t.ageJours, { jours: Math.floor(heures / 24) });
+  }
+
+  function duree(minutes: number): string {
+    if (minutes >= 1440) {
+      return tf(t.dureeJours, { n: Math.round(minutes / 1440) });
+    }
+    if (minutes >= 60) {
+      return tf(t.dureeHeures, { n: Math.round(minutes / 60) });
+    }
+    return tf(t.dureeMinutes, { n: minutes });
   }
 </script>
 
 <svelte:head>
-  <title>Supervision — LCD Parc</title>
+  <title>{t.titreMeta}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-6xl space-y-8 px-6 py-10">
   <header class="space-y-4">
-    <NavSuperAdmin actif="tenants" />
+    <NavSuperAdmin actif="tenants" libelles={tNav} />
     <div class="ui-entete space-y-2">
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-        Plateforme
+        {t.surtitre}
       </p>
-      <h1 class="text-3xl font-semibold tracking-tight">Supervision</h1>
+      <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
       <p class="text-encre-douce">
-        Vue agrégée, lecture seule, de tous les espaces. Réservée aux
-        super-administrateurs et à l’allowlist d’exploitation.
+        {t.intro}
       </p>
     </div>
   </header>
@@ -76,17 +91,16 @@
   <section class="space-y-3" aria-labelledby="alertes-titre">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 id="alertes-titre" class="text-lg font-semibold">
-        Alertes d’exploitation
+        {t.alertesTitre}
         {#if data.alertes.length > 0}
-          <span class="ui-badge ui-badge--accent ml-2">
+          <span class="ui-badge ui-badge--accent ms-2">
             {data.alertes.length}
           </span>
         {/if}
       </h2>
       {#if !data.canalAlerteConfigure}
         <p class="text-xs text-encre-faine">
-          Canal email non configuré (<code>ALERTE_EMAIL</code>) : les alertes
-          restent visibles ici mais ne sont pas notifiées.
+          {t.canalNonConfigure}
         </p>
       {/if}
     </div>
@@ -97,11 +111,10 @@
       class="flex flex-wrap items-center gap-2"
     >
       <button class="ui-bouton ui-bouton--discret" type="submit">
-        Tester le canal d’alerte
+        {t.testerCanal}
       </button>
       <span class="text-xs text-encre-faine">
-        Envoie un message de test à <code>ALERTE_EMAIL</code> et consigne le
-        résultat.
+        {t.testerCanalAide}
       </span>
     </form>
     {#if data.canalTest}
@@ -111,14 +124,15 @@
         class:ui-alerte--danger={!data.canalTest.envoye}
       >
         {data.canalTest.envoye
-          ? "Message de test envoyé : vérifiez la boîte du destinataire."
-          : `Envoi impossible : ${data.canalTest.raison ?? "canal non configuré"}.`}
+          ? t.testEnvoye
+          : tf(t.testEchec, {
+              raison: data.canalTest.raison ?? t.raisonNonConfigure,
+            })}
       </p>
     {/if}
     {#if data.alertes.length === 0}
       <p class="ui-carte text-sm text-encre-douce">
-        Aucune alerte ouverte. Les tâches planifiées, le disque, le
-        certificat et la box sont surveillés automatiquement.
+        {t.aucuneAlerte}
       </p>
     {:else}
       <ul class="space-y-2">
@@ -140,17 +154,18 @@
                 {alerte.message}
               </p>
               <p class="text-xs text-encre-faine">
-                {alerte.source} · ouverte le
-                {dateHeure.format(new Date(alerte.ouverteLe))}
+                {alerte.source} · {tf(t.ouverteLe, {
+                  date: dateHeure.format(new Date(alerte.ouverteLe)),
+                })}
                 {#if alerte.runbook}
-                  · runbook : {alerte.runbook}
+                  · {tf(t.runbook, { valeur: alerte.runbook })}
                 {/if}
               </p>
             </div>
             <form method="POST" action="?/acquitter" class="shrink-0">
               <input type="hidden" name="cle" value={alerte.cle} />
               <button class="ui-bouton ui-bouton--discret" type="submit">
-                Acquitter
+                {t.acquitter}
               </button>
             </form>
           </li>
@@ -162,35 +177,35 @@
   <section class="space-y-3" aria-labelledby="stripe-titre">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 id="stripe-titre" class="text-lg font-semibold">
-        Événements Stripe
+        {t.stripeTitre}
         {#if data.evenementsStripe.some((e) => e.statut === "echec")}
-          <span class="ui-badge ui-badge--danger ml-2">
-            {data.evenementsStripe.filter((e) => e.statut === "echec").length}
-            en échec
+          <span class="ui-badge ui-badge--danger ms-2">
+            {tf(t.stripeEchecsBadge, {
+              n: data.evenementsStripe.filter((e) => e.statut === "echec")
+                .length,
+            })}
           </span>
         {/if}
       </h2>
     </div>
     <p class="text-sm text-encre-douce">
-      Chaque webhook Stripe est tracé par son identifiant. Un échec se rejoue
-      ici après correction de la cause ; l’alerte correspondante se referme
-      au contrôle suivant.
+      {t.stripeIntro}
     </p>
     {#if data.evenementsStripe.length === 0}
       <p class="ui-carte text-sm text-encre-douce">
-        Aucun événement Stripe reçu.
+        {t.aucunStripe}
       </p>
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div role="region" tabindex="0" aria-label="Tableau des événements Stripe" class="overflow-x-auto rounded-carte border border-bordure bg-surface">
-        <table class="w-full min-w-[760px] text-left text-sm">
+      <div role="region" tabindex="0" aria-label={t.tableauStripe} class="overflow-x-auto rounded-carte border border-bordure bg-surface">
+        <table class="w-full min-w-[760px] text-start text-sm">
           <thead class="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine">
             <tr>
-              <th class="p-4">Événement</th>
-              <th class="p-4">Statut</th>
-              <th class="p-4">Reçu</th>
-              <th class="p-4">Détail</th>
-              <th class="p-4 text-right">Action</th>
+              <th class="p-4">{t.colEvenement}</th>
+              <th class="p-4">{t.colStatut}</th>
+              <th class="p-4">{t.colRecu}</th>
+              <th class="p-4">{t.colDetail}</th>
+              <th class="p-4 text-end">{t.colAction}</th>
             </tr>
           </thead>
           <tbody>
@@ -224,7 +239,7 @@
                   {#if evenement.tentatives > 1}
                     <br />
                     <span class="text-xs text-encre-faine">
-                      {evenement.tentatives} tentatives
+                      {tf(t.tentatives, { n: evenement.tentatives })}
                     </span>
                   {/if}
                 </td>
@@ -233,13 +248,15 @@
                     <span class="text-xs text-danger">{evenement.erreur}</span>
                   {:else if evenement.rejoueLe}
                     <span class="text-xs text-encre-faine">
-                      rejoué le {dateHeure.format(new Date(evenement.rejoueLe))}
+                      {tf(t.rejoueLe, {
+                        date: dateHeure.format(new Date(evenement.rejoueLe)),
+                      })}
                     </span>
                   {:else}
                     <span class="text-encre-faine">—</span>
                   {/if}
                 </td>
-                <td class="p-4 text-right">
+                <td class="p-4 text-end">
                   {#if evenement.statut === "echec" || evenement.statut === "recu"}
                     <div class="flex flex-wrap justify-end gap-2">
                       <form method="POST" action="?/rejouer">
@@ -249,7 +266,7 @@
                           value={evenement.evenementId}
                         />
                         <button class="ui-bouton ui-bouton--discret" type="submit">
-                          Rejouer
+                          {t.rejouer}
                         </button>
                       </form>
                       <form method="POST" action="?/ignorerEvenement">
@@ -259,7 +276,7 @@
                           value={evenement.evenementId}
                         />
                         <button class="ui-bouton ui-bouton--discret" type="submit">
-                          Ignorer
+                          {t.ignorer}
                         </button>
                       </form>
                     </div>
@@ -277,22 +294,21 @@
 
   <section class="space-y-3" aria-labelledby="taches-titre">
     <h2 id="taches-titre" class="text-lg font-semibold">
-      Tâches planifiées
+      {t.tachesTitre}
     </h2>
     <p class="text-sm text-encre-douce">
-      Chaque tâche est suivie par son journal d’exécution. Une absence de plus
-      de 2× la cadence ouvre une alerte.
+      {t.tachesIntro}
     </p>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div role="region" tabindex="0" aria-label="Tableau des tâches planifiées" class="overflow-x-auto rounded-carte border border-bordure bg-surface">
-      <table class="w-full min-w-[720px] text-left text-sm">
+    <div role="region" tabindex="0" aria-label={t.tableauTaches} class="overflow-x-auto rounded-carte border border-bordure bg-surface">
+      <table class="w-full min-w-[720px] text-start text-sm">
         <thead class="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine">
           <tr>
-            <th class="p-4">Tâche</th>
-            <th class="p-4">État</th>
-            <th class="p-4">Dernière exécution</th>
-            <th class="p-4 text-right">Cadence</th>
-            <th class="p-4 text-right">Seuil d’absence</th>
+            <th class="p-4">{t.colTache}</th>
+            <th class="p-4">{t.colEtat}</th>
+            <th class="p-4">{t.colDerniereExecution}</th>
+            <th class="p-4 text-end">{t.colCadence}</th>
+            <th class="p-4 text-end">{t.colSeuilAbsence}</th>
           </tr>
         </thead>
         <tbody>
@@ -303,7 +319,7 @@
                   {tache.libelle}
                 </a>
                 {#if tache.critique}
-                  <span class="ui-badge ml-2">critique</span>
+                  <span class="ui-badge ms-2">{t.critique}</span>
                 {/if}
                 <br />
                 <span class="text-xs text-encre-faine">{tache.nom}</span>
@@ -330,22 +346,14 @@
                     {/if}
                   </span>
                 {:else}
-                  <span class="text-encre-faine">Aucune</span>
+                  <span class="text-encre-faine">{t.aucuneExecution}</span>
                 {/if}
               </td>
-              <td class="p-4 text-right tabular-nums">
-                {tache.cadenceMinutes >= 1440
-                  ? `${Math.round(tache.cadenceMinutes / 1440)} j`
-                  : tache.cadenceMinutes >= 60
-                    ? `${Math.round(tache.cadenceMinutes / 60)} h`
-                    : `${tache.cadenceMinutes} min`}
+              <td class="p-4 text-end tabular-nums">
+                {duree(tache.cadenceMinutes)}
               </td>
-              <td class="p-4 text-right tabular-nums">
-                {tache.seuilMinutes >= 1440
-                  ? `${Math.round(tache.seuilMinutes / 1440)} j`
-                  : tache.seuilMinutes >= 60
-                    ? `${Math.round(tache.seuilMinutes / 60)} h`
-                    : `${tache.seuilMinutes} min`}
+              <td class="p-4 text-end tabular-nums">
+                {duree(tache.seuilMinutes)}
               </td>
             </tr>
           {/each}
@@ -356,8 +364,7 @@
 
   {#if !data.situation}
     <p role="alert" class="ui-alerte ui-alerte--danger">
-      Connexion owner absente : renseignez <code>MIGRATION_DATABASE_URL</code>
-      pour activer la supervision cross-tenant.
+      {t.ownerAbsent}
     </p>
   {:else}
     <dl class="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -373,16 +380,19 @@
 
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div role="region" tabindex="0" aria-label={tNav.tableauDefilant}  class="overflow-x-auto rounded-carte border border-bordure bg-surface">
-      <table class="w-full min-w-[760px] text-left text-sm">
+      <table class="w-full min-w-[760px] text-start text-sm">
         <thead class="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine">
           <tr>
-            <th class="p-4">Espace</th>
-            <th class="p-4">Statut</th>
-            <th class="p-4 text-right">Logements</th>
-            <th class="p-4 text-right">Réservations</th>
-            <th class="p-4 text-right">Comptes</th>
-            <th class="p-4 text-right">Audits 24 h</th>
-            <th class="p-4">Journal</th>
+            <th class="p-4">{t.colEspace}</th>
+            <th class="p-4">{t.colStatut}</th>
+            <th class="p-4 text-end">{t.colLogements}</th>
+            <th class="p-4 text-end">{t.colReservations}</th>
+            <th class="p-4 text-end">{t.colResa30j}</th>
+            <th class="p-4 text-end">{t.colGmv30j}</th>
+            <th class="p-4 text-end">{t.colComptes}</th>
+            <th class="p-4 text-end">{t.colModules}</th>
+            <th class="p-4 text-end">{t.colAudits24h}</th>
+            <th class="p-4">{t.colJournal}</th>
           </tr>
         </thead>
         <tbody>
@@ -394,16 +404,19 @@
                 <span class="text-xs text-encre-faine">{ligne.slug}</span>
               </td>
               <td class="p-4">{statuts[ligne.statut] ?? ligne.statut}</td>
-              <td class="p-4 text-right tabular-nums">{ligne.logements}</td>
-              <td class="p-4 text-right tabular-nums">{ligne.reservations}</td>
-              <td class="p-4 text-right tabular-nums">{ligne.utilisateurs}</td>
-              <td class="p-4 text-right tabular-nums">{ligne.audits24h}</td>
+              <td class="p-4 text-end tabular-nums">{ligne.logements}</td>
+              <td class="p-4 text-end tabular-nums">{ligne.reservations}</td>
+              <td class="p-4 text-end tabular-nums">{ligne.reservations30j}</td>
+              <td class="p-4 text-end tabular-nums">{formaterEuros(ligne.gmv30jCentimes, langue)}</td>
+              <td class="p-4 text-end tabular-nums">{ligne.utilisateurs}</td>
+              <td class="p-4 text-end tabular-nums">{ligne.modulesActifs}/7</td>
+              <td class="p-4 text-end tabular-nums">{ligne.audits24h}</td>
               <td class="p-4">
                 <a
                   class="ui-lien-action"
                   href={`/journal?tenant=${ligne.tenantId}`}
                 >
-                  Consulter
+                  {t.consulter}
                 </a>
               </td>
             </tr>
@@ -415,67 +428,74 @@
 
   <section class="grid gap-4 md:grid-cols-2">
     <a class="ui-carte space-y-2 transition hover:border-accent" href="/supervision/apparence">
-      <span class="ui-badge ui-badge--accent">Global</span>
-      <h2 class="text-lg font-semibold">Apparence du site</h2>
+      <span class="ui-badge ui-badge--accent">{t.badgeGlobal}</span>
+      <h2 class="text-lg font-semibold">{t.carteApparenceTitre}</h2>
       <p class="text-sm text-encre-douce">
-        Thème unique, accent, identité, aperçu signé, publication versionnée et
-        retour arrière.
+        {t.carteApparenceTexte}
       </p>
     </a>
     <a class="ui-carte ui-carte--liee space-y-2" href="/supervision/assistant">
-      <span class="ui-badge ui-badge--accent">Assistant</span>
-      <h2 class="text-lg font-semibold">Routage LLM</h2>
+      <span class="ui-badge ui-badge--accent">{t.badgeAssistant}</span>
+      <h2 class="text-lg font-semibold">{t.carteAssistantTitre}</h2>
       <p class="text-sm text-encre-douce">
-        Modèles standard/premium, règles de routage et kill-switch global de la
-        génération.
+        {t.carteAssistantTexte}
       </p>
     </a>
     <a class="ui-carte ui-carte--liee space-y-2" href="/supervision/fournisseurs">
-      <span class="ui-badge ui-badge--accent">Channel manager</span>
-      <h2 class="text-lg font-semibold">Fournisseurs</h2>
+      <span class="ui-badge ui-badge--accent">{t.badgeChannel}</span>
+      <h2 class="text-lg font-semibold">{t.carteFournisseursTitre}</h2>
       <p class="text-sm text-encre-douce">
-        Activer Beds24, Channex, Smoobu, Host Port ou Nobeds, puis choisir le
-        fournisseur réellement utilisé par logement.
+        {t.carteFournisseursTexte}
+      </p>
+    </a>
+    <a class="ui-carte ui-carte--liee space-y-2" href="/supervision/whatsapp">
+      <span class="ui-badge ui-badge--accent">{t.badgeInbox}</span>
+      <h2 class="text-lg font-semibold">{t.carteWhatsappTitre}</h2>
+      <p class="text-sm text-encre-douce">
+        {t.carteWhatsappTexte}
       </p>
     </a>
     <a class="ui-carte ui-carte--liee space-y-2" href="/journal">
-      <span class="ui-badge">Audit</span>
-      <h2 class="text-lg font-semibold">Journal d’audit</h2>
+      <span class="ui-badge">{t.badgeAudit}</span>
+      <h2 class="text-lg font-semibold">{t.carteJournalTitre}</h2>
       <p class="text-sm text-encre-douce">
-        Tous les changements sont tracés (acteur, cible, horodatage), filtrables
-        et exportables en CSV.
+        {t.carteJournalTexte}
       </p>
     </a>
     <a class="ui-carte ui-carte--liee space-y-2" href="/api/exports/tenant">
-      <span class="ui-badge">Données</span>
-      <h2 class="text-lg font-semibold">Export complet</h2>
+      <span class="ui-badge">{t.badgeDonnees}</span>
+      <h2 class="text-lg font-semibold">{t.carteExportTitre}</h2>
       <p class="text-sm text-encre-douce">
-        Archive JSON du tenant pour sauvegarde ou audit externe. Action tracée
-        dans le journal.
+        {t.carteExportTexte}
       </p>
     </a>
   </section>
 
   <section class="space-y-3">
-    <h2 class="text-lg font-semibold">Santé système</h2>
+    <h2 class="text-lg font-semibold">{t.santeTitre}</h2>
     <div class="grid gap-3 md:grid-cols-3">
       <article class="ui-carte space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-semibold">Disque</h3>
+          <h3 class="font-semibold">{t.santeDisque}</h3>
           <span class:ui-badge--accent={data.sante.disque.ok} class="ui-badge">
-            {data.sante.disque.ok ? "OK" : "Alerte"}
+            {data.sante.disque.ok ? t.santeOk : t.santeAlerte}
           </span>
         </div>
         <p class="text-sm text-encre-douce">
           {#if data.sante.disque.libreGo !== null}
-            {data.sante.disque.libreGo} Go libres sur
-            {data.sante.disque.totalGo} Go
+            {tf(t.disqueLibre, {
+              libre: data.sante.disque.libreGo,
+              total: data.sante.disque.totalGo,
+            })}
           {:else}
-            Indisponible
+            {t.disqueIndisponible}
           {/if}
         </p>
         <p class="text-xs text-encre-faine">
-          Seuil {data.sante.disque.seuilGo} Go · {data.sante.disque.chemin}
+          {tf(t.seuilDisque, {
+            seuil: data.sante.disque.seuilGo,
+            chemin: data.sante.disque.chemin,
+          })}
         </p>
         {#if data.sante.disque.erreur}
           <p class="text-xs text-danger">{data.sante.disque.erreur}</p>
@@ -484,20 +504,23 @@
 
       <article class="ui-carte space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-semibold">Certificat TLS</h3>
+          <h3 class="font-semibold">{t.santeTls}</h3>
           <span class:ui-badge--accent={data.sante.tls.ok} class="ui-badge">
-            {data.sante.tls.ok ? "OK" : "Alerte"}
+            {data.sante.tls.ok ? t.santeOk : t.santeAlerte}
           </span>
         </div>
         <p class="text-sm text-encre-douce">
           {#if data.sante.tls.joursRestants !== null}
-            Expire dans {data.sante.tls.joursRestants} jour(s)
+            {tf(t.tlsExpire, { jours: data.sante.tls.joursRestants })}
           {:else}
-            Non vérifié
+            {t.tlsNonVerifie}
           {/if}
         </p>
         <p class="text-xs text-encre-faine">
-          Seuil {data.sante.tls.seuilJours} jours · {data.sante.tls.hote ?? "—"}
+          {tf(t.seuilTls, {
+            jours: data.sante.tls.seuilJours,
+            hote: data.sante.tls.hote ?? "—",
+          })}
         </p>
         {#if data.sante.tls.erreur}
           <p class="text-xs text-encre-faine">{data.sante.tls.erreur}</p>
@@ -506,20 +529,20 @@
 
       <article class="ui-carte space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-semibold">Box terrain</h3>
+          <h3 class="font-semibold">{t.santeBox}</h3>
           <span class:ui-badge--accent={data.sante.box.ok} class="ui-badge">
-            {data.sante.box.ok ? "OK" : "Alerte"}
+            {data.sante.box.ok ? t.santeOk : t.santeAlerte}
           </span>
         </div>
         <p class="text-sm text-encre-douce">
           {#if data.sante.box.configure && data.sante.box.ageMinutes !== null}
-            Dernier heartbeat il y a {data.sante.box.ageMinutes} min
+            {tf(t.heartbeatDernier, { minutes: data.sante.box.ageMinutes })}
           {:else}
-            Aucun heartbeat reçu
+            {t.heartbeatAucun}
           {/if}
         </p>
         <p class="text-xs text-encre-faine">
-          Seuil {data.sante.box.seuilMinutes} min ·
+          {tf(t.seuilHeartbeat, { minutes: data.sante.box.seuilMinutes })} ·
           <code>POST /api/box/heartbeat</code>
         </p>
       </article>
@@ -529,24 +552,24 @@
   <section class="ui-carte space-y-3" aria-labelledby="seuils-titre">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 id="seuils-titre" class="text-lg font-semibold">
-        Seuils d’alerte
+        {t.seuilsTitre}
       </h2>
       <p class="text-xs text-encre-faine">
-        Modifiables sans redéploiement ; pris en compte en moins d’une minute.
+        {t.seuilsIntro}
       </p>
     </div>
     {#if data.seuilsEtat === "ok"}
       <p class="ui-alerte ui-alerte--succes" role="status">
-        Seuils enregistrés.
+        {t.seuilsEnregistres}
       </p>
     {:else if data.seuilsEtat === "echec"}
       <p class="ui-alerte ui-alerte--danger" role="alert">
-        Enregistrement impossible. Vérifier les journaux.
+        {t.enregistrementImpossible}
       </p>
     {/if}
     <form method="POST" action="?/seuils" class="grid gap-3 md:grid-cols-4">
       <label class="space-y-1 text-sm">
-        <span class="font-medium">Disque (Go libres)</span>
+        <span class="font-medium">{t.champDisque}</span>
         <input
           class="ui-champ"
           type="number"
@@ -558,7 +581,7 @@
         />
       </label>
       <label class="space-y-1 text-sm">
-        <span class="font-medium">Certificat TLS (jours)</span>
+        <span class="font-medium">{t.champTls}</span>
         <input
           class="ui-champ"
           type="number"
@@ -570,7 +593,7 @@
         />
       </label>
       <label class="space-y-1 text-sm">
-        <span class="font-medium">Heartbeat box (minutes)</span>
+        <span class="font-medium">{t.champHeartbeat}</span>
         <input
           class="ui-champ"
           type="number"
@@ -582,7 +605,7 @@
         />
       </label>
       <label class="space-y-1 text-sm">
-        <span class="font-medium">Renotification alerte (minutes)</span>
+        <span class="font-medium">{t.champRenotification}</span>
         <input
           class="ui-champ"
           type="number"
@@ -594,10 +617,9 @@
         />
       </label>
       <div class="md:col-span-4 space-y-2 border-t border-bordure pt-3">
-        <p class="text-sm font-medium">Cadences des tâches (minutes)</p>
+        <p class="text-sm font-medium">{t.cadencesTitre}</p>
         <p class="text-xs text-encre-faine">
-          Vide = cadence du référentiel. Une cadence modifiée change aussi le
-          seuil d’absence (2× la cadence).
+          {t.cadencesAide}
         </p>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {#each data.taches as tache (tache.nom)}
@@ -618,7 +640,7 @@
       </div>
       <div class="md:col-span-4">
         <button class="ui-bouton ui-bouton--primaire" type="submit">
-          Enregistrer les seuils
+          {t.enregistrerSeuils}
         </button>
       </div>
     </form>
@@ -627,24 +649,24 @@
   <section class="ui-carte space-y-3" aria-labelledby="escalade-titre">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 id="escalade-titre" class="text-lg font-semibold">
-        Escalade messagerie
+        {t.escaladeTitre}
       </h2>
       <p class="text-xs text-encre-faine">
-        FR-050 · appliquées au prochain contrôle, sans redéploiement.
+        {t.escaladeNote}
       </p>
     </div>
     {#if data.escaladeEtat === "ok"}
       <p class="ui-alerte ui-alerte--succes" role="status">
-        Règles d’escalade enregistrées.
+        {t.escaladeEnregistrees}
       </p>
     {:else if data.escaladeEtat === "echec"}
       <p class="ui-alerte ui-alerte--danger" role="alert">
-        Enregistrement impossible. Vérifier les journaux.
+        {t.enregistrementImpossible}
       </p>
     {/if}
     <form method="POST" action="?/escalade" class="grid gap-3 md:grid-cols-4">
       <label class="space-y-1 text-sm">
-        <span class="font-medium">Délai de première réponse (minutes)</span>
+        <span class="font-medium">{t.champDelai}</span>
         <input
           class="ui-champ"
           type="number"
@@ -654,10 +676,10 @@
           step="1"
           value={data.reglesEscalade?.delaiPremiereReponseMinutes ?? ""}
         />
-        <span class="text-xs text-encre-faine">0 = règle désactivée.</span>
+        <span class="text-xs text-encre-faine">{t.delaiZero}</span>
       </label>
       <label class="space-y-1 text-sm md:col-span-3">
-        <span class="font-medium">Mots-clés d’urgence</span>
+        <span class="font-medium">{t.champMotsCles}</span>
         <input
           class="ui-champ"
           type="text"
@@ -665,32 +687,32 @@
           value={data.reglesEscalade?.motsClesUrgence ?? ""}
         />
         <span class="text-xs text-encre-faine">
-          Séparés par des virgules ; comparaison insensible à la casse et aux accents.
+          {t.motsClesAide}
         </span>
       </label>
       <div class="md:col-span-4">
         <button class="ui-bouton ui-bouton--primaire" type="submit">
-          Enregistrer les règles d’escalade
+          {t.enregistrerEscalade}
         </button>
       </div>
     </form>
   </section>
 
   <section class="ui-carte space-y-3">
-    <h2 class="text-lg font-semibold">Dernières publications</h2>
+    <h2 class="text-lg font-semibold">{t.publicationsTitre}</h2>
     {#if data.versions.length === 0}
-      <p class="text-sm text-encre-douce">Aucune version publiée.</p>
+      <p class="text-sm text-encre-douce">{t.aucunePublication}</p>
     {:else}
       <ul class="space-y-2 text-sm">
         {#each data.versions as version (version.id)}
           <li class="flex flex-wrap items-center justify-between gap-2 border-b border-bordure pb-2 last:border-0">
-            <span>Version {version.version} · {statuts[version.statut] ?? version.statut}</span>
+            <span>{tf(t.versionLabel, {
+                numero: version.version,
+                statut: statuts[version.statut] ?? version.statut,
+              })}</span>
             <span class="text-xs text-encre-faine">
               {version.publieLe
-                ? new Intl.DateTimeFormat("fr-FR", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }).format(new Date(version.publieLe))
+                ? formaterDateHeure(new Date(version.publieLe), langue, "short")
                 : "—"}
             </span>
           </li>

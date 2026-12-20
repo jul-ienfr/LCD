@@ -210,3 +210,85 @@ export function revoquerAcces(
 export function libelleFournisseurSerrure(fournisseur: FournisseurSerrure): string {
   return fournisseur === "nuki" ? "Nuki" : "Code manuel";
 }
+
+export interface ResumeAccesSerrures {
+  total: number;
+  actifs: number;
+  aVenir: number;
+  expires: number;
+  revoques: number;
+  aRenouveler: number;
+  /** Accès révoqués / total ; `null` sans accès. */
+  tauxRevocation: number | null;
+  parLogement: {
+    logementId: string;
+    total: number;
+    actifs: number;
+    expires: number;
+    revoques: number;
+  }[];
+}
+
+/**
+ * Résumé des codes d'accès à un instant donné. Un code actif dont la fenêtre
+ * est passée est compté expiré même si son statut n'a pas encore été balayé :
+ * l'écran ne doit jamais afficher « actif » pour un code inutilisable.
+ */
+export function resumerAccesSerrures(
+  acces: readonly Pick<
+    CodeAcces,
+    "logementId" | "statut" | "valideDe" | "valideA"
+  >[],
+  maintenant: string,
+): ResumeAccesSerrures {
+  const limiteRenouvellement = new Date(
+    Date.parse(maintenant) + 86_400_000,
+  ).toISOString();
+  const parLogement = new Map<
+    string,
+    { total: number; actifs: number; expires: number; revoques: number }
+  >();
+  let actifs = 0;
+  let aVenir = 0;
+  let expires = 0;
+  let revoques = 0;
+  let aRenouveler = 0;
+
+  for (const code of acces) {
+    const entree = parLogement.get(code.logementId) ?? {
+      total: 0,
+      actifs: 0,
+      expires: 0,
+      revoques: 0,
+    };
+    entree.total += 1;
+
+    if (code.statut === "revoque") {
+      revoques += 1;
+      entree.revoques += 1;
+    } else if (code.statut === "expire" || code.valideA < maintenant) {
+      expires += 1;
+      entree.expires += 1;
+    } else if (code.valideDe > maintenant) {
+      aVenir += 1;
+    } else {
+      actifs += 1;
+      entree.actifs += 1;
+      if (code.valideA <= limiteRenouvellement) aRenouveler += 1;
+    }
+    parLogement.set(code.logementId, entree);
+  }
+
+  return {
+    total: acces.length,
+    actifs,
+    aVenir,
+    expires,
+    revoques,
+    aRenouveler,
+    tauxRevocation: acces.length > 0 ? revoques / acces.length : null,
+    parLogement: [...parLogement]
+      .map(([logementId, entree]) => ({ logementId, ...entree }))
+      .sort((a, b) => b.total - a.total || a.logementId.localeCompare(b.logementId)),
+  };
+}

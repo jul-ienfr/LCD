@@ -26,6 +26,8 @@ export interface AvisVoyageur {
   recuLe: string | null;
   publieLe: string | null;
   reponseHote: string | null;
+  /** Horodatage du rappel J+7, null tant qu'il n'a pas été envoyé. */
+  rappelEnvoyeLe?: string | null;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

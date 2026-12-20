@@ -1,10 +1,12 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsCanaux } from "@/lib/i18n-canaux";
+  
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  const t = $derived(traductionsCanaux((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
 
   function classeStatut(statut: string | null): string {
     if (statut === "ok") return "ui-alerte ui-alerte--ok";
@@ -134,11 +136,11 @@
 
     <section class="ui-carte space-y-4">
       <div>
-        <h2 class="text-lg font-semibold">{t.ajouterCanal(data.logement.nom)}</h2>
+        <h2 class="text-lg font-semibold">{tf(t.ajouterCanal, { nom: data.logement.nom }, data.langue)}</h2>
         <p class="mt-1 text-sm text-encre-douce">{t.ajouterCanalAide}</p>
       </div>
 
-      <form method="POST" action="?/creer" class="grid gap-4 sm:grid-cols-2">
+      <form method="POST" action={`?/creer&logement=${data.logement?.id ?? ""}`} class="grid gap-4 sm:grid-cols-2">
         <input type="hidden" name="logementId" value={data.logement.id} />
         <label class="ui-champ-groupe">
           <span class="ui-label">{t.plateforme}</span>
@@ -176,6 +178,23 @@
             type="url"
             name="url"
             placeholder={t.placeholderUrl}
+          />
+        </label>
+        <label class="ui-champ-groupe">
+          <span class="ui-label">{t.prixDuCanal}</span>
+          <select class="ui-champ" name="prixMode">
+            <option value="regle">{t.ajusterPrixBase}</option>
+            <option value="fixe">{t.prixFixe}</option>
+          </select>
+        </label>
+        <label class="ui-champ-groupe">
+          <span class="ui-label">{t.valeurPourcentOuEuro}</span>
+          <input
+            class="ui-champ"
+            type="number"
+            name="prixValeur"
+            step="0.01"
+            value="0"
           />
         </label>
         <label class="ui-champ-groupe">
@@ -219,8 +238,8 @@
     <section class="space-y-4">
       <div class="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 class="text-lg font-semibold">{t.canauxDe(data.logement.nom)}</h2>
-          <p class="text-sm text-encre-douce">{t.sansImport(data.sante?.sansImport ?? 0)}</p>
+          <h2 class="text-lg font-semibold">{tf(t.canauxDe, { nom: data.logement.nom }, data.langue)}</h2>
+          <p class="text-sm text-encre-douce">{tf(t.sansImport, { n: data.sante?.sansImport ?? 0 }, data.langue)}</p>
         </div>
       </div>
 
@@ -281,7 +300,7 @@
                 {/if}
                 {#if canal.flux.echecsConsecutifs > 0}
                   <p class="text-sm text-danger">
-                    {t.echecs(canal.flux.echecsConsecutifs)}
+                    {tf(t.echecs, { n: canal.flux.echecsConsecutifs }, data.langue)}
                   </p>
                 {/if}
               {:else}
@@ -310,8 +329,21 @@
                   <span class="text-encre-faine">{t.exportDesactive}</span>
                 {/if}
                 <span class="text-encre-faine">
-                  {t.buffer(canal.bufferJours)}
+                  {tf(t.buffer, { n: canal.bufferJours }, data.langue)}
                 </span>
+                {#if canal.prixMode === "fixe"}
+                  <span class="text-encre-faine">
+                    {tf(t.prixFixeMontant, { montant: canal.prixEuros }, data.langue)}
+                  </span>
+                {:else if canal.prixPct !== 0}
+                  <span class="text-encre-faine">
+                    {tf(
+                      t.prixPourcent,
+                      { signe: canal.prixPct > 0 ? "+" : "", valeur: canal.prixPct },
+                      data.langue,
+                    )}
+                  </span>
+                {/if}
               </div>
             </div>
           </div>
@@ -335,7 +367,7 @@
 
           <div class="flex flex-wrap gap-3">
             {#if canal.flux}
-              <form method="POST" action="?/synchroniser">
+              <form method="POST" action={`?/synchroniser&logement=${data.logement?.id ?? ""}`}>
                 <input type="hidden" name="logementId" value={data.logement.id} />
                 <input type="hidden" name="canalId" value={canal.id} />
                 <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">
@@ -357,7 +389,7 @@
             <summary class="flex min-h-11 cursor-pointer items-center text-sm font-medium">
               {t.modifierCanal}
             </summary>
-            <form method="POST" action="?/modifier" class="mt-4 grid gap-4 sm:grid-cols-2">
+            <form method="POST" action={`?/modifier&logement=${data.logement?.id ?? ""}`} class="mt-4 grid gap-4 sm:grid-cols-2">
               <input type="hidden" name="logementId" value={data.logement.id} />
               <input type="hidden" name="canalId" value={canal.id} />
               <label class="ui-champ-groupe">
@@ -377,6 +409,23 @@
                   name="externalListingId"
                   maxlength="120"
                   value={canal.externalListingId ?? ""}
+                />
+              </label>
+              <label class="ui-champ-groupe">
+                <span class="ui-label">{t.prixDuCanal}</span>
+                <select class="ui-champ" name="prixMode">
+                  <option value="regle" selected={canal.prixMode === "regle"}>{t.ajusterPrixBase}</option>
+                  <option value="fixe" selected={canal.prixMode === "fixe"}>{t.prixFixe}</option>
+                </select>
+              </label>
+              <label class="ui-champ-groupe">
+                <span class="ui-label">{t.valeurPourcentOuEuro}</span>
+                <input
+                  class="ui-champ"
+                  type="number"
+                  name="prixValeur"
+                  step="0.01"
+                  value={canal.prixMode === "fixe" ? canal.prixEuros : canal.prixPct}
                 />
               </label>
               <label class="ui-champ-groupe">

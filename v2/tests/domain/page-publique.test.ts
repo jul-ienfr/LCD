@@ -21,8 +21,12 @@ describe("page publique — types", () => {
     expect(templateSiteValide("sable")).toBe(true);
     expect(templateSiteValide("autre")).toBe(false);
     expect(typePageSiteValide("logement")).toBe(true);
-    expect(typePageSiteValide("blog")).toBe(false);
+    expect(typePageSiteValide("blog")).toBe(true);
+    expect(typePageSiteValide("faq")).toBe(true);
+    expect(typePageSiteValide("ville")).toBe(true);
+    expect(typePageSiteValide("autre")).toBe(false);
     expect(typeBlocSiteValide("cta")).toBe(true);
+    expect(typeBlocSiteValide("faq")).toBe(true);
     expect(typeBlocSiteValide("video")).toBe(false);
   });
 });
@@ -72,11 +76,12 @@ describe("domaine personnalisé", () => {
 });
 
 describe("langues publiques", () => {
-  it("accepte les six langues, sans doublon", () => {
+  it("accepte les langues du registre, sans doublon", () => {
     expect(languesPubliquesValides(["fr", "en", "es"])).toBe(true);
+    expect(languesPubliquesValides(["fr", "pt"])).toBe(true);
     expect(languesPubliquesValides(["fr", "fr"])).toBe(false);
     expect(languesPubliquesValides([])).toBe(false);
-    expect(languesPubliquesValides(["fr", "pt"])).toBe(false);
+    expect(languesPubliquesValides(["fr", "xx"])).toBe(false);
   });
 
   it("replie sur le français puis sur la première langue", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type {
   AuditEntry,
+  AuditFamille,
   AuditRepository,
 } from "@/application/ports/audit-repository";
 import { PurgerAudit } from "@/application/use-cases/purger-audit";
@@ -13,6 +14,25 @@ class MemoireAudit implements AuditRepository {
   }
   async compter(): Promise<number> {
     return this.items.length;
+  }
+  async compterParFamille(
+    tenantId: string,
+    depuis: Date,
+    avant: Date,
+  ): Promise<AuditFamille[]> {
+    const comptes = new Map<string, number>();
+    for (const entree of this.items) {
+      if (
+        entree.tenantId !== tenantId ||
+        entree.createdAt < depuis ||
+        entree.createdAt >= avant
+      ) {
+        continue;
+      }
+      const famille = entree.action.split(".")[0] ?? entree.action;
+      comptes.set(famille, (comptes.get(famille) ?? 0) + 1);
+    }
+    return [...comptes].map(([famille, nombre]) => ({ famille, nombre }));
   }
   async supprimerAvant(tenantId: string, date: Date): Promise<number> {
     const avant = this.items.length;

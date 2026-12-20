@@ -7,8 +7,10 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { DrizzleTicketRepository } from "@/infrastructure/db/repositories/ticket-repository";
 import { jourParis } from "@/lib/date-paris";
-import { formaterEuros } from "@/lib/format";
+import { formaterEuros } from "@/lib/i18n/formater";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 import { traductionsTableauBord } from "@/lib/i18n-dashboard";
+import { nomModuleStaff } from "@/lib/i18n-staff";
 import { lireApercu } from "@/lib/server/apercu";
 import { mesurerParcours } from "@/lib/server/mesure-ergonomie";
 import { perimetreDeSession } from "@/lib/server/perimetre";
@@ -19,6 +21,7 @@ import {
 } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 /**
  * Tableau de bord hôte (T062/T063) : bloc « À faire maintenant » construit à
@@ -68,14 +71,18 @@ const LIMITE_ACTIONS = 5;
 const LIMITE_FILS_ANALYSES = 12;
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsTableauBord(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote", "comptable"]);
   const apercu = lireApercu(event, session);
   const tenantId = tenantIdDeSession(session);
   const roleEffectif = apercu?.role ?? session.user.role ?? "";
-  const langue = langueRequete(event);
   // SC-011 : le hook renvoie ici avec le module fermé, pour que la page dise
   // pourquoi elle s'est rabattue sur le tableau de bord — jamais un retour muet.
   const moduleFerme = event.url.searchParams.get("moduleFerme")?.trim() || null;
+  const moduleFermeNom = nomModuleStaff(langue, moduleFerme);
 
   const perimetre = await perimetreDeSession(session, tenantId);
   const logements = filtrerParPerimetre(
@@ -87,7 +94,7 @@ export const load: PageServerLoad = async (event) => {
   const jours = joursDuMois(mois);
   const premier = jours[0];
   const dernier = jours[jours.length - 1];
-  if (!premier || !dernier) throw new Error("Mois courant invalide.");
+  if (!premier || !dernier) throw new Error(t.erreurMoisCourant);
 
   const reservations = filtrerParLogement(
     perimetre,
@@ -199,13 +206,21 @@ export const load: PageServerLoad = async (event) => {
     actions.push({
       id: "impayes",
       priorite: 0,
-      libelle: `${facturesEnRetard.length} facture${facturesEnRetard.length > 1 ? "s" : ""} échue${facturesEnRetard.length > 1 ? "s" : ""} à relancer`,
-      raison: `Échéance dépassée depuis le ${facturesEnRetard[0]?.echeance ?? aujourdHui} — ${formaterEuros(
-        facturesEnRetard.reduce(
-          (total, facture) => total + facture.montantTtcCentimes,
-          0,
-        ),
-      )} en attente de règlement.`,
+      libelle: tf(t.actionImpayesLibelle, { n: facturesEnRetard.length }, langue),
+      raison: tf(
+        t.actionImpayesRaison,
+        {
+          date: facturesEnRetard[0]?.echeance ?? aujourdHui,
+          montant: formaterEuros(
+            facturesEnRetard.reduce(
+              (total, facture) => total + facture.montantTtcCentimes,
+              0,
+            ),
+            langue,
+          ),
+        },
+        langue,
+      ),
       href: "/hote/factures",
       badge: "impayes",
       compteur: facturesEnRetard.length,
@@ -216,8 +231,15 @@ export const load: PageServerLoad = async (event) => {
     actions.push({
       id: "urgences",
       priorite: 1,
-      libelle: `${incidentsUrgents.length} incident${incidentsUrgents.length > 1 ? "s" : ""} prioritaire${incidentsUrgents.length > 1 ? "s" : ""} ouvert${incidentsUrgents.length > 1 ? "s" : ""}`,
-      raison: `Dont ${incidentsUrgents.filter((ticket) => ticket.priorite === "urgente").length} urgent${incidentsUrgents.filter((ticket) => ticket.priorite === "urgente").length > 1 ? "s" : ""} — à traiter avant les arrivées du jour.`,
+      libelle: tf(t.actionUrgencesLibelle, { n: incidentsUrgents.length }, langue),
+      raison: tf(
+        t.actionUrgencesRaison,
+        {
+          n: incidentsUrgents.filter((ticket) => ticket.priorite === "urgente")
+            .length,
+        },
+        langue,
+      ),
       /* Les tickets sont listés par la page /support (requireSession). */
       href: "/support",
       badge: "urgences",
@@ -234,8 +256,15 @@ export const load: PageServerLoad = async (event) => {
     actions.push({
       id: "messages",
       priorite: 2,
-      libelle: `${totalNonLus} message${totalNonLus > 1 ? "s" : ""} non lu${totalNonLus > 1 ? "s" : ""} en attente de réponse`,
-      raison: `${filsNonLus.length} fil${filsNonLus.length > 1 ? "s" : ""} ouvert${filsNonLus.length > 1 ? "s" : ""}, dont « ${premierFil?.fil.voyageurNom ?? ""} ».`,
+      libelle: tf(t.actionMessagesLibelle, { n: totalNonLus }, langue),
+      raison: tf(
+        t.actionMessagesRaison,
+        {
+          n: filsNonLus.length,
+          nom: premierFil?.fil.voyageurNom ?? "",
+        },
+        langue,
+      ),
       href: premierFil
         ? `/hote/messages/fils/${premierFil.fil.id}`
         : "/hote/messages",
@@ -248,8 +277,15 @@ export const load: PageServerLoad = async (event) => {
     actions.push({
       id: "retards",
       priorite: 3,
-      libelle: `${departsNonConfirmes.length} départ${departsNonConfirmes.length > 1 ? "s" : ""} non confirmé${departsNonConfirmes.length > 1 ? "s" : ""}`,
-      raison: `Sous 7 jours, à partir du ${departsNonConfirmes[0]?.fin ?? aujourdHui} (${nomLogement(departsNonConfirmes[0]?.logementId ?? "")}).`,
+      libelle: tf(t.actionRetardsLibelle, { n: departsNonConfirmes.length }, langue),
+      raison: tf(
+        t.actionRetardsRaison,
+        {
+          date: departsNonConfirmes[0]?.fin ?? aujourdHui,
+          logement: nomLogement(departsNonConfirmes[0]?.logementId ?? ""),
+        },
+        langue,
+      ),
       href: "/hote/planning",
       badge: "retards",
       compteur: departsNonConfirmes.length,
@@ -260,8 +296,17 @@ export const load: PageServerLoad = async (event) => {
     actions.push({
       id: "arrivees",
       priorite: 4,
-      libelle: `${arriveesDuJour.length} arrivée${arriveesDuJour.length > 1 ? "s" : ""} aujourd'hui`,
-      raison: `${arriveesDuJour.map((reservation) => nomLogement(reservation.logementId)).slice(0, 2).join(", ")} — préparer l'accès et le guide.`,
+      libelle: tf(t.actionArriveesLibelle, { n: arriveesDuJour.length }, langue),
+      raison: tf(
+        t.actionArriveesRaison,
+        {
+          logements: arriveesDuJour
+            .map((reservation) => nomLogement(reservation.logementId))
+            .slice(0, 2)
+            .join(", "),
+        },
+        langue,
+      ),
       href: "#arrivees-du-jour",
     });
   }
@@ -270,8 +315,17 @@ export const load: PageServerLoad = async (event) => {
     actions.push({
       id: "departs",
       priorite: 4,
-      libelle: `${departsDuJour.length} départ${departsDuJour.length > 1 ? "s" : ""} aujourd'hui`,
-      raison: `${departsDuJour.filter((reservation) => reservation.departConfirmeLe).length}/${departsDuJour.length} confirmé${departsDuJour.filter((reservation) => reservation.departConfirmeLe).length > 1 ? "s" : ""} — état des lieux de sortie à vérifier.`,
+      libelle: tf(t.actionDepartsLibelle, { n: departsDuJour.length }, langue),
+      raison: tf(
+        t.actionDepartsRaison,
+        {
+          confirmes: departsDuJour.filter(
+            (reservation) => reservation.departConfirmeLe,
+          ).length,
+          total: departsDuJour.length,
+        },
+        langue,
+      ),
       href: "#departs-du-jour",
     });
   }
@@ -291,10 +345,9 @@ export const load: PageServerLoad = async (event) => {
 
   const erreurs: { recherche?: string } = {};
   if (recherche.length === 1) {
-    erreurs.recherche =
-      "Saisissez au moins 2 caractères (nom du voyageur, référence RES-… ou nom du logement).";
+    erreurs.recherche = t.rechercheErreurCourte;
   } else if (recherche.length > 64) {
-    erreurs.recherche = "Recherche trop longue : 64 caractères au maximum.";
+    erreurs.recherche = t.rechercheErreurLongue;
   }
 
   const rechercheActive = recherche.length >= 2 && !erreurs.recherche;
@@ -337,21 +390,22 @@ export const load: PageServerLoad = async (event) => {
     role: roleEffectif,
   });
 
-  return {
-    t: traductionsTableauBord(langue),
+  return { tNav,
+    t,
     langue,
     nom: session.user.name,
     email: session.user.email,
     roleEffectif,
     tenantId,
     moduleFerme,
+    moduleFermeNom,
     apercu: Boolean(apercu),
     superAdmin: estSuperAdmin(session) && !apercu,
     aujourdHui,
     stats: {
       logements: logements.filter((logement) => logement.statut !== "archive").length,
       reservations: reservations.length,
-      caMois: formaterEuros(caMois),
+      caMois: formaterEuros(caMois, langue),
     },
     arrivees: reservations
       .filter(
@@ -363,7 +417,7 @@ export const load: PageServerLoad = async (event) => {
         id: reservation.id,
         date: reservation.debut,
         logement: nomLogement(reservation.logementId),
-        montant: formaterEuros(reservation.montantCentimes),
+        montant: formaterEuros(reservation.montantCentimes, langue),
       })),
     departs: reservations
       .filter(
@@ -375,7 +429,7 @@ export const load: PageServerLoad = async (event) => {
         id: reservation.id,
         date: reservation.fin,
         logement: nomLogement(reservation.logementId),
-        montant: formaterEuros(reservation.montantCentimes),
+        montant: formaterEuros(reservation.montantCentimes, langue),
         confirme: Boolean(reservation.departConfirmeLe),
       })),
     /* Bloc « À faire maintenant » (T062) et badges (T063). */
@@ -391,7 +445,7 @@ export const load: PageServerLoad = async (event) => {
       logement: nomLogement(reservation.logementId),
       ref: reservation.ref,
       voyageur: reservation.clientNom ?? reservation.clientEmail ?? "",
-      montant: formaterEuros(reservation.montantCentimes),
+      montant: formaterEuros(reservation.montantCentimes, langue),
       source: reservation.source,
     })),
     departsDuJour: departsDuJour.map((reservation) => ({
@@ -399,7 +453,7 @@ export const load: PageServerLoad = async (event) => {
       logement: nomLogement(reservation.logementId),
       ref: reservation.ref,
       voyageur: reservation.clientNom ?? reservation.clientEmail ?? "",
-      montant: formaterEuros(reservation.montantCentimes),
+      montant: formaterEuros(reservation.montantCentimes, langue),
       confirme: Boolean(reservation.departConfirmeLe),
     })),
   };

@@ -1,12 +1,37 @@
 <script lang="ts">
+  import { formaterDateHeure } from "@/lib/i18n/formater";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import NavSuperAdmin from "@/lib/components/nav-super-admin.svelte";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
+  const langue = $derived(data.langue);
 
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const tNav = $derived(data.tNav);
+  const t = $derived(data.t);
+
+  function libelle(cle: string | null | undefined, repli: string): string {
+    if (!cle) return repli;
+    const valeur = (t as unknown as Record<string, unknown>)[cle];
+    return typeof valeur === "string" ? valeur : repli;
+  }
+
+  function libelleAvec(
+    cle: string | null | undefined,
+    repli: string,
+    params: Record<string, string | number | undefined>,
+  ): string {
+    if (!cle) return repli;
+    const valeur = (t as unknown as Record<string, unknown>)[cle];
+    return typeof valeur === "string" ? tf(valeur, params) : repli;
+  }
+
+  const messageAccueil = $derived(
+    data.messageCle
+      ? libelleAvec(data.messageCle, "", { ...data.messageParams })
+      : "",
+  );
 
   const noms = $derived(
     new Map(data.fiches.map((fiche) => [fiche.code, fiche.nom])),
@@ -17,19 +42,48 @@
     capacites: PageData["fiches"][number]["capacites"],
   ): { libelle: string; actif: boolean }[] {
     return [
-      { libelle: "Disponibilités", actif: capacites.ecritureDisponibilites },
-      { libelle: "Tarifs", actif: capacites.ecritureTarifs },
-      { libelle: "Restrictions", actif: capacites.ecritureRestrictions },
-      { libelle: "Réservations", actif: capacites.lectureReservations },
-      { libelle: "Webhooks", actif: capacites.webhooks },
-      { libelle: "Marque blanche", actif: capacites.marqueBlanche },
+      { libelle: t.capDisponibilites, actif: capacites.ecritureDisponibilites },
+      { libelle: t.capTarifs, actif: capacites.ecritureTarifs },
+      { libelle: t.capRestrictions, actif: capacites.ecritureRestrictions },
+      { libelle: t.capReservations, actif: capacites.lectureReservations },
+      { libelle: t.capWebhooks, actif: capacites.webhooks },
+      { libelle: t.capMarqueBlanche, actif: capacites.marqueBlanche },
     ];
   }
 
+  const CLES_MODE: Record<string, string> = {
+    complet: "modeComplet",
+    partiel: "modePartiel",
+  };
+
+  const CLES_STATUT: Record<string, string> = {
+    ok: "statutSynchronise",
+    partiel: "statutPartiel",
+    inchange: "statutAJour",
+    configuration_incomplete: "statutConfigurationIncomplete",
+    lecture_seule: "statutLectureSeule",
+    erreur: "statutErreur",
+  };
+
+  const CLES_SANTE: Record<string, string> = {
+    ok: "santeAJour",
+    partiel: "santePartiel",
+    retard: "santeRetard",
+    erreur: "santeErreur",
+    jamais: "santeJamais",
+  };
+
+  const CLES_ALERTE: Record<string, string> = {
+    disjoncteur: "alerteDisjoncteur",
+    erreur: "alerteErreur",
+    jamais: "alerteJamais",
+    retard: "alerteRetard",
+  };
+
   function modeLibelle(mode: string): string {
-    if (mode === "complet") return "Écriture complète";
-    if (mode === "partiel") return "Écriture partielle";
-    return "Lecture seule";
+    if (mode === "complet") return t.modeComplet;
+    if (mode === "partiel") return t.modePartiel;
+    return t.modeLecture;
   }
 
   function modeClasse(mode: string): string {
@@ -39,15 +93,7 @@
   }
 
   function statutLibelle(statut: string): string {
-    const libelles: Record<string, string> = {
-      ok: "Synchronisé",
-      partiel: "Partiel",
-      inchange: "À jour",
-      configuration_incomplete: "Configuration incomplète",
-      lecture_seule: "Lecture seule",
-      erreur: "Erreur",
-    };
-    return libelles[statut] ?? statut;
+    return libelle(CLES_STATUT[statut], statut);
   }
 
   function statutClasse(statut: string): string {
@@ -61,14 +107,7 @@
   }
 
   function santeLibelle(etat: string): string {
-    const libelles: Record<string, string> = {
-      ok: "À jour",
-      partiel: "Partiel",
-      retard: "En retard",
-      erreur: "Erreur",
-      jamais: "Jamais",
-    };
-    return libelles[etat] ?? etat;
+    return libelle(CLES_SANTE[etat], etat);
   }
 
   function santeClasse(etat: string): string {
@@ -85,37 +124,33 @@
     return `${Math.floor(minutes / 60)} h`;
   }
 
-  const date = new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  const date = {
+    format: (d: Date) => formaterDateHeure(d, langue, "short"),
+  };
 </script>
 
 <svelte:head>
-  <title>Fournisseurs — Supervision</title>
+  <title>{t.titreMeta}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-7xl space-y-8 px-6 py-10">
   <header class="space-y-4">
-    <NavSuperAdmin actif="fournisseurs" />
+    <NavSuperAdmin actif="fournisseurs" libelles={data.tNav} />
     <div class="ui-entete space-y-2">
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-        Supervision · Réservé au super-admin
+        {t.surtitre}
       </p>
       <h1 class="text-3xl font-semibold tracking-tight">
-        Fournisseurs channel manager
+        {t.titre}
       </h1>
       <p class="max-w-3xl text-encre-douce">
-        Un registre unique pour les cinq intégrations. Le super-admin active un
-        fournisseur pour la plateforme, puis choisit celui réellement utilisé
-        pour chaque logement. Les espaces hôtes ne peuvent pas modifier ce
-        choix.
+        {t.intro}
       </p>
     </div>
   </header>
 
-  {#if data.message}
-    <p class="ui-alerte ui-alerte--ok" role="status">{data.message}</p>
+  {#if messageAccueil}
+    <p class="ui-alerte ui-alerte--ok" role="status">{messageAccueil}</p>
   {/if}
   {#if form?.message}
     <p
@@ -128,8 +163,8 @@
 
   {#if !data.ownerDisponible}
     <p role="alert" class="ui-alerte ui-alerte--danger">
-      Connexion owner absente : renseignez <code>MIGRATION_DATABASE_URL</code>
-      pour activer le registre et l’affectation cross-tenant.
+      {t.ownerAbsentAvant} <code>MIGRATION_DATABASE_URL</code>
+      {t.ownerAbsentApres}
     </p>
   {/if}
 
@@ -140,10 +175,10 @@
     >
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="alertes-fournisseurs" class="text-xl font-semibold">
-          Centre de notifications
+          {t.centreNotifications}
         </h2>
         <span class="ui-badge ui-badge--alerte">
-          {data.alertes.length} alerte{data.alertes.length > 1 ? "s" : ""}
+          {tf(t.alertes, { n: data.alertes.length })}
         </span>
       </div>
       <ul class="space-y-2">
@@ -156,19 +191,25 @@
                 ? "ui-badge ui-badge--alerte"
                 : "ui-badge"}
             >
-              {alerte.severite === "danger" ? "Erreur" : "Retard"}
+              {alerte.severite === "danger" ? t.severiteErreur : t.severiteRetard}
             </span>
             <div class="min-w-0 flex-1">
               <p class="text-sm font-medium">
                 {alerte.logementNom} · {alerte.tenantNom}
               </p>
-              <p class="text-xs text-encre-douce">{alerte.message}</p>
+              <p class="text-xs text-encre-douce"
+                >{libelleAvec(
+                  alerte.messageCle ?? CLES_ALERTE[alerte.cle],
+                  alerte.message,
+                  alerte.parametres ?? {},
+                )}</p
+              >
             </div>
             <a
               class="ui-lien-action text-sm"
               href={`#logement-${alerte.logementId}`}
             >
-              Voir
+              {t.voir}
             </a>
           </li>
         {/each}
@@ -178,19 +219,18 @@
 
   <section class="ui-carte space-y-4">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 class="text-xl font-semibold">Demandes de synchronisation</h2>
+      <h2 class="text-xl font-semibold">{t.demandesTitre}</h2>
       <span class="text-sm text-encre-douce">
-        {data.demandes.length} en attente
+        {tf(t.demandesEnAttente, { n: data.demandes.length })}
       </span>
     </div>
     {#if !data.demandesOwnerDisponible}
       <p class="text-sm text-encre-douce">
-        Connexion owner absente : impossible de lire la file.
+        {t.demandesOwnerAbsente}
       </p>
     {:else if data.demandes.length === 0}
       <p class="text-sm text-encre-douce">
-        Aucune demande en attente : toutes les écritures locales ont été
-        poussées ou sont en cours.
+        {t.demandesVides}
       </p>
     {:else}
       <ul class="divide-y divide-bordure">
@@ -201,7 +241,11 @@
                 {demande.tenantNom} · {demande.logementNom}
               </p>
               <p class="text-xs text-encre-faine">
-                Révision {demande.revision} · {demande.tentatives} tentative{demande.tentatives > 1 ? "s" : ""} · {date.format(new Date(demande.updatedAt))}
+                {tf(t.demandeResume, {
+                  revision: demande.revision,
+                  tentatives: demande.tentatives,
+                  date: date.format(new Date(demande.updatedAt)),
+                })}
               </p>
               {#if demande.derniereErreur}
                 <p class="mt-1 max-w-xl text-xs text-encre-faine">
@@ -209,13 +253,13 @@
                 </p>
               {/if}
             </div>
-            <span class="ui-badge ui-badge--alerte">En attente</span>
+            <span class="ui-badge ui-badge--alerte">{t.enAttente}</span>
           </li>
         {/each}
       </ul>
       <form method="POST" action="?/rejouerDemandes">
         <button class="ui-bouton ui-bouton--secondaire" type="submit">
-          Rejouer maintenant
+          {t.rejouer}
         </button>
       </form>
     {/if}
@@ -223,10 +267,9 @@
 
   <section class="space-y-4">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 class="text-xl font-semibold">1. Activer les fournisseurs</h2>
+      <h2 class="text-xl font-semibold">{t.etape1}</h2>
       <span class="text-sm text-encre-douce">
-        {actifs.length} actif{actifs.length > 1 ? "s" : ""} sur
-        {data.fiches.length}
+        {tf(t.actifsSur, { actifs: actifs.length, total: data.fiches.length })}
       </span>
     </div>
     <div class="grid gap-4 lg:grid-cols-2">
@@ -240,12 +283,14 @@
                   {modeLibelle(fiche.mode)}
                 </span>
                 {#if fiche.actif}
-                  <span class="ui-badge ui-badge--ok">Activé</span>
+                  <span class="ui-badge ui-badge--ok">{t.active}</span>
                 {:else}
-                  <span class="ui-badge">Désactivé</span>
+                  <span class="ui-badge">{t.desactive}</span>
                 {/if}
               </div>
-              <p class="mt-1 text-sm text-encre-douce">{fiche.prix}</p>
+              <p class="mt-1 text-sm text-encre-douce"
+                >{libelle(fiche.prixCle, fiche.prix)}</p
+              >
             </div>
             <div class="flex flex-wrap gap-2">
               <form method="POST" action="?/tester">
@@ -254,11 +299,9 @@
                   class="ui-bouton ui-bouton--secondaire"
                   type="submit"
                   disabled={!fiche.configure}
-                  title={fiche.configure
-                    ? "Tester la connexion"
-                    : "Clé serveur absente"}
+                  title={fiche.configure ? t.testerTitre : t.cleServeurAbsente}
                 >
-                  Tester
+                  {t.tester}
                 </button>
               </form>
               <form method="POST" action="?/activer">
@@ -275,7 +318,7 @@
                   type="submit"
                   disabled={!data.ownerDisponible}
                 >
-                  {fiche.actif ? "Désactiver" : "Activer"}
+                  {fiche.actif ? t.desactiver : t.activer}
                 </button>
               </form>
             </div>
@@ -292,23 +335,23 @@
           <dl class="grid gap-2 text-sm sm:grid-cols-2">
             <div>
               <dt class="text-xs uppercase tracking-wide text-encre-faine">
-                Configuration serveur
+                {t.configurationServeur}
               </dt>
               <dd class={fiche.configure ? "text-encre" : "text-encre-faine"}>
-                {fiche.configure ? "Clé présente" : "Clé absente"}
+                {fiche.configure ? t.clePresente : t.cleAbsente}
               </dd>
             </div>
             <div>
               <dt class="text-xs uppercase tracking-wide text-encre-faine">
-                Webhook
+                {t.webhook}
               </dt>
               <dd class={fiche.webhookConfigure ? "text-encre" : "text-encre-faine"}>
-                {fiche.webhookConfigure ? "Secret présent" : "Secret absent"}
+                {fiche.webhookConfigure ? t.secretPresent : t.secretAbsent}
               </dd>
             </div>
             <div>
               <dt class="text-xs uppercase tracking-wide text-encre-faine">
-                Logements affectés
+                {t.logementsAffectes}
               </dt>
               <dd class="tabular-nums">{fiche.affectations}</dd>
             </div>
@@ -316,18 +359,18 @@
 
           <div class="grid gap-4 text-sm md:grid-cols-2">
             <div>
-              <p class="font-medium">Points forts</p>
-              <ul class="mt-1 list-disc space-y-1 pl-5 text-encre-douce">
-                {#each fiche.pointsForts as point (point)}
-                  <li>{point}</li>
+              <p class="font-medium">{t.pointsForts}</p>
+              <ul class="mt-1 list-disc space-y-1 ps-5 text-encre-douce">
+                {#each fiche.pointsForts as point, index (point)}
+                  <li>{libelle(fiche.pointsFortsCles[index], point)}</li>
                 {/each}
               </ul>
             </div>
             <div>
-              <p class="font-medium">Limites</p>
-              <ul class="mt-1 list-disc space-y-1 pl-5 text-encre-douce">
-                {#each fiche.limites as limite (limite)}
-                  <li>{limite}</li>
+              <p class="font-medium">{t.limites}</p>
+              <ul class="mt-1 list-disc space-y-1 ps-5 text-encre-douce">
+                {#each fiche.limites as limite, index (limite)}
+                  <li>{libelle(fiche.limitesCles[index], limite)}</li>
                 {/each}
               </ul>
             </div>
@@ -335,7 +378,7 @@
 
           <div class="flex flex-wrap gap-3 text-sm">
             <a class="ui-lien-action" href={fiche.site} target="_blank" rel="noreferrer">
-              Site
+              {t.site}
             </a>
             <a
               class="ui-lien-action"
@@ -343,10 +386,10 @@
               target="_blank"
               rel="noreferrer"
             >
-              Documentation API
+              {t.documentationApi}
             </a>
             {#if fiche.aVerifier}
-              <span class="text-encre-faine">À auditer avant production.</span>
+              <span class="text-encre-faine">{t.aAuditer}</span>
             {/if}
           </div>
         </article>
@@ -356,28 +399,26 @@
 
   <section class="space-y-4">
     <div>
-      <h2 class="text-xl font-semibold">2. Choisir le fournisseur par logement</h2>
+      <h2 class="text-xl font-semibold">{t.etape2}</h2>
       <p class="text-sm text-encre-douce">
-        Un seul fournisseur actif par logement. Renseignez les identifiants
-        externes remontés par le fournisseur. Les champs room type et rate plan
-        sont nécessaires aux API qui distinguent chambre et plan tarifaire.
+        {t.etape2Intro}
       </p>
     </div>
 
     {#if data.logements.length === 0}
       <p role="status" class="ui-alerte ui-alerte--alerte">
-        Aucun logement à affecter pour le moment.
+        {t.aucunLogement}
       </p>
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div role="region" tabindex="0" aria-label={tNav.tableauDefilant}  class="overflow-x-auto rounded-carte border border-bordure bg-surface">
-        <table class="w-full min-w-[1100px] text-left text-sm">
+        <table class="w-full min-w-[1100px] text-start text-sm">
           <thead class="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine">
             <tr>
-              <th class="p-4">Espace / logement</th>
-              <th class="p-4">Fournisseur</th>
-              <th class="p-4">Identifiants externes</th>
-              <th class="p-4">Dernier état</th>
+              <th class="p-4">{t.colEspaceLogement}</th>
+              <th class="p-4">{t.colFournisseur}</th>
+              <th class="p-4">{t.colIdentifiants}</th>
+              <th class="p-4">{t.colDernierEtat}</th>
               <th class="p-4"></th>
             </tr>
           </thead>
@@ -409,9 +450,11 @@
                     <select
                       class="ui-champ"
                       name="fournisseurCode"
-                      aria-label={`Fournisseur de ${logement.logementNom}`}
+                      aria-label={tf(t.fournisseurAria, {
+                        nom: logement.logementNom,
+                      })}
                     >
-                      <option value="">— Choisir —</option>
+                      <option value="">{t.choisir}</option>
                       {#each actifs as fiche (fiche.code)}
                         <option
                           value={fiche.code}
@@ -423,7 +466,7 @@
                     </select>
                     {#if actifs.length === 0}
                       <p class="text-xs text-encre-faine">
-                        Activez d’abord un fournisseur.
+                        {t.activerDabord}
                       </p>
                     {/if}
                     <div class="grid gap-2 sm:grid-cols-3">
@@ -431,29 +474,29 @@
                         class="ui-champ"
                         name="externalPropertyId"
                         value={logement.externalPropertyId ?? ""}
-                        placeholder="Property ID"
-                        aria-label="Identifiant propriété externe"
+                        placeholder={t.placeholderProperty}
+                        aria-label={t.ariaProperty}
                       />
                       <input
                         class="ui-champ"
                         name="externalRoomTypeId"
                         value={logement.externalRoomTypeId ?? ""}
-                        placeholder="Room type ID"
-                        aria-label="Identifiant type de chambre"
+                        placeholder={t.placeholderRoomType}
+                        aria-label={t.ariaRoomType}
                       />
                       <input
                         class="ui-champ"
                         name="externalRatePlanId"
                         value={logement.externalRatePlanId ?? ""}
-                        placeholder="Rate plan ID"
-                        aria-label="Identifiant plan tarifaire"
+                        placeholder={t.placeholderRatePlan}
+                        aria-label={t.ariaRatePlan}
                       />
                     </div>
                     <button
                       class="ui-bouton ui-bouton--secondaire"
                       type="submit"
                     >
-                      Affecter
+                      {t.affecter}
                     </button>
                   </form>
                 </td>
@@ -465,11 +508,11 @@
                     </span>
                     {#if !logement.actif}
                       {#if logement.disjoncteurOuvertLe}
-                        <span class="ml-2 ui-badge ui-badge--alerte">
-                          Pause automatique
+                        <span class="ms-2 ui-badge ui-badge--alerte">
+                          {t.pauseAuto}
                         </span>
                       {:else}
-                        <span class="ml-2 ui-badge">Suspendu</span>
+                        <span class="ms-2 ui-badge">{t.suspendu}</span>
                       {/if}
                     {/if}
                     <p class="mt-2 text-xs text-encre-faine">
@@ -478,14 +521,14 @@
                       rate plan: {logement.externalRatePlanId ?? "—"}
                     </p>
                   {:else}
-                    <span class="text-encre-faine">Non affecté</span>
+                    <span class="text-encre-faine">{t.nonAffecte}</span>
                   {/if}
                 </td>
                 <td class="p-4">
                   {#if logement.derniereSync}
                     {date.format(new Date(logement.derniereSync))}
                   {:else}
-                    <span class="text-encre-faine">Jamais synchronisé</span>
+                    <span class="text-encre-faine">{t.jamaisSynchronise}</span>
                   {/if}
                   {#if logement.dernierStatut}
                     <br />
@@ -494,12 +537,14 @@
                     </span>
                   {/if}
                   {#if logement.sante}
-                    <span class="ml-2 {santeClasse(logement.sante.etat)}">
+                    <span class="ms-2 {santeClasse(logement.sante.etat)}">
                       {santeLibelle(logement.sante.etat)}
                     </span>
                     {#if logement.sante.ageMinutes !== null}
-                      <span class="ml-2 text-xs text-encre-faine">
-                        il y a {ageLibelle(logement.sante.ageMinutes)}
+                      <span class="ms-2 text-xs text-encre-faine">
+                        {tf(t.ageIlYA, {
+                          valeur: ageLibelle(logement.sante.ageMinutes),
+                        })}
                       </span>
                     {/if}
                   {/if}
@@ -510,7 +555,10 @@
                   {/if}
                   {#if logement.disjoncteurOuvertLe}
                     <p class="mt-1 max-w-xs text-xs text-encre-faine">
-                      Disjoncteur ouvert le {date.format(new Date(logement.disjoncteurOuvertLe))} après {logement.echecsConsecutifs ?? 0} échecs consécutifs. Vérifiez l’intégration puis reprenez : le compteur repart à zéro.
+                      {tf(t.disjoncteurTexte, {
+                        date: date.format(new Date(logement.disjoncteurOuvertLe)),
+                        echecs: logement.echecsConsecutifs ?? 0,
+                      })}
                     </p>
                   {/if}
                 </td>
@@ -521,11 +569,7 @@
                         method="POST"
                         action="?/synchroniser"
                         onsubmit={(event) => {
-                          if (
-                            !confirm(
-                              "Resynchroniser ce logement maintenant ? Le push ARI sera recalculé.",
-                            )
-                          ) {
+                          if (!confirm(t.confirmationSync)) {
                             event.preventDefault();
                           }
                         }}
@@ -544,7 +588,7 @@
                           class="ui-bouton ui-bouton--secondaire"
                           type="submit"
                         >
-                          Synchroniser
+                          {t.synchroniser}
                         </button>
                       </form>
                       <form method="POST" action="?/basculer">
@@ -567,14 +611,14 @@
                           class="ui-bouton ui-bouton--fantome"
                           type="submit"
                         >
-                          {logement.actif ? "Suspendre" : "Reprendre"}
+                          {logement.actif ? t.suspendre : t.reprendre}
                         </button>
                       </form>
                       <ConfirmationAction
                         langue={null}
                         action="retirer"
                         cible={`${logement.tenantId}:${logement.logementId}`}
-                        libelle="Retirer"
+                        libelle={t.retirer}
                         champs={{
                           tenantId: logement.tenantId,
                           logementId: logement.logementId,
@@ -594,22 +638,20 @@
 
   <section class="space-y-4">
     <div>
-      <h2 class="text-xl font-semibold">3. Conseil par nombre de logements</h2>
+      <h2 class="text-xl font-semibold">{t.etape3}</h2>
       <p class="text-sm text-encre-douce">
-        Le principal est le choix V2. L’alternative est utile pour un usage
-        autonome ou une contrainte d’exploitation ; elle n’est pas forcément un
-        pilote complet.
+        {t.etape3Intro}
       </p>
     </div>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div role="region" tabindex="0" aria-label={tNav.tableauDefilant}  class="overflow-x-auto rounded-carte border border-bordure bg-surface">
-      <table class="w-full min-w-[760px] text-left text-sm">
+      <table class="w-full min-w-[760px] text-start text-sm">
         <thead class="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine">
           <tr>
-            <th class="p-4">Logements</th>
-            <th class="p-4">Conseillé</th>
-            <th class="p-4">Alternative</th>
-            <th class="p-4">Pourquoi</th>
+            <th class="p-4">{t.colLogements}</th>
+            <th class="p-4">{t.colConseille}</th>
+            <th class="p-4">{t.colAlternative}</th>
+            <th class="p-4">{t.colPourquoi}</th>
           </tr>
         </thead>
         <tbody>
@@ -620,17 +662,16 @@
               </td>
               <td class="p-4">{entree.principalNom}</td>
               <td class="p-4">{entree.alternativeNom ?? "—"}</td>
-              <td class="p-4 text-encre-douce">{entree.motif}</td>
+              <td class="p-4 text-encre-douce"
+                >{libelle(entree.motifCle, entree.motif)}</td
+              >
             </tr>
           {/each}
         </tbody>
       </table>
     </div>
     <p class="text-xs text-encre-faine">
-      Prix publics indicatifs hors taxes, constatés le 25 octobre 2026. Host
-      Port est en lecture seule : il importe les réservations mais ne reçoit pas
-      d’ARI de la V2. Smoobu et Nobeds sont partiels : Smoobu ne pousse pas les
-      disponibilités ; Nobeds ne documente ni CTA/CTD ni webhooks.
+      {t.prixPiedPage}
     </p>
   </section>
 </main>

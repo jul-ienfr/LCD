@@ -111,7 +111,7 @@ export default async function PageAcces({
       </section>
 
       <section className="overflow-x-auto rounded-2xl border border-bordure bg-surface shadow-sm">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-start text-sm">
           <thead className="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine">
             <tr>
               <th className="p-3">Utilisateur</th>

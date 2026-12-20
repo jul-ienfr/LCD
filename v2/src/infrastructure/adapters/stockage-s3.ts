@@ -1,18 +1,19 @@
-import type { StockageFichiers } from "@/application/ports/stockage";
-import { fetchAvecReessais } from "./http-retry";
 import {
-  encoderChemin,
-  encoderSegment,
-  presignerUrl,
-  signerRequete,
-  type IdentifiantsS3,
-} from "@/lib/server/signature-s3";
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import type { StockageFichiers } from "@/application/ports/stockage";
 
 /**
- * Adapter S3-compatible (Cloudflare R2, OVH, Scaleway, MinIO, S3Mock,
- * Amazon S3) — sans SDK : la signature SigV4 est calculée localement
- * (`@/lib/server/signature-s3`), ce qui évite d'ajouter une dépendance lourde
- * au runtime et garde l'adapter testable hors réseau.
+ * Adapter S3-compatible (Cloudflare R2, OVH, Scaleway, MinIO, S3Mock, Amazon
+ * S3) via le SDK officiel `@aws-sdk/client-s3` (spec 011, T023). La signature
+ * SigV4 maison (`signature-s3.ts`) est retirée : le SDK signe, présigne et
+ * gère les styles path/virtual-hosted.
  *
  * Configuration (toutes facultatives, défauts de développement dans `env`) :
  * - `S3_ENDPOINT` : racine HTTP(S) du service, ex. `https://s3.fr-par.scw.cloud` ;
@@ -26,6 +27,23 @@ import {
  * manuelle sur un environnement neuf (S3Mock, MinIO local, R2 vierge).
  */
 
+export interface IdentifiantsS3 {
+  accessKeyId: string;
+  secretAccessKey: string;
+}
+
+/** Sous-ensemble du client SDK utilisé ici : injectable pour les tests. */
+export interface ClientS3 {
+  send(commande: unknown, options?: { abortSignal?: AbortSignal }): Promise<unknown>;
+}
+
+/** Présigne une commande GET : injectable pour les tests. */
+export type PresignerS3 = (
+  client: ClientS3,
+  commande: GetObjectCommand,
+  options: { expiresIn: number },
+) => Promise<string>;
+
 export interface OptionsStockageS3 {
   endpoint: string;
   seau: string;
@@ -37,22 +55,50 @@ export interface OptionsStockageS3 {
   expirationSecondes?: number;
   /** Délai d'une requête S3. */
   timeoutMs?: number;
-  fetchImpl?: typeof fetch;
-  /** Horloge injectable pour les tests. */
-  maintenant?: () => Date;
+  /** Client SDK injecté (tests) ; sinon `S3Client` construit depuis les options. */
+  client?: ClientS3;
+  /** Présigneur injecté (tests) ; sinon `getSignedUrl` du SDK. */
+  presigner?: PresignerS3;
 }
 
-interface Cible {
-  hote: string;
-  chemin: string;
+interface ErreurS3 {
+  name?: string;
+  $metadata?: { httpStatusCode?: number };
 }
 
-/**
- * La signature renvoie `hote + chemin + ?requete` (forme canonique AWS) :
- * l'URL complète se compose en préfixant le schéma.
- */
-function urlComplete(protocole: string, urlSignee: string): string {
-  return `${protocole}//${urlSignee}`;
+function httpStatut(erreur: unknown): number | undefined {
+  const statut = (erreur as ErreurS3 | null)?.$metadata?.httpStatusCode;
+  return typeof statut === "number" ? statut : undefined;
+}
+
+function estDejaCree(erreur: unknown): boolean {
+  const nom = (erreur as ErreurS3 | null)?.name ?? "";
+  return nom === "BucketAlreadyOwnedByYou" || nom === "BucketAlreadyExists";
+}
+
+async function lireOctets(corps: unknown): Promise<Uint8Array> {
+  if (corps instanceof Uint8Array) return corps;
+  if (corps instanceof ArrayBuffer) return new Uint8Array(corps);
+  if (
+    corps !== null &&
+    typeof corps === "object" &&
+    Symbol.asyncIterator in corps
+  ) {
+    const morceaux: Uint8Array[] = [];
+    let total = 0;
+    for await (const morceau of corps as AsyncIterable<Uint8Array>) {
+      morceaux.push(morceau);
+      total += morceau.length;
+    }
+    const tous = new Uint8Array(total);
+    let decalage = 0;
+    for (const morceau of morceaux) {
+      tous.set(morceau, decalage);
+      decalage += morceau.length;
+    }
+    return tous;
+  }
+  throw new Error("Stockage S3 : corps de réponse inattendu.");
 }
 
 /**
@@ -64,7 +110,6 @@ export function creerStockageS3(options: OptionsStockageS3): StockageFichiers {
   if (endpoint.protocol !== "http:" && endpoint.protocol !== "https:") {
     throw new Error("S3_ENDPOINT doit être une URL http(s).");
   }
-  const pathStyle = options.pathStyle ?? true;
   const expiration = options.expirationSecondes ?? 900;
   const timeoutMs = options.timeoutMs ?? 15_000;
   const seau = options.seau;
@@ -72,9 +117,27 @@ export function creerStockageS3(options: OptionsStockageS3): StockageFichiers {
     throw new Error("S3_BUCKET doit être un nom de seau valide (minuscules).");
   }
 
-  const racine = endpoint.pathname.replace(/\/+$/, "");
+  const client: ClientS3 =
+    options.client ??
+    (new S3Client({
+      endpoint: options.endpoint,
+      region: options.region,
+      forcePathStyle: options.pathStyle ?? true,
+      credentials: {
+        accessKeyId: options.identifiants.accessKeyId,
+        secretAccessKey: options.identifiants.secretAccessKey,
+      },
+      requestHandler: {
+        requestTimeout: timeoutMs,
+        connectionTimeout: timeoutMs,
+      },
+    }) as unknown as ClientS3);
+  const presigner: PresignerS3 =
+    options.presigner ??
+    ((c, commande, opts) =>
+      getSignedUrl(c as unknown as S3Client, commande, opts));
 
-  function cible(cle: string, avecSeau = true): Cible {
+  function cleValidee(cle: string): string {
     const morceaux = cle
       .split("/")
       .filter((morceau) => morceau !== "" && morceau !== ".");
@@ -84,137 +147,112 @@ export function creerStockageS3(options: OptionsStockageS3): StockageFichiers {
     if (morceaux.length === 0) {
       throw new Error("Clé de stockage vide.");
     }
-    const cheminCle = encoderChemin(morceaux.join("/"));
-    const cheminSeau = encoderSegment(seau);
-    if (pathStyle) {
-      return {
-        hote: endpoint.host,
-        chemin: avecSeau
-          ? `${racine}/${cheminSeau}/${cheminCle}`
-          : `${racine}/${cheminSeau}`,
-      };
-    }
-    return {
-      hote: `${seau}.${endpoint.host}`,
-      chemin: avecSeau ? `${racine}/${cheminCle}` : racine || "/",
-    };
+    return morceaux.join("/");
   }
 
-  async function envoyer(
-    methode: "GET" | "PUT" | "DELETE" | "HEAD",
-    cle: string,
-    corps?: Uint8Array,
-    entetes?: Record<string, string>,
-  ): Promise<Response> {
-    const c = cible(cle);
-    const signee = signerRequete(options.identifiants, options.region, {
-      methode,
-      chemin: c.chemin,
-      hote: c.hote,
-      corps,
-      entetes,
-      maintenant: options.maintenant?.(),
-    });
-    // Les types DOM exigent un `ArrayBuffer` non partagé : on copie dans une
-    // vue neuve (les fichiers sont de taille photo, la copie est négligeable)
-    // plutôt que de forcer un cast.
-    let charge: Uint8Array<ArrayBuffer> | undefined;
-    if (corps) {
-      charge = new Uint8Array(corps.length);
-      charge.set(corps);
-    }
-    return fetchAvecReessais(
-      urlComplete(endpoint.protocol, signee.url),
-      {
-        method: methode,
-        headers: signee.entetes,
-        ...(charge ? { body: new Blob([charge]) } : {}),
-      },
-      {
-        timeoutMs,
-        reessais: 2,
-        rejouerErreurReseau: methode === "GET",
-        ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
-      },
-    );
-  }
-
-  function erreurS3(action: string, cle: string, reponse: Response): Error {
-    // Le corps d'erreur S3 est du XML ; on n'en garde que le code HTTP pour ne
-    // jamais exposer d'identifiant ni de nom de seau dans un message d'erreur.
+  function erreurS3(action: string, cle: string, erreur: unknown): Error {
+    // On garde le code HTTP quand il existe, sans jamais exposer
+    // d'identifiant ni de nom de seau dans un message d'erreur.
+    const statut = httpStatut(erreur);
     return new Error(
-      `Stockage S3 : ${action} impossible pour « ${cle} » (HTTP ${reponse.status}).`,
+      `Stockage S3 : ${action} impossible pour « ${cle} »${statut ? ` (HTTP ${statut})` : ""}.`,
     );
   }
 
-  let seauVerifie = false;
+  async function avecDelai<T>(action: () => Promise<T>): Promise<T> {
+    const controleur = new AbortController();
+    const timer = setTimeout(() => controleur.abort(), timeoutMs);
+    try {
+      return await action();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Une seule tentative de création de seau par processus d'adapter ; les
+  // écritures concurrentes attendent la même promesse.
+  let seauVerifie: Promise<void> | null = null;
 
   async function assurerSeau(): Promise<void> {
-    if (seauVerifie) return;
-    const c = cible("init", false);
-    const signee = signerRequete(options.identifiants, options.region, {
-      methode: "PUT",
-      chemin: c.chemin,
-      hote: c.hote,
-      maintenant: options.maintenant?.(),
-    });
-    const reponse = await fetchAvecReessais(
-      urlComplete(endpoint.protocol, signee.url),
-      { method: "PUT", headers: signee.entetes },
-      {
-        timeoutMs,
-        reessais: 1,
-        ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
-      },
-    );
-    // 200 = créé, 409 = existe déjà : les deux sont un succès.
-    if (reponse.status !== 200 && reponse.status !== 409 && reponse.status !== 204) {
+    seauVerifie ??= (async () => {
+      try {
+        await client.send(new HeadBucketCommand({ Bucket: seau }));
+        return;
+      } catch (erreur) {
+        const statut = httpStatut(erreur);
+        if (statut !== undefined && statut >= 200 && statut < 400) return;
+      }
+      try {
+        await client.send(new CreateBucketCommand({ Bucket: seau }));
+      } catch (erreur) {
+        if (!estDejaCree(erreur)) throw erreur;
+      }
+    })();
+    try {
+      await seauVerifie;
+    } catch (erreur) {
+      seauVerifie = null;
       throw new Error(
-        `Stockage S3 : seau « ${seau} » indisponible (HTTP ${reponse.status}).`,
+        `Stockage S3 : seau « ${seau} » indisponible${httpStatut(erreur) ? ` (HTTP ${httpStatut(erreur)})` : ""}.`,
       );
     }
-    seauVerifie = true;
   }
 
   return {
     async put(cle, corps, contentType) {
       // Valider la clé AVANT toute création de seau : une clé invalide ne
       // doit provoquer aucun appel réseau.
-      cible(cle);
+      const clePropre = cleValidee(cle);
       await assurerSeau();
-      const reponse = await envoyer("PUT", cle, corps, {
-        "content-type": contentType || "application/octet-stream",
-      });
-      if (!reponse.ok) throw erreurS3("écriture", cle, reponse);
+      try {
+        await avecDelai(() =>
+          client.send(
+            new PutObjectCommand({
+              Bucket: seau,
+              Key: clePropre,
+              Body: corps,
+              ContentType: contentType || "application/octet-stream",
+            }),
+          ),
+        );
+      } catch (erreur) {
+        throw erreurS3("écriture", cle, erreur);
+      }
     },
 
     async get(cle) {
-      cible(cle);
-      const reponse = await envoyer("GET", cle);
-      if (reponse.status === 404) {
-        throw new Error(`Stockage S3 : fichier « ${cle} » introuvable.`);
+      const clePropre = cleValidee(cle);
+      try {
+        const reponse = (await avecDelai(() =>
+          client.send(new GetObjectCommand({ Bucket: seau, Key: clePropre })),
+        )) as { Body?: unknown };
+        return await lireOctets(reponse.Body);
+      } catch (erreur) {
+        if ((erreur as ErreurS3 | null)?.name === "NoSuchKey" || httpStatut(erreur) === 404) {
+          throw new Error(`Stockage S3 : fichier « ${cle} » introuvable.`);
+        }
+        throw erreurS3("lecture", cle, erreur);
       }
-      if (!reponse.ok) throw erreurS3("lecture", cle, reponse);
-      return new Uint8Array(await reponse.arrayBuffer());
     },
 
     async signedUrl(cle, expiresInSeconds) {
-      const c = cible(cle);
-      const url = presignerUrl(options.identifiants, options.region, {
-        chemin: c.chemin,
-        hote: c.hote,
-        expirationSecondes: expiresInSeconds > 0 ? expiresInSeconds : expiration,
-        maintenant: options.maintenant?.(),
+      const clePropre = cleValidee(cle);
+      return presigner(client, new GetObjectCommand({ Bucket: seau, Key: clePropre }), {
+        expiresIn: expiresInSeconds > 0 ? expiresInSeconds : expiration,
       });
-      return urlComplete(endpoint.protocol, url);
     },
 
     async delete(cle) {
-      cible(cle);
-      const reponse = await envoyer("DELETE", cle);
-      // S3 renvoie 204 ; 404 signifie déjà absent : l'opération est idempotente.
-      if (!reponse.ok && reponse.status !== 404) {
-        throw erreurS3("suppression", cle, reponse);
+      const clePropre = cleValidee(cle);
+      try {
+        await avecDelai(() =>
+          client.send(new DeleteObjectCommand({ Bucket: seau, Key: clePropre })),
+        );
+      } catch (erreur) {
+        // S3 renvoie 204 silencieusement ; un 404 signifie déjà absent :
+        // l'opération est idempotente.
+        if (httpStatut(erreur) === 404) return;
+        throw erreurS3("suppression", cle, erreur);
       }
     },
   };

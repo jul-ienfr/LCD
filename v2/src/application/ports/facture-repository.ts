@@ -7,6 +7,8 @@ export interface CreerFactureData {
   numero: string;
   clientNom: string;
   clientEmail?: string | null;
+  /** Langue du destinataire pour l'e-mail ; défaut français. */
+  langue?: string;
   dateEmission: string;
   echeance?: string | null;
   montantHtCentimes: number;

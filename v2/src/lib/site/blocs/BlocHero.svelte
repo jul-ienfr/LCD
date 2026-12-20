@@ -1,12 +1,17 @@
 <script lang="ts">
-  import { texte } from "./utils";
+  import { texte, type LibellesBlocs } from "./utils";
 
-  let { contenu }: { contenu: Record<string, unknown> } = $props();
-  const titre = $derived(texte(contenu, "titre", "Bienvenue"));
+  let { contenu, libelles }: {
+    contenu: Record<string, unknown>;
+    libelles: LibellesBlocs;
+  } = $props();
+  const titre = $derived(texte(contenu, "titre", libelles.defautHeroTitre));
   const sousTitre = $derived(texte(contenu, "sousTitre"));
   const image = $derived(texte(contenu, "image"));
   const lien = $derived(texte(contenu, "lien", "#contact"));
-  const libelleLien = $derived(texte(contenu, "libelleLien", "Nous contacter"));
+  const libelleLien = $derived(
+    texte(contenu, "libelleLien", libelles.defautHeroLibelle),
+  );
 </script>
 
 <section

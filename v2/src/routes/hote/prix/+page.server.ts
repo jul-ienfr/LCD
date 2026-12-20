@@ -36,6 +36,7 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzlePlanTarifaireRepository } from "@/infrastructure/db/repositories/plan-tarifaire-repository";
 import { DrizzleRestrictionSejourRepository } from "@/infrastructure/db/repositories/restriction-sejour-repository";
 import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-repository";
+import { DrizzleTarificationRepository } from "@/infrastructure/db/repositories/tarification-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
@@ -48,6 +49,7 @@ import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 function moisLocalise(mois: string, langue: string): string {
   const libelle = new Intl.DateTimeFormat(langue, {
@@ -87,6 +89,7 @@ async function planDuFormulaire(
   donnees: FormData,
   tenantId: string,
   logementId: string,
+  messagePlanIntrouvable: string,
 ) {
   const planId = texte(donnees, "planId");
   if (!planId) return null;
@@ -97,16 +100,19 @@ async function planDuFormulaire(
   if (!plan || plan.logementId !== logementId) {
     throw new ErreurMetier(
       "PLAN_TARIFAIRE_INVALIDE",
-      "Plan tarifaire introuvable pour ce logement.",
+      messagePlanIntrouvable,
     );
   }
   return plan;
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsPrix(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const langue = langueRequete(event);
   const moisParam = event.url.searchParams.get("mois");
   const mois = moisParam && moisValide(moisParam) ? moisParam : moisCourant();
 
@@ -116,7 +122,7 @@ export const load: PageServerLoad = async (event) => {
     await new DrizzleLogementRepository().listerParTenant(tenantId),
   );
   if (logements.length === 0) {
-    return {
+    return { tNav,
       t: traductionsPrix(langue),
       langue,
       vide: true,
@@ -139,7 +145,7 @@ export const load: PageServerLoad = async (event) => {
       })),
       plans: [],
       planId: "",
-      planNom: "Tarif de base",
+      planNom: t.tarifBase,
       dateDefaut: "",
       precedent: "",
       suivant: "",
@@ -163,7 +169,16 @@ export const load: PageServerLoad = async (event) => {
   const planParam = event.url.searchParams.get("plan");
   const plan = plans.find((entree) => entree.id === planParam) ?? null;
   const planTarifaireId = plan?.id ?? null;
-  const [tarifsBase, restrictionsBase] = await Promise.all([
+  const tarification = new DrizzleTarificationRepository();
+  const [
+    tarifsBase,
+    restrictionsBase,
+    saisonsBase,
+    reglesLastMinuteBase,
+    reglesGapBase,
+    remisesSejourBase,
+    plancherCentimes,
+  ] = await Promise.all([
     new DrizzleTarifRepository().listerParMois(
       tenantId,
       logement.id,
@@ -176,6 +191,11 @@ export const load: PageServerLoad = async (event) => {
       premier,
       dernier,
     ),
+    tarification.listerSaisons(tenantId, logement.id),
+    tarification.listerReglesLastMinute(tenantId, logement.id),
+    tarification.listerReglesGap(tenantId, logement.id),
+    tarification.listerRemisesSejour(tenantId, logement.id),
+    tarification.lirePlancher(tenantId, logement.id),
   ]);
   let tarifs: { date: string; prixCentimes: number }[] = tarifsBase;
   let restrictions = restrictionsBase;
@@ -227,7 +247,7 @@ export const load: PageServerLoad = async (event) => {
         ? aujourdHui
         : premier;
 
-  return {
+  return { tNav,
     t: traductionsPrix(langue),
     langue,
     vide: false,
@@ -247,7 +267,7 @@ export const load: PageServerLoad = async (event) => {
       actif: entree.actif,
     })),
     planId: planTarifaireId ?? "",
-    planNom: plan?.nom ?? "Tarif de base",
+    planNom: plan?.nom ?? t.tarifBase,
     jours: traductionsPrix(langue).jours,
     grille: grilleMois(mois).map((semaine) =>
       semaine.map((date) =>
@@ -272,6 +292,38 @@ export const load: PageServerLoad = async (event) => {
     cutoffJours: logement.cutoffJours ?? 0,
     bufferJours: logement.bufferJours ?? 0,
     strategiePrix: logement.strategiePrix,
+    saisons: saisonsBase.map((saison) => ({
+      id: saison.id,
+      nom: saison.nom,
+      debut: saison.debut,
+      fin: saison.fin,
+      prix: formaterEuros(saison.prixNuitCentimes),
+      priorite: saison.priorite,
+      global: saison.logementId === null,
+    })),
+    reglesLastMinute: reglesLastMinuteBase.map((regle) => ({
+      id: regle.id,
+      joursAvant: regle.joursAvant,
+      remisePct: regle.remiseBp / 100,
+      actif: regle.actif,
+      global: regle.logementId === null,
+    })),
+    reglesGap: reglesGapBase.map((regle) => ({
+      id: regle.id,
+      nuitsMax: regle.nuitsMax,
+      remisePct: regle.remiseBp / 100,
+      actif: regle.actif,
+      global: regle.logementId === null,
+    })),
+    remisesSejour: remisesSejourBase.map((regle) => ({
+      id: regle.id,
+      nuitsMin: regle.nuitsMin,
+      remisePct: regle.remiseBp / 100,
+      actif: regle.actif,
+      global: regle.logementId === null,
+    })),
+    plancherCentimes,
+    plancherEuros: plancherCentimes / 100,
     strategies: STRATEGIES_PRIX.map((code) => ({
       code,
       libelle: LIBELLES_STRATEGIE_PRIX[code],
@@ -405,7 +457,7 @@ export const actions = {
       if (!logement) {
         return echecSaisie(donnees, "logement");
       }
-      const plan = await planDuFormulaire(donnees, tenantId, logementId);
+      const plan = await planDuFormulaire(donnees, tenantId, logementId, traductionsPrix(langueRequete(event)).planIntrouvable);
 
       const tarif = await new DefinirPrixJour(new DrizzleTarifRepository()).executer({
         tenantId,
@@ -487,7 +539,7 @@ export const actions = {
       if (!logement) {
         return echecSaisie(donnees, "logement");
       }
-      const plan = await planDuFormulaire(donnees, tenantId, logementId);
+      const plan = await planDuFormulaire(donnees, tenantId, logementId, traductionsPrix(langueRequete(event)).planIntrouvable);
       const resultat = await new DefinirPrixPlage(
         new DrizzleTarifRepository(),
       ).executer({
@@ -636,6 +688,7 @@ export const actions = {
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
+    const t = traductionsPrix(langueRequete(event));
     const logementId = texte(donnees, "logementId");
     const planId = texte(donnees, "planId") || null;
     const date = texte(donnees, "dateRegle");
@@ -647,7 +700,7 @@ export const actions = {
         (jour) => !Number.isInteger(jour) || jour < 1 || jour > 7,
       )
     ) {
-      return echecSaisie(donnees, "Jours de semaine invalides.");
+      return echecSaisie(donnees, t.joursSemaineInvalides);
     }
     const supprimer = texte(donnees, "supprimer") === "1";
     const valeurs = supprimer
@@ -679,7 +732,7 @@ export const actions = {
       if (!logement) {
         return echecSaisie(donnees, "logement");
       }
-      const plan = await planDuFormulaire(donnees, tenantId, logementId);
+      const plan = await planDuFormulaire(donnees, tenantId, logementId, t.planIntrouvable);
 
       const repository = new DrizzleRestrictionSejourRepository();
       if (dateFin) {
@@ -851,7 +904,7 @@ export const actions = {
         await perimetreDeSession(session, tenantId),
         logementId,
       );
-      const plan = await planDuFormulaire(donnees, tenantId, logementId);
+      const plan = await planDuFormulaire(donnees, tenantId, logementId, traductionsPrix(langueRequete(event)).planIntrouvable);
       if (!plan) {
         return echecSaisie(donnees, "plan");
       }
@@ -930,7 +983,7 @@ export const actions = {
         await perimetreDeSession(session, tenantId),
         logementId,
       );
-      const plan = await planDuFormulaire(donnees, tenantId, logementId);
+      const plan = await planDuFormulaire(donnees, tenantId, logementId, traductionsPrix(langueRequete(event)).planIntrouvable);
       if (!plan) {
         return echecSaisie(donnees, "plan");
       }
@@ -982,7 +1035,7 @@ export const actions = {
         await perimetreDeSession(session, tenantId),
         logementId,
       );
-      const plan = await planDuFormulaire(donnees, tenantId, logementId);
+      const plan = await planDuFormulaire(donnees, tenantId, logementId, traductionsPrix(langueRequete(event)).planIntrouvable);
       if (!plan) {
         return echecSaisie(donnees, "plan");
       }
@@ -1005,6 +1058,438 @@ export const actions = {
         return echecSaisie(donnees, error.message);
       }
       logErreur("prix.supprimer-plan", error, { tenantId, logementId, planId });
+      return echecSaisie(donnees, "inattendu", { statut: 500 });
+    }
+  },
+  gap: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const logementId = texte(donnees, "logementId");
+    const moisParam = texte(donnees, "mois");
+    const mois = moisValide(moisParam) ? moisParam : moisCourant();
+    const nuitsMax = entierOuNull(texte(donnees, "nuitsMax"));
+    const remisePct = entierOuNull(texte(donnees, "remisePct"));
+    const global = donnees.get("global") === "on";
+    if (
+      nuitsMax === null ||
+      nuitsMax < 1 ||
+      nuitsMax > 14 ||
+      remisePct === null ||
+      remisePct <= 0 ||
+      remisePct > 90
+    ) {
+      return echecSaisie(
+        donnees,
+        "gap",
+      );
+    }
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      const regle = await new DrizzleTarificationRepository().creerRegleGap({
+        tenantId,
+        logementId: global ? null : logementId,
+        nuitsMax,
+        remiseBp: remisePct * 100,
+      });
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "prix.gap.creer",
+          cible: regle.id,
+          payload: { nuitsMax, remiseBp: remisePct * 100, global },
+        }),
+      );
+      planifierSyncFournisseur(tenantId, logementId);
+      redirect(303, `${lien(mois, logementId)}&ok=gap`);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      logErreur("prix.gap", error, { tenantId, logementId });
+      return echecSaisie(donnees, "inattendu", { statut: 500 });
+    }
+  },
+
+  supprimerGap: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const t = traductionsPrix(langueRequete(event));
+    const logementId = texte(donnees, "logementId");
+    const regleId = texte(donnees, "regleId");
+    const moisParam = texte(donnees, "mois");
+    const mois = moisValide(moisParam) ? moisParam : moisCourant();
+    exigerConfirmation(donnees, {
+      action: "supprimerGap",
+      retour: lien(mois, logementId),
+      cible: regleId,
+    });
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      const supprimee = await new DrizzleTarificationRepository().supprimerRegleGap(
+        tenantId,
+        regleId,
+      );
+      if (!supprimee) return echecSaisie(donnees, t.regleIntrouvable);
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "prix.gap.supprimer",
+          cible: regleId,
+        }),
+      );
+      planifierSyncFournisseur(tenantId, logementId);
+      redirect(303, `${lien(mois, logementId)}&ok=gap-supprime`);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      logErreur("prix.supprimer-gap", error, { tenantId, logementId });
+      return echecSaisie(donnees, "inattendu", { statut: 500 });
+    }
+  },
+
+  remiseSejour: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const logementId = texte(donnees, "logementId");
+    const moisParam = texte(donnees, "mois");
+    const mois = moisValide(moisParam) ? moisParam : moisCourant();
+    const nuitsMin = entierOuNull(texte(donnees, "nuitsMin"));
+    const remisePct = entierOuNull(texte(donnees, "remisePct"));
+    const global = donnees.get("global") === "on";
+    if (
+      nuitsMin === null ||
+      nuitsMin < 2 ||
+      nuitsMin > 60 ||
+      remisePct === null ||
+      remisePct <= 0 ||
+      remisePct > 90
+    ) {
+      return echecSaisie(
+        donnees,
+        "remise",
+      );
+    }
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      const regle =
+        await new DrizzleTarificationRepository().creerRemiseSejour({
+          tenantId,
+          logementId: global ? null : logementId,
+          nuitsMin,
+          remiseBp: remisePct * 100,
+        });
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "prix.remise_sejour.creer",
+          cible: regle.id,
+          payload: { nuitsMin, remiseBp: remisePct * 100, global },
+        }),
+      );
+      redirect(303, `${lien(mois, logementId)}&ok=remise`);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      logErreur("prix.remise-sejour", error, { tenantId, logementId });
+      return echecSaisie(donnees, "inattendu", { statut: 500 });
+    }
+  },
+
+  supprimerRemise: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const t = traductionsPrix(langueRequete(event));
+    const logementId = texte(donnees, "logementId");
+    const regleId = texte(donnees, "regleId");
+    const moisParam = texte(donnees, "mois");
+    const mois = moisValide(moisParam) ? moisParam : moisCourant();
+    exigerConfirmation(donnees, {
+      action: "supprimerRemise",
+      retour: lien(mois, logementId),
+      cible: regleId,
+    });
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      const supprimee =
+        await new DrizzleTarificationRepository().supprimerRemiseSejour(
+          tenantId,
+          regleId,
+        );
+      if (!supprimee) return echecSaisie(donnees, t.regleIntrouvable);
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "prix.remise_sejour.supprimer",
+          cible: regleId,
+        }),
+      );
+      redirect(303, `${lien(mois, logementId)}&ok=remise-supprimee`);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      logErreur("prix.supprimer-remise", error, { tenantId, logementId });
+      return echecSaisie(donnees, "inattendu", { statut: 500 });
+    }
+  },
+
+  plancher: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const logementId = texte(donnees, "logementId");
+    const moisParam = texte(donnees, "mois");
+    const mois = moisValide(moisParam) ? moisParam : moisCourant();
+    const plancherCentimes = centimesDepuisSaisie(
+      texte(donnees, "plancherEuros"),
+    );
+    if (plancherCentimes === null || plancherCentimes < 0) {
+      return echecSaisie(donnees, "plancher");
+    }
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      await new DrizzleTarificationRepository().definirPlancher(
+        tenantId,
+        logementId,
+        plancherCentimes,
+      );
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "prix.plancher",
+          cible: logementId,
+          payload: { plancherCentimes },
+        }),
+      );
+      planifierSyncFournisseur(tenantId, logementId);
+      redirect(303, `${lien(mois, logementId)}&ok=plancher`);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      logErreur("prix.plancher", error, { tenantId, logementId });
+      return echecSaisie(donnees, "inattendu", { statut: 500 });
+    }
+  },
+
+  saison: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const logementId = texte(donnees, "logementId");
+    const moisParam = texte(donnees, "mois");
+    const mois = moisValide(moisParam) ? moisParam : moisCourant();
+    const nom = texte(donnees, "saisonNom");
+    const debut = texte(donnees, "saisonDebut");
+    const fin = texte(donnees, "saisonFin");
+    const prixNuitCentimes = centimesDepuisSaisie(
+      texte(donnees, "saisonPrixEuros"),
+    );
+    const priorite = entierOuNull(texte(donnees, "saisonPriorite")) ?? 0;
+    const global = donnees.get("global") === "on";
+
+    if (
+      nom.length < 2 ||
+      nom.length > 80 ||
+      !dateIsoValide(debut) ||
+      !dateIsoValide(fin) ||
+      fin <= debut ||
+      prixNuitCentimes === null ||
+      prixNuitCentimes <= 0 ||
+      priorite < 0 ||
+      priorite > 1_000
+    ) {
+      return echecSaisie(donnees, "saison");
+    }
+
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      const saison = await new DrizzleTarificationRepository().creerSaison({
+        tenantId,
+        logementId: global ? null : logementId,
+        nom,
+        debut,
+        fin,
+        prixNuitCentimes,
+        priorite,
+      });
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "prix.saison.creer",
+          cible: saison.id,
+          ref: `${debut}..${fin}`,
+          payload: { nom, prixNuitCentimes, priorite, global },
+        }),
+      );
+      planifierSyncFournisseur(tenantId, logementId);
+      redirect(303, `${lien(mois, logementId)}&ok=saison`);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (error instanceof ErreurMetier) return echecSaisie(donnees, error.message);
+      logErreur("prix.saison", error, { tenantId, logementId });
+      return echecSaisie(donnees, "inattendu", { statut: 500 });
+    }
+  },
+
+  supprimerSaison: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const t = traductionsPrix(langueRequete(event));
+    const logementId = texte(donnees, "logementId");
+    const saisonId = texte(donnees, "saisonId");
+    const moisParam = texte(donnees, "mois");
+    const mois = moisValide(moisParam) ? moisParam : moisCourant();
+    exigerConfirmation(donnees, {
+      action: "supprimerSaison",
+      retour: lien(mois, logementId),
+      cible: saisonId,
+    });
+
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      const supprimee = await new DrizzleTarificationRepository().supprimerSaison(
+        tenantId,
+        saisonId,
+      );
+      if (!supprimee) return echecSaisie(donnees, t.saisonIntrouvable);
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "prix.saison.supprimer",
+          cible: saisonId,
+        }),
+      );
+      planifierSyncFournisseur(tenantId, logementId);
+      redirect(303, `${lien(mois, logementId)}&ok=saison-supprimee`);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      logErreur("prix.supprimer-saison", error, { tenantId, logementId });
+      return echecSaisie(donnees, "inattendu", { statut: 500 });
+    }
+  },
+
+  lastMinute: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const logementId = texte(donnees, "logementId");
+    const moisParam = texte(donnees, "mois");
+    const mois = moisValide(moisParam) ? moisParam : moisCourant();
+    const joursAvant = entierOuNull(texte(donnees, "joursAvant"));
+    const remisePct = entierOuNull(texte(donnees, "remisePct"));
+    const global = donnees.get("global") === "on";
+
+    if (
+      joursAvant === null ||
+      joursAvant < 0 ||
+      joursAvant > 60 ||
+      remisePct === null ||
+      remisePct <= 0 ||
+      remisePct > 90
+    ) {
+      return echecSaisie(
+        donnees,
+        "last-minute",
+      );
+    }
+
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      const regle = await new DrizzleTarificationRepository().creerRegleLastMinute(
+        {
+          tenantId,
+          logementId: global ? null : logementId,
+          joursAvant,
+          remiseBp: remisePct * 100,
+        },
+      );
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "prix.last_minute.creer",
+          cible: regle.id,
+          payload: { joursAvant, remiseBp: remisePct * 100, global },
+        }),
+      );
+      planifierSyncFournisseur(tenantId, logementId);
+      redirect(303, `${lien(mois, logementId)}&ok=last-minute`);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (error instanceof ErreurMetier) return echecSaisie(donnees, error.message);
+      logErreur("prix.last-minute", error, { tenantId, logementId });
+      return echecSaisie(donnees, "inattendu", { statut: 500 });
+    }
+  },
+
+  supprimerLastMinute: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const t = traductionsPrix(langueRequete(event));
+    const logementId = texte(donnees, "logementId");
+    const regleId = texte(donnees, "regleId");
+    const moisParam = texte(donnees, "mois");
+    const mois = moisValide(moisParam) ? moisParam : moisCourant();
+    exigerConfirmation(donnees, {
+      action: "supprimerLastMinute",
+      retour: lien(mois, logementId),
+      cible: regleId,
+    });
+
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      const supprimee =
+        await new DrizzleTarificationRepository().supprimerRegleLastMinute(
+          tenantId,
+          regleId,
+        );
+      if (!supprimee) return echecSaisie(donnees, t.regleIntrouvable);
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "prix.last_minute.supprimer",
+          cible: regleId,
+        }),
+      );
+      planifierSyncFournisseur(tenantId, logementId);
+      redirect(303, `${lien(mois, logementId)}&ok=last-minute-supprime`);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      logErreur("prix.supprimer-last-minute", error, { tenantId, logementId });
       return echecSaisie(donnees, "inattendu", { statut: 500 });
     }
   },

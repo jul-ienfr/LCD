@@ -20,6 +20,12 @@ export interface CreerEcheancePaiementData {
   statut?: StatutEcheance;
 }
 
+/** Échéance préparée avant que l'identifiant de réservation existe. */
+export type EcheanceSansReservation = Omit<
+  CreerEcheancePaiementData,
+  "reservationId"
+>;
+
 export interface EcheancesPaiementRepository {
   creerPlusieurs(
     echeances: CreerEcheancePaiementData[],

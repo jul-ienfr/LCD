@@ -1,16 +1,18 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import Alerte from "@/lib/components/ui/alerte.svelte";
-  import { traductionsStocks } from "@/lib/i18n-stocks";
+  
   import type { ActionData, PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
-  const t = $derived(traductionsStocks(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 
   const classes: Record<string, string> = {
     rupture: "ui-badge ui-badge--danger",
@@ -90,7 +92,7 @@
     </section>
 
     <section class="space-y-3">
-      <h2 class="text-lg font-semibold">{t.consommablesDe(data.logement.nom)}</h2>
+      <h2 class="text-lg font-semibold">{tf(t.consommablesDe, { nom: data.logement.nom }, data.langue)}</h2>
       {#if data.items.length === 0}
         <p class="rounded-2xl border border-dashed border-bordure p-6 text-encre-douce">
           {t.aucunConsommable}
@@ -197,7 +199,7 @@
             </label>
             <label class="space-y-2">
               <span class="ui-label">{t.unite}</span>
-              <input class="ui-champ" name="unite" value="unité" />
+              <input class="ui-champ" name="unite" value={t.uniteLabel} />
             </label>
             <label class="space-y-2">
               <span class="ui-label">{t.seuilAlerte}</span>

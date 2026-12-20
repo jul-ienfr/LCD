@@ -69,9 +69,15 @@ describe("résolution de la langue publique (FR-015)", () => {
     expect(langueRequetePublique(evenement("lang=xx"))).toBe(LANGUE_DEFAUT);
   });
 
-  it("ne sert pas le néerlandais au staff, qui garde cinq langues", () => {
-    expect(langueRequete(evenement("lang=nl"))).toBe(LANGUE_DEFAUT);
-    expect(langueRequete(evenement("", "nl"))).toBe(LANGUE_DEFAUT);
+  it("sert au staff toutes les locales du registre, néerlandais compris", () => {
+    expect(langueRequete(evenement("lang=nl"))).toBe("nl");
+    expect(langueRequete(evenement("", "nl"))).toBe("nl");
+    expect(langueRequete(evenement("lang=pl"))).toBe("pl");
+  });
+
+  it("sert la pseudo-locale de recette quand elle est demandée", () => {
+    expect(langueRequetePublique(evenement("lang=en-XA"))).toBe("en-XA");
+    expect(langueRequete(evenement("lang=en-XA"))).toBe("en-XA");
   });
 });
 
@@ -87,13 +93,13 @@ describe("langue du document rendu", () => {
     expect(langueRequeteDocument(evenement("/aide", "nl"))).toBe("nl");
   });
 
-  it("n'annonce jamais un écran staff en néerlandais", () => {
-    expect(langueRequeteDocument(evenement("/hote", "nl"))).toBe("fr");
-    expect(langueRequeteDocument(evenement("/hote/planning?lang=nl"))).toBe("fr");
-    expect(langueRequeteDocument(evenement("/supervision/journaux", "nl"))).toBe("fr");
+  it("annonce un écran staff dans la langue demandée", () => {
+    expect(langueRequeteDocument(evenement("/hote", "nl"))).toBe("nl");
+    expect(langueRequeteDocument(evenement("/hote/planning?lang=pl"))).toBe("pl");
+    expect(langueRequeteDocument(evenement("/supervision/journaux", "ar"))).toBe("ar");
   });
 
-  it("garde les cinq langues staff quand elles sont demandées", () => {
+  it("garde la priorité ?lang= sur le cookie côté staff", () => {
     expect(langueRequeteDocument(evenement("/hote?lang=de", "nl"))).toBe("de");
   });
 });

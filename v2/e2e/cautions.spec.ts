@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { afficherLogement } from "./aide-planning";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@lcd.test";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe-2026!";
@@ -22,8 +23,7 @@ test("cautions : création, réception et retenue", async ({ page }) => {
   await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
 
   await page.goto("/hote/planning?mois=2027-03");
-  await page.selectOption('select[name="logement"]', { label: nom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, nom);
   await page.fill('input[name="ref"]', ref);
   await page.fill('input[name="clientNom"]', "Client Caution");
   await page.fill('input[name="debut"]', "2027-03-10");
@@ -33,13 +33,19 @@ test("cautions : création, réception et retenue", async ({ page }) => {
   await expect(page.getByText(`Réservation ${ref} créée`)).toBeVisible();
 
   await page.goto("/hote/cautions?mois=2027-03");
-  const valeurReservation = await page
+  const formulaireCaution = page.locator('form[action="?/creer"]');
+  const valeurReservation = await formulaireCaution
     .locator('select[name="reservationId"] option')
     .filter({ hasText: ref })
+    .first()
     .getAttribute("value");
-  await page.selectOption('select[name="reservationId"]', valeurReservation ?? "");
-  await page.fill('input[name="montantEuros"]', "500");
-  await page.getByRole("button", { name: "Créer la caution" }).click();
+  await formulaireCaution
+    .locator('select[name="reservationId"]')
+    .selectOption(valeurReservation ?? "");
+  await formulaireCaution.locator('input[name="montantEuros"]').fill("500");
+  await formulaireCaution
+    .getByRole("button", { name: "Créer la caution" })
+    .click();
   await expect(page.getByText("Caution créée.")).toBeVisible();
 
   const ligne = page.locator("li").filter({ hasText: ref }).first();

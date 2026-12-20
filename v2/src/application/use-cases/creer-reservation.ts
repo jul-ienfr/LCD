@@ -1,6 +1,10 @@
 import { ErreurMetier } from "@/domain/erreurs";
 import { sejourValide } from "@/domain/planning";
 import type { BlocageRepository } from "../ports/blocage-repository";
+import type {
+  EcheancePaiement,
+  EcheanceSansReservation,
+} from "../ports/echeances-paiement-repository";
 import type { ReservationRepository } from "../ports/reservation-repository";
 
 export interface CreerReservationInput {
@@ -9,11 +13,16 @@ export interface CreerReservationInput {
   ref: string;
   clientNom?: string;
   clientEmail?: string;
+  /** Langue du voyageur pour les e-mails ; défaut français. */
+  langue?: string;
   voyageurs: number;
   debut: string;
   fin: string;
   montantCentimes: number;
   source?: string;
+  statut?: "brouillon" | "confirmee";
+  /** T042 : échéances créées dans la même transaction que la réservation. */
+  echeances?: readonly EcheanceSansReservation[];
 }
 
 /** Cas d'usage : créer une réservation après contrôle d'anti-chevauchement. */
@@ -24,6 +33,18 @@ export class CreerReservation {
   ) {}
 
   async executer(input: CreerReservationInput) {
+    return (await this.executerComplet(input)).reservation;
+  }
+
+  /**
+   * Comme `executer`, mais renvoie aussi les échéances effectivement créées.
+   * Si le dépôt sait faire une transaction combinée, réservation et échéances
+   * sont écrites ensemble ; sinon la réservation seule est créée et l'appelant
+   * retombe sur l'ancien chemin séquentiel (dépôts mémoire, tests).
+   */
+  async executerComplet(
+    input: CreerReservationInput,
+  ): Promise<{ reservation: Awaited<ReturnType<ReservationRepository["creer"]>>; echeances: EcheancePaiement[] }> {
     const ref = input.ref.trim();
     const clientNom = input.clientNom?.trim() || undefined;
     const clientEmail = input.clientEmail?.trim().toLowerCase() || undefined;
@@ -93,17 +114,25 @@ export class CreerReservation {
       );
     }
 
-    return this.repo.creer({
+    const data = {
       tenantId: input.tenantId,
       logementId: input.logementId,
       ref,
       clientNom,
       clientEmail,
+      langue: input.langue,
       voyageurs: input.voyageurs,
       debut: input.debut,
       fin: input.fin,
       montantCentimes: input.montantCentimes,
       source: input.source?.trim().slice(0, 60) || "direct",
-    });
+      statut: input.statut,
+    };
+
+    if (input.echeances?.length && this.repo.creerAvecEcheances) {
+      return this.repo.creerAvecEcheances(data, input.echeances);
+    }
+    const reservation = await this.repo.creer(data);
+    return { reservation, echeances: [] };
   }
 }

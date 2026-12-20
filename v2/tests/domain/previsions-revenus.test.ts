@@ -115,6 +115,24 @@ describe("calculerPrevisionsRevenus", () => {
     expect(novembre.caPotentielCentimes).toBe(7 * 10_000);
   });
 
+  it("retire les nuits bloquées du disponible et du reste à vendre", () => {
+    const previsions = calculerPrevisionsRevenus({
+      ...base,
+      horizonMois: 1,
+      aujourdHui: "2026-11-21",
+      reservations: [],
+      blocages: [
+        { logementId: "log-1", debut: "2026-11-01", fin: "2026-11-06" },
+        { logementId: "log-1", debut: "2026-11-24", fin: "2026-11-26" },
+      ],
+    });
+    const novembre = previsions.mois[0]!;
+
+    expect(novembre.nuitsDisponibles).toBe(30 - 5 - 2);
+    // Fenêtre future : 21 novembre → 1er décembre, dix nuits, dont deux bloquées.
+    expect(novembre.nuitsRestantes).toBe(10 - 2);
+  });
+
   it("valorise les nuits libres au tarif moyen du mois", () => {
     const previsions = calculerPrevisionsRevenus({
       ...base,
@@ -135,7 +153,7 @@ describe("calculerPrevisionsRevenus", () => {
     expect(previsions.caReserveCentimes).toBe(0);
   });
 
-  it("borne le taux d'occupation à 1 en cas de chevauchement", () => {
+  it("affiche un dépassement d'occupation en cas de chevauchement", () => {
     const previsions = calculerPrevisionsRevenus({
       ...base,
       horizonMois: 1,
@@ -145,7 +163,7 @@ describe("calculerPrevisionsRevenus", () => {
       ],
     });
     expect(previsions.mois[0]!.nuitsReservees).toBe(39);
-    expect(previsions.mois[0]!.tauxOccupation).toBe(1);
+    expect(previsions.mois[0]!.tauxOccupation).toBeCloseTo(39 / 30, 6);
   });
 
   it("projette les upsells au rendement moyen par séjour", () => {

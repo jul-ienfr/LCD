@@ -125,7 +125,7 @@ export default async function PageSecurite({
                   <p className="font-medium">
                     {nomNavigateur(element.userAgent)}
                     {actuelle ? (
-                      <span className="ml-2 rounded-full bg-accent-douce px-2 py-0.5 text-xs text-accent">
+                      <span className="ms-2 rounded-full bg-accent-douce px-2 py-0.5 text-xs text-accent">
                         Session actuelle
                       </span>
                     ) : null}

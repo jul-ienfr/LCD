@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { formaterMessage } from "@/lib/i18n/message";
 import {
   ajouterAction,
   clePointage,
@@ -113,17 +114,17 @@ describe("messages hors ligne (FR-045)", () => {
       expect(t.terrainHorsLigne.trim().length, langue).toBeGreaterThan(20);
       expect(t.terrainFileTitre.trim().length, langue).toBeGreaterThan(3);
       expect(t.terrainEchec.trim().length, langue).toBeGreaterThan(20);
-      expect(t.terrainFileEnAttente(1), langue).toContain("1");
-      expect(t.terrainFileEnAttente(3), langue).toContain("3");
-      expect(t.terrainSynchronise(2), langue).toContain("2");
+      expect(formaterMessage(t.terrainFileEnAttente, { n: 1 }), langue).toContain("1");
+      expect(formaterMessage(t.terrainFileEnAttente, { n: 3 }), langue).toContain("3");
+      expect(formaterMessage(t.terrainSynchronise, { n: 2 }), langue).toContain("2");
     }
   });
 
   it("accorde le singulier et le pluriel en français", () => {
     const t = traductionsPresta("fr");
-    expect(t.terrainFileEnAttente(1)).toBe("1 pointage en attente d’envoi.");
-    expect(t.terrainFileEnAttente(2)).toBe("2 pointages en attente d’envoi.");
-    expect(t.terrainSynchronise(1)).toBe("1 pointage synchronisé.");
+    expect(formaterMessage(t.terrainFileEnAttente, { n: 1 })).toBe("1 pointage en attente d’envoi.");
+    expect(formaterMessage(t.terrainFileEnAttente, { n: 2 })).toBe("2 pointages en attente d’envoi.");
+    expect(formaterMessage(t.terrainSynchronise, { n: 1 })).toBe("1 pointage synchronisé.");
   });
 
   it("retombe en français pour une langue inconnue", () => {
@@ -141,7 +142,7 @@ describe("branchement du hors-ligne terrain (FR-045)", () => {
   it("affiche le bandeau et installe la file dans le layout prestataire", () => {
     expect(layout).toContain("BandeauTerrain");
     expect(layout).toContain("onMount(() => installerFileTerrain())");
-    expect(layout).toContain("langue={data.langue}");
+    expect(layout).toContain("t={data.t}");
   });
 
   it("marque les formulaires de pointage comme file d'actions", () => {

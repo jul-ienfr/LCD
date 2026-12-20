@@ -4,7 +4,7 @@
 // - API, auth, staff, aperçu, réservation : JAMAIS mis en cache ;
 // - hors ligne : fallback /offline ;
 // - purge explicite par message `lcd-purge`.
-const VERSION = "lcd-v2-2026-11-10-1";
+const VERSION = "lcd-v2-2026-12-05-1";
 
 const PRECACHE = [
   "/",
@@ -15,6 +15,7 @@ const PRECACHE = [
   "/icons/icon-512.png",
   "/icons/maskable-512.png",
   "/icons/apple-touch-icon.png",
+  "/voyageur.js",
 ];
 
 const SENSIBLE = [

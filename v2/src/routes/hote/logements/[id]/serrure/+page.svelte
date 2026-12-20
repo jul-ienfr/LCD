@@ -1,68 +1,110 @@
 <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const statuts = $derived(traductionsStatuts(data.langue));
+  type Retour = {
+    ok?: boolean;
+    code?: string;
+    codeAcces?: string;
+    n?: number;
+    message?: string;
+  };
+
+  const statuts = $derived(data.statuts);
+  const t = $derived(data.t);
+  const retour = $derived((form ?? null) as Retour | null);
+  const message = $derived.by(() => {
+    const f = retour;
+    if (!f) return null;
+    if (f.ok) {
+      const valeurs = { code: f.codeAcces ?? "" };
+      switch (f.code) {
+        case "existant":
+          return tf(t.okExistant, valeurs, data.langue);
+        case "manuel":
+          return tf(t.okManuel, valeurs, data.langue);
+        case "programme":
+          return tf(t.okProgramme, valeurs, data.langue);
+        case "revoque":
+          return tf(t.okRevoque, valeurs, data.langue);
+      }
+      return f.message ?? null;
+    }
+    switch (f.code) {
+      case "reservation":
+        return t.erreurReservation;
+      case "dates":
+        return t.erreurDates;
+      case "creation":
+        return t.erreurCreation;
+      case "motif":
+        return tf(t.erreurMotif, { n: f.n ?? 10 }, data.langue);
+      case "introuvable":
+        return t.erreurIntrouvable;
+      case "acces":
+        return t.erreurAcces;
+      case "revocation":
+        return t.erreurRevocation;
+    }
+    return f.message ?? null;
+  });
 </script>
 
 <svelte:head>
-  <title>Codes d'accès — {data.logement.nom} — LCD Parc</title>
+  <title>{tf(t.titrePage, { nom: data.logement.nom }, data.langue)}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-3xl space-y-8 px-6 py-12">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-2">
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-        Logement {data.logement.code}
+        {tf(t.surtitre, { code: data.logement.code }, data.langue)}
       </p>
       <h1 class="text-3xl font-semibold tracking-tight">
-        Codes d'accès — {data.logement.nom}
+        {tf(t.titre, { nom: data.logement.nom }, data.langue)}
       </h1>
       <p class="text-encre-douce">
-        Un code par arrivée, préparé automatiquement à J-7 et rejouable sans
-        doublon. La serrure connectée n'est jamais obligatoire : sans elle, un
-        code manuel est généré.
+        {t.description}
       </p>
     </div>
     <a class="ui-lien-action text-sm" href="/hote/logements/{data.logement.id}">
-      ← Détail logement
+      {t.retour}
     </a>
   </header>
 
-  {#if form?.message}
+  {#if message}
     <p
-      class={form.ok ? "ui-alerte ui-alerte--ok" : "ui-alerte ui-alerte--danger"}
-      role={form.ok ? "status" : "alert"}
+      class={retour?.ok ? "ui-alerte ui-alerte--ok" : "ui-alerte ui-alerte--danger"}
+      role={retour?.ok ? "status" : "alert"}
     >
-      {form.message}
+      {message}
     </p>
   {/if}
 
   <p class="text-sm text-encre-douce">
-    Serrure connectée :
+    {t.serrure}
     {#if data.serrureDisponible}
-      <strong>configurée</strong> — renseignez l'identifiant de la serrure pour
-      programmer un code numérique.
+      <strong>{t.configuree}</strong> - {t.configureeAide}
     {:else}
-      <strong>non configurée</strong> — les codes sont générés en mode manuel.
+      <strong>{t.nonConfiguree}</strong> - {t.nonConfigureeAide}
     {/if}
   </p>
 
   <!-- Créer un code pour une réservation -->
   <section class="ui-carte space-y-4">
     <div>
-      <h2 class="text-lg font-semibold">Préparer un code pour une réservation</h2>
+      <h2 class="text-lg font-semibold">{t.reserverTitre}</h2>
       <p class="mt-1 text-sm text-encre-douce">
-        Les dates de la réservation sont reprises côté serveur.
+        {t.reserverAide}
       </p>
     </div>
 
     {#if data.reservations.length === 0}
       <p class="text-sm text-encre-faine">
-        Aucune réservation à venir pour ce logement.
+        {t.aucuneReservation}
       </p>
     {:else}
       <ul class="space-y-3">
@@ -71,14 +113,22 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="text-sm">
                 <p class="font-medium">
-                  {reservation.ref} — {reservation.clientNom}
+                  {reservation.ref} - {reservation.clientNom}
                 </p>
                 <p class="text-encre-douce">
-                  Du {reservation.debut} au {reservation.fin} ({statuts[reservation.statut] ?? reservation.statut})
+                  {tf(
+                    t.duAu,
+                    {
+                      debut: reservation.debut,
+                      fin: reservation.fin,
+                      statut: statuts[reservation.statut] ?? reservation.statut,
+                    },
+                    data.langue,
+                  )}
                 </p>
               </div>
               {#if reservation.aUnCode}
-                <span class="ui-etiquette">Code actif</span>
+                <span class="ui-etiquette">{t.codeActif}</span>
               {:else}
                 <form method="POST" action="?/creer" class="flex items-end gap-2">
                   <input type="hidden" name="logementId" value={data.logement.id} />
@@ -88,7 +138,7 @@
                       class="ui-label"
                       for="serrure-{reservation.id}"
                     >
-                      Serrure (facultatif)
+                      {t.serrureFacultatif}
                     </label>
                     <input
                       class="ui-champ"
@@ -99,7 +149,7 @@
                     />
                   </div>
                   <button class="ui-bouton ui-bouton--secondaire" type="submit">
-                    Créer le code
+                    {t.creerCode}
                   </button>
                 </form>
               {/if}
@@ -113,23 +163,23 @@
   <!-- Créer un code pour une plage libre -->
   <section class="ui-carte space-y-4">
     <div>
-      <h2 class="text-lg font-semibold">Préparer un code pour une plage</h2>
+      <h2 class="text-lg font-semibold">{t.plageTitre}</h2>
       <p class="mt-1 text-sm text-encre-douce">
-        Utile pour une intervention, un artisan ou une arrivée hors réservation.
+        {t.plageAide}
       </p>
     </div>
     <form method="POST" action="?/creer" class="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="logementId" value={data.logement.id} />
       <div>
-        <label class="ui-label" for="arrivee">Arrivée</label>
+        <label class="ui-label" for="arrivee">{t.arrivee}</label>
         <input class="ui-champ" id="arrivee" name="arrivee" type="date" required />
       </div>
       <div>
-        <label class="ui-label" for="depart">Départ</label>
+        <label class="ui-label" for="depart">{t.depart}</label>
         <input class="ui-champ" id="depart" name="depart" type="date" required />
       </div>
       <div class="sm:col-span-2">
-        <label class="ui-label" for="serrure-plage">Serrure (facultatif)</label>
+        <label class="ui-label" for="serrure-plage">{t.serrureFacultatif}</label>
         <input
           class="ui-champ"
           id="serrure-plage"
@@ -140,7 +190,7 @@
       </div>
       <div class="sm:col-span-2">
         <button class="ui-bouton ui-bouton--primaire" type="submit">
-          Créer le code
+          {t.creerCode}
         </button>
       </div>
     </form>
@@ -148,10 +198,10 @@
 
   <!-- Accès du logement -->
   <section class="ui-carte space-y-4">
-    <h2 class="text-lg font-semibold">Codes du logement</h2>
+    <h2 class="text-lg font-semibold">{t.codesTitre}</h2>
 
     {#if data.acces.length === 0}
-      <p class="text-sm text-encre-faine">Aucun code pour ce logement.</p>
+      <p class="text-sm text-encre-faine">{t.aucunCode}</p>
     {:else}
       <ul class="space-y-3">
         {#each data.acces as acces (acces.id)}
@@ -163,11 +213,19 @@
                   {acces.fournisseur} · {acces.libelleStatut} · {acces.ref}
                 </p>
                 <p class="text-encre-faine">
-                  Valide du {acces.valideDe} au {acces.valideA}
+                  {tf(
+                    t.valideDuAu,
+                    { debut: acces.valideDe, fin: acces.valideA },
+                    data.langue,
+                  )}
                 </p>
                 {#if acces.revoquePar}
                   <p class="text-encre-faine">
-                    Révoqué le {acces.revoqueLe} par {acces.revoquePar}
+                    {tf(
+                      t.revoqueLePar,
+                      { date: acces.revoqueLe, par: acces.revoquePar },
+                      data.langue,
+                    )}
                   </p>
                 {/if}
               </div>
@@ -175,7 +233,7 @@
               {#if acces.statut === "actif"}
                 {#snippet motifRevocation()}
                   <label class="ui-label" for="motif-{acces.id}">
-                    Motif de révocation
+                    {t.motifRevocation}
                   </label>
                   <textarea
                     class="ui-champ"
@@ -184,14 +242,14 @@
                     rows="2"
                     minlength="10"
                     required
-                    placeholder="Départ anticipé, code perdu..."
+                    placeholder={t.motifPlaceholder}
                   ></textarea>
                 {/snippet}
                 <ConfirmationAction
                   langue={data.langue}
                   action="revoquer"
                   cible={acces.id}
-                  libelle="Révoquer"
+                  libelle={t.revoquer}
                   champs={{ accesId: acces.id }}
                   contenu={motifRevocation}
                   classe="ui-bouton ui-bouton--danger"
@@ -205,6 +263,6 @@
   </section>
 
   <a class="ui-lien-action text-sm" href="/hote/logements/{data.logement.id}">
-    ← Détail du logement
+    {t.retourDetail}
   </a>
 </main>

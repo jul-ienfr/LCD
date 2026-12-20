@@ -7,6 +7,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -68,6 +69,8 @@ export const users = pgTable(
     name: text("name").notNull(),
     email: text("email").notNull(),
     emailVerified: boolean("email_verified").notNull().default(false),
+    /** Langue choisie par l'utilisateur (e-mails propriétaire, spec 010). */
+    langue: text("langue").notNull().default("fr"),
     image: text("image"),
     twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
     role: text("role").notNull().default("operateur"),
@@ -193,8 +196,19 @@ export const logements = pgTable(
     coproVerifieeLe: timestamp("copro_verifiee_le", { withTimezone: true }),
     cutoffJours: integer("cutoff_jours").notNull().default(0),
   bufferJours: integer("buffer_jours").notNull().default(0),
+    /** Nombre maximal de voyageurs ; null = non renseigné (anciens logements). */
+    capaciteMax: integer("capacite_max"),
+    /** Spec 011 (FR-015) : numéro d'enregistrement de location courte durée. */
+    numeroEnregistrement: text("numero_enregistrement"),
+    /** Commune à enregistrement obligatoire : publication bloquée sans numéro valide. */
+    enregistrementObligatoire: boolean("enregistrement_obligatoire")
+      .notNull()
+      .default(false),
+    /** Plancher de vente par nuit, 0 = aucun plancher explicite. */
+    prixPlancherCentimes: integer("prix_plancher_centimes").notNull().default(0),
     publication: text("publication").notNull().default("brouillon"),
     strategiePrix: text("strategie_prix").notNull().default("equilibre"),
+    modeReservation: text("mode_reservation").notNull().default("instant"),
     statut: text("statut").notNull().default("actif"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -223,11 +237,19 @@ export const reservations = pgTable(
     ref: text("ref").notNull(),
     clientNom: text("client_nom"),
     clientEmail: text("client_email"),
+    /** Langue du voyageur au moment de la demande (spec 010, e-mails). */
+    langue: text("langue").notNull().default("fr"),
     voyageurs: integer("voyageurs").notNull().default(1),
     debut: text("debut").notNull(), // AAAA-MM-JJ
     fin: text("fin").notNull(), // AAAA-MM-JJ, exclusive
     statut: text("statut").notNull().default("brouillon"),
     montantCentimes: integer("montant_centimes").notNull().default(0),
+    /** Commission OTA connue pour cette réservation (0 = non renseignée). */
+    commissionCanalCentimes: integer("commission_canal_centimes")
+      .notNull()
+      .default(0),
+    /** Frais de canal connus (service, ménage OTA…), 0 = non renseignés. */
+    fraisCanalCentimes: integer("frais_canal_centimes").notNull().default(0),
     source: text("source").notNull().default("direct"),
     departConfirmeLe: timestamp("depart_confirme_le", { withTimezone: true }),
     departNote: text("depart_note"),
@@ -307,6 +329,9 @@ export const canaux = pgTable(
     actif: boolean("actif").notNull().default(true),
     exportActif: boolean("export_actif").notNull().default(true),
     bufferJours: integer("buffer_jours").notNull().default(0),
+    /** Prix du canal : ajustement en bp (`regle`) ou prix imposé (`fixe`). */
+    prixMode: text("prix_mode").notNull().default("regle"),
+    prixValeur: integer("prix_valeur").notNull().default(0),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -737,6 +762,129 @@ export const tarifs = pgTable(
       .on(t.tenantId, t.logementId, t.planTarifaireId, t.date)
       .where(sql`${t.planTarifaireId} is not null`),
     index("tarifs_tenant_date_idx").on(t.tenantId, t.date),
+  ],
+);
+
+export const saisons = pgTable(
+  "saisons",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id").references(() => logements.id, {
+      onDelete: "cascade",
+    }),
+    nom: text("nom").notNull(),
+    debut: date("debut", { mode: "string" }).notNull(),
+    fin: date("fin", { mode: "string" }).notNull(),
+    prixNuitCentimes: integer("prix_nuit_centimes").notNull(),
+    priorite: integer("priorite").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("saisons_tenant_logement_dates_idx").on(
+      t.tenantId,
+      t.logementId,
+      t.debut,
+      t.fin,
+    ),
+  ],
+);
+
+export const reglesLastMinute = pgTable(
+  "regles_last_minute",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id").references(() => logements.id, {
+      onDelete: "cascade",
+    }),
+    joursAvant: integer("jours_avant").notNull(),
+    remiseBp: integer("remise_bp").notNull(),
+    actif: boolean("actif").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("regles_last_minute_tenant_logement_idx").on(
+      t.tenantId,
+      t.logementId,
+      t.actif,
+    ),
+  ],
+);
+
+export const gapNights = pgTable(
+  "gap_nights",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id").references(() => logements.id, {
+      onDelete: "cascade",
+    }),
+    nuitsMax: integer("nuits_max").notNull().default(1),
+    remiseBp: integer("remise_bp").notNull(),
+    actif: boolean("actif").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("gap_nights_tenant_logement_idx").on(
+      t.tenantId,
+      t.logementId,
+      t.actif,
+    ),
+  ],
+);
+
+export const remisesSejour = pgTable(
+  "remises_sejour",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id").references(() => logements.id, {
+      onDelete: "cascade",
+    }),
+    nuitsMin: integer("nuits_min").notNull(),
+    remiseBp: integer("remise_bp").notNull(),
+    actif: boolean("actif").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("remises_sejour_tenant_logement_idx").on(
+      t.tenantId,
+      t.logementId,
+      t.actif,
+    ),
   ],
 );
 
@@ -1211,6 +1359,79 @@ export const filsVoyageur = pgTable(
   ],
 );
 
+/**
+ * Configuration WhatsApp d'un tenant (spec 009, US5 / T110b). Le
+ * `phone_number_id` est public (il arrive dans chaque webhook) ; le jeton et
+ * le verify token restent hors base.
+ */
+export const whatsappConfigs = pgTable(
+  "whatsapp_configs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    phoneNumberId: text("phone_number_id").notNull(),
+    actif: boolean("actif").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("whatsapp_configs_tenant_uq").on(t.tenantId),
+    uniqueIndex("whatsapp_configs_phone_uq").on(t.phoneNumberId),
+  ],
+);
+
+/**
+ * Messages entrants des canaux externes (WhatsApp, OTA), y compris pour un
+ * contact sans logement connu. Les messages programmés restent dans
+ * `messages_voyageur` ; l'inbox fusionne les deux sources.
+ */
+export const messagesCanal = pgTable(
+  "messages_canal",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    filId: uuid("fil_id")
+      .notNull()
+      .references(() => filsVoyageur.id, { onDelete: "cascade" }),
+    canal: text("canal").notNull().default("whatsapp"),
+    sens: text("sens").notNull().default("entrant"),
+    externalId: text("external_id"),
+    expediteur: text("expediteur"),
+    destinataire: text("destinataire"),
+    contenu: text("contenu").notNull(),
+    mediaId: text("media_id"),
+    mediaType: text("media_type"),
+    mediaMime: text("media_mime"),
+    statut: text("statut").notNull().default("recu"),
+    recuLe: timestamp("recu_le", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    luAt: timestamp("lu_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("messages_canal_tenant_canal_externe_uq")
+      .on(t.tenantId, t.canal, t.externalId)
+      .where(sql`${t.externalId} IS NOT NULL`),
+    index("messages_canal_tenant_fil_idx").on(
+      t.tenantId,
+      t.filId,
+      t.recuLe,
+    ),
+  ],
+);
+
 export const piecesJointesMessage = pgTable(
   "pieces_jointes_message",
   {
@@ -1534,6 +1755,28 @@ export const parametresFiscaux = pgTable("parametres_fiscaux", {
     .$onUpdate(() => new Date()),
 });
 
+/** Spec 011 (FR-014) : pays de facturation et formats électroniques actifs. */
+export const parametresFacturationElectronique = pgTable(
+  "parametres_facturation_electronique",
+  {
+    tenantId: uuid("tenant_id")
+      .primaryKey()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    pays: text("pays").notNull().default("FR"),
+    formats: text("formats")
+      .array()
+      .notNull()
+      .default(sql`'{factur-x}'::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+);
+
 export const factures = pgTable(
   "factures",
   {
@@ -1550,6 +1793,8 @@ export const factures = pgTable(
     numero: text("numero").notNull(),
     clientNom: text("client_nom").notNull(),
     clientEmail: text("client_email"),
+    /** Langue du destinataire pour l'e-mail de facture (spec 010). */
+    langue: text("langue").notNull().default("fr"),
     dateEmission: date("date_emission", { mode: "string" }).notNull(),
     echeance: date("echeance", { mode: "string" }),
     montantHtCentimes: integer("montant_ht_centimes").notNull().default(0),
@@ -1558,6 +1803,19 @@ export const factures = pgTable(
     montantTtcCentimes: integer("montant_ttc_centimes").notNull().default(0),
     statut: text("statut").notNull().default("brouillon"),
     notes: text("notes"),
+    /** Spec 011 (FR-013) : cycle, format et fichier de facturation électronique. */
+    statutElectronique: text("statut_electronique")
+      .notNull()
+      .default("non_emise"),
+    formatElectronique: text("format_electronique"),
+    fichierElectronique: text("fichier_electronique"),
+    electroniqueTentatives: integer("electronique_tentatives")
+      .notNull()
+      .default(0),
+    electroniqueDerniereErreur: text("electronique_derniere_erreur"),
+    electroniqueEmiseLe: timestamp("electronique_emise_le", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1681,6 +1939,23 @@ export const paiements = pgTable(
     ref: text("ref").notNull(),
     montantCentimes: integer("montant_centimes").notNull(),
     mode: text("mode").notNull().default("virement"),
+    fournisseur: text("fournisseur").notNull().default("manuel"),
+    cryptoActif: text("crypto_actif"),
+    cryptoReseau: text("crypto_reseau"),
+    cryptoMontant: numeric("crypto_montant", { precision: 38, scale: 18 }),
+    cryptoTauxEur: numeric("crypto_taux_eur", { precision: 24, scale: 8 }),
+    cryptoDateTaux: date("crypto_date_taux", { mode: "string" }),
+    cryptoSourceTaux: text("crypto_source_taux"),
+    cryptoTxid: text("crypto_txid"),
+    cryptoAdresse: text("crypto_adresse"),
+    cryptoConfirmations: integer("crypto_confirmations").notNull().default(0),
+    cryptoStatut: text("crypto_statut"),
+    cryptoFraisReseauCentimes: integer("crypto_frais_reseau_centimes")
+      .notNull()
+      .default(0),
+    type: text("type").notNull().default("paiement"),
+    rembourseDe: uuid("rembourse_de"),
+    motif: text("motif"),
     datePaiement: date("date_paiement", { mode: "string" }).notNull(),
     reference: text("reference"),
     notes: text("notes"),
@@ -1700,6 +1975,10 @@ export const paiements = pgTable(
       t.datePaiement,
     ),
     index("paiements_tenant_date_idx").on(t.tenantId, t.datePaiement),
+    index("paiements_tenant_rembourse_de_idx").on(
+      t.tenantId,
+      t.rembourseDe,
+    ),
   ],
 );
 
@@ -1717,6 +1996,10 @@ export const cautions = pgTable(
     mode: text("mode").notNull().default("virement"),
     empreinteId: text("empreinte_id"),
     empreinteStatut: text("empreinte_statut"),
+    modeAutorisation: text("mode_autorisation").notNull().default("standard"),
+    expireLe: timestamp("expire_le", { withTimezone: true }),
+    captureLe: timestamp("capture_le", { withTimezone: true }),
+    renouveleeLe: timestamp("renouvelee_le", { withTimezone: true }),
     montantCaptureCentimes: integer("montant_capture_centimes")
       .notNull()
       .default(0),
@@ -1942,13 +2225,19 @@ export const avis = pgTable(
     logementId: uuid("logement_id")
       .notNull()
       .references(() => logements.id, { onDelete: "cascade" }),
-    reservationId: uuid("reservation_id")
-      .notNull()
-      .references(() => reservations.id, { onDelete: "cascade" }),
+    reservationId: uuid("reservation_id").references(() => reservations.id, {
+      onDelete: "cascade",
+    }),
     ref: text("ref").notNull(),
     nom: text("nom").notNull(),
     note: integer("note").notNull(),
     commentaire: text("commentaire").default("").notNull(),
+    /** Plateforme d'origine : direct, airbnb, booking… */
+    source: text("source").notNull().default("direct"),
+    externalId: text("external_id"),
+    dateExterne: date("date_externe", { mode: "string" }),
+    reponse: text("reponse"),
+    repondLe: timestamp("repond_le", { withTimezone: true }),
     statut: text("statut").default("publie").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -1963,6 +2252,9 @@ export const avis = pgTable(
       table.reservationId,
     ),
     uniqueIndex("avis_tenant_ref_uq").on(table.tenantId, table.ref),
+    uniqueIndex("avis_tenant_source_externe_uq")
+      .on(table.tenantId, table.source, table.externalId)
+      .where(sql`${table.externalId} is not null`),
     index("avis_tenant_statut_idx").on(table.tenantId, table.statut),
   ],
 );
@@ -2383,6 +2675,10 @@ export const menages = pgTable(
     score: integer("score"),
     coutCentimes: integer("cout_centimes"),
     dureeMinutes: integer("duree_minutes"),
+    /** Heure réelle de passage à « fait » ; null tant que le ménage est planifié. */
+    faitLe: timestamp("fait_le", { withTimezone: true }),
+    /** Problème constaté à la validation (retard, voyageur déjà arrivé…). */
+    probleme: text("probleme"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -3185,6 +3481,54 @@ export const envoisReleves = pgTable(
   ],
 );
 
+/**
+ * Contestation d'un relevé propriétaire. Une seule par relevé : la résolution
+ * met à jour la ligne existante, elle n'empile pas de doublons.
+ */
+export const litigesReleves = pgTable(
+  "litiges_releves",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    releveId: uuid("releve_id")
+      .notNull()
+      .references(() => relevesProprietaires.id, { onDelete: "cascade" }),
+    proprietaireId: text("proprietaire_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    motif: text("motif").notNull(),
+    description: text("description").notNull().default(""),
+    statut: text("statut").notNull().default("ouvert"),
+    resolution: text("resolution"),
+    resoluLe: timestamp("resolu_le", { withTimezone: true }),
+    resoluPar: text("resolu_par").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("litiges_releves_releve_uq").on(t.tenantId, t.releveId),
+    index("litiges_releves_tenant_statut_idx").on(
+      t.tenantId,
+      t.statut,
+      t.createdAt,
+    ),
+    index("litiges_releves_proprietaire_idx").on(
+      t.tenantId,
+      t.proprietaireId,
+      t.createdAt,
+    ),
+  ],
+);
+
 // --- US5 Reporting : paiements propriétaires / payouts (T515) ---
 export const paiementsProprietaires = pgTable(
   "paiements_proprietaires",
@@ -3237,6 +3581,41 @@ export const paiementsProprietaires = pgTable(
 );
 
 // --- US6 Expérience voyageur : guide structuré + accès serrure (T601) ---
+export const recommandationsGuide = pgTable(
+  "recommandations_guide",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id")
+      .notNull()
+      .references(() => logements.id, { onDelete: "cascade" }),
+    nom: text("nom").notNull(),
+    categorie: text("categorie").notNull().default("autre"),
+    adresse: text("adresse"),
+    url: text("url"),
+    description: text("description"),
+    visibleGuide: boolean("visible_guide").notNull().default(true),
+    ordre: integer("ordre").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("recommandations_guide_tenant_logement_idx").on(
+      t.tenantId,
+      t.logementId,
+      t.visibleGuide,
+      t.ordre,
+    ),
+  ],
+);
+
 export const guideContenus = pgTable(
   "guide_contenus",
   {
@@ -3270,6 +3649,65 @@ export const guideContenus = pgTable(
       t.tenantId,
       t.logementId,
     ),
+  ],
+);
+
+export const importAnnonces = pgTable(
+  "import_annonces",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    urlSource: text("url_source"),
+    statut: text("statut").notNull().default("brouillon"),
+    donnees: jsonb("donnees").$type<Record<string, unknown>>().notNull().default({}),
+    logementId: uuid("logement_id").references(() => logements.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("import_annonces_tenant_url_uq")
+      .on(t.tenantId, t.urlSource)
+      .where(sql`${t.urlSource} is not null`),
+    index("import_annonces_tenant_statut_idx").on(
+      t.tenantId,
+      t.statut,
+      t.createdAt,
+    ),
+  ],
+);
+
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint),
+    index("push_subscriptions_tenant_user_idx").on(t.tenantId, t.userId),
   ],
 );
 
@@ -3399,6 +3837,8 @@ export const avisVoyageur = pgTable(
     recuLe: timestamp("recu_le", { withTimezone: true }),
     publieLe: timestamp("publie_le", { withTimezone: true }),
     reponseHote: text("reponse_hote"),
+    /** Rappel J+7 envoyé : un seul par séjour. */
+    rappelEnvoyeLe: timestamp("rappel_envoye_le", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -3754,6 +4194,53 @@ export const depenses = pgTable(
 
 export type DepenseRow = typeof depenses.$inferSelect;
 export type NewDepenseRow = typeof depenses.$inferInsert;
+
+/** Spec 011 (FR-013, T044) : factures électroniques entrantes importées. */
+export const facturesEntrantes = pgTable(
+  "factures_entrantes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    empreinte: text("empreinte").notNull(),
+    format: text("format").notNull(),
+    numero: text("numero").notNull(),
+    fournisseurNom: text("fournisseur_nom").notNull(),
+    dateEmission: date("date_emission", { mode: "string" }).notNull(),
+    montantHtCentimes: integer("montant_ht_centimes").notNull().default(0),
+    tvaCentimes: integer("tva_centimes").notNull().default(0),
+    montantTtcCentimes: integer("montant_ttc_centimes").notNull().default(0),
+    devise: text("devise").notNull().default("EUR"),
+    statut: text("statut").notNull().default("a_rapprocher"),
+    depenseId: uuid("depense_id").references(() => depenses.id, {
+      onDelete: "set null",
+    }),
+    rapprocheeLe: timestamp("rapprochee_le", { withTimezone: true }),
+    contenuXml: text("contenu_xml").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("factures_entrantes_tenant_empreinte_uq").on(
+      t.tenantId,
+      t.empreinte,
+    ),
+    index("factures_entrantes_tenant_statut_idx").on(
+      t.tenantId,
+      t.statut,
+      t.dateEmission,
+    ),
+  ],
+);
+
+export type FactureEntranteRow = typeof facturesEntrantes.$inferSelect;
+export type NewFactureEntranteRow = typeof facturesEntrantes.$inferInsert;
 export type ZoneOperationnelleRow = typeof zonesOperationnelles.$inferSelect;
 export type NewZoneOperationnelleRow =
   typeof zonesOperationnelles.$inferInsert;
@@ -3826,6 +4313,24 @@ export const lcdSites = pgTable(
     /** Référence vault du jeton de box — jamais le jeton lui-même (FR-016). */
     jetonRef: text("jeton_ref"),
     actif: boolean("actif").notNull().default(true),
+    /**
+     * Agent local de l'appartement : empreinte SHA-256 du jeton présenté par
+     * l'agent, jamais le jeton lui-même. `NULL` = pas d'agent appairé, les
+     * appels directs historiques restent seuls disponibles.
+     */
+    agentTokenHash: text("agent_token_hash"),
+    /** Préfixe non secret, affiché au staff pour reconnaître un jeton. */
+    agentTokenPrefixe: text("agent_token_prefixe"),
+    /**
+     * Chemin réseau qu'emprunte l'agent pour joindre LCD :
+     * `https` (sortie publique) ou `wireguard` (tunnel du site). Les deux
+     * utilisent la même API sortante ; seul le chemin diffère.
+     */
+    agentTransport: text("agent_transport").notNull().default("https"),
+    agentDernierContactLe: timestamp("agent_dernier_contact_le", {
+      withTimezone: true,
+    }),
+    agentVersion: text("agent_version"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -3837,6 +4342,73 @@ export const lcdSites = pgTable(
   (t) => [
     uniqueIndex("lcd_sites_tenant_code_uq").on(t.tenantId, t.code),
     uniqueIndex("lcd_sites_tenant_box_uq").on(t.tenantId, t.boxId),
+    uniqueIndex("lcd_sites_agent_token_uq")
+      .on(t.agentTokenHash)
+      .where(sql`${t.agentTokenHash} is not null`),
+  ],
+);
+
+/**
+ * File des commandes destinées à l'agent local de l'appartement.
+ *
+ * LCD (hébergé hors appartement) écrit la commande ; l'agent l'interroge en
+ * sortant, l'exécute sur le LAN (box opérateur, Home Assistant) et poste le
+ * résultat. La réclamation est atomique (`FOR UPDATE SKIP LOCKED`) avec bail,
+ * et la commande expire : une action oubliée n'est jamais rejouée des heures
+ * plus tard. Aucun secret d'administration de box ne transite ici.
+ */
+export const commandesLocales = pgTable(
+  "commandes_locales",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => lcdSites.id, { onDelete: "cascade" }),
+    logementId: uuid("logement_id").references(() => logements.id, {
+      onDelete: "set null",
+    }),
+    /** `wifi_invite_creer`, `wifi_principal_changer`. */
+    type: text("type").notNull(),
+    /** Référence idempotente propre au site (rejouer la même action). */
+    ref: text("ref").notNull(),
+    payload: jsonb("payload").notNull().default({}),
+    /** `en_attente`, `en_cours`, `reussie`, `echec`, `expiree`. */
+    statut: text("statut").notNull().default("en_attente"),
+    /** Identifiant libre de l'agent qui détient le bail. */
+    prisPar: text("pris_par"),
+    verrouilleJusqua: timestamp("verrouille_jusqua", { withTimezone: true }),
+    resultat: jsonb("resultat"),
+    erreur: text("erreur"),
+    tentatives: integer("tentatives").notNull().default(0),
+    expireLe: timestamp("expire_le", { withTimezone: true }).notNull(),
+    /** Date d'application côté LCD ; `NULL` tant que l'effet n'est pas écrit. */
+    appliqueLe: timestamp("applique_le", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+    termineLe: timestamp("termine_le", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("commandes_locales_site_ref_uq").on(t.siteId, t.ref),
+    index("commandes_locales_site_statut_idx").on(
+      t.siteId,
+      t.statut,
+      t.createdAt,
+    ),
+    index("commandes_locales_logement_idx").on(t.logementId, t.createdAt),
+    index("commandes_locales_purge_idx").on(
+      t.siteId,
+      t.type,
+      t.statut,
+      t.termineLe,
+    ),
   ],
 );
 
@@ -4186,6 +4758,55 @@ export const logementUtilisateurs = pgTable(
   (t) => [
     primaryKey({ columns: [t.tenantId, t.userId, t.logementId] }),
     index("logement_utilisateurs_logement_idx").on(t.tenantId, t.logementId),
+  ],
+);
+
+export const partagesRapports = pgTable(
+  "partages_rapports",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    token: text("token").notNull(),
+    debut: date("debut", { mode: "string" }).notNull(),
+    fin: date("fin", { mode: "string" }).notNull(),
+    zoneId: uuid("zone_id").references(() => zonesOperationnelles.id, {
+      onDelete: "set null",
+    }),
+    expireLe: timestamp("expire_le", { withTimezone: true }).notNull(),
+    creePar: text("cree_par"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("partages_rapports_token_uq").on(t.token),
+    index("partages_rapports_tenant_idx").on(t.tenantId, t.createdAt),
+  ],
+);
+
+export const statistiquesSnapshots = pgTable(
+  "statistiques_snapshots",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    kpi: text("kpi").notNull(),
+    valeur: bigint("valeur", { mode: "number" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("statistiques_snapshots_tenant_date_kpi_uq").on(
+      t.tenantId,
+      t.date,
+      t.kpi,
+    ),
+    index("statistiques_snapshots_tenant_date_idx").on(t.tenantId, t.date),
   ],
 );
 

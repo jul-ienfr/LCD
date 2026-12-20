@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, lt } from "drizzle-orm";
 import type {
   CreerQuestionnaireData,
   QuestionnairesRepository,
@@ -85,6 +85,27 @@ export class DrizzleQuestionnairesRepository
           and(
             eq(questionnaires.tenantId, tenantId),
             eq(questionnaires.logementId, logementId),
+          ),
+        )
+        .orderBy(desc(questionnaires.createdAt));
+      return rows.map(versDomaine);
+    });
+  }
+
+  async listerParTenant(
+    tenantId: string,
+    depuis: Date,
+    jusqua: Date,
+  ): Promise<Questionnaire[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(questionnaires)
+        .where(
+          and(
+            eq(questionnaires.tenantId, tenantId),
+            gte(questionnaires.createdAt, depuis),
+            lt(questionnaires.createdAt, jusqua),
           ),
         )
         .orderBy(desc(questionnaires.createdAt));

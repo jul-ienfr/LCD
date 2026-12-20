@@ -111,9 +111,14 @@ if [ "${MIGRER}" -eq 1 ]; then
   "${COMPOSE[@]}" run --rm tools npm run db:migrate
 fi
 
-log "Démarrage web et Caddy"
+log "Démarrage web, worker et Caddy"
 export LCD_VERSION="${COURANT}"
-"${COMPOSE[@]}" up -d web caddy
+# Spec 011 (FR-005) : le worker est déployé en même temps que le web. Son
+# démarrage pose WORKER_ACTIF=true côté web, qui arrête alors ses
+# planificateurs migrés et refuse les crons migrés en HTTP — un seul
+# déclencheur par tâche, jamais deux.
+export WORKER_ACTIF=true
+"${COMPOSE[@]}" up -d worker web caddy
 
 # Jeton de scrape Prometheus (FR-019) : Prometheus n'étend pas les variables
 # d'environnement dans sa configuration, le jeton vit donc dans un fichier

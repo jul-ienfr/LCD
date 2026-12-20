@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { messageFils } from "@/lib/i18n-fils";
 
   let { data, form }: { data: PageData; form: { erreur?: string } | null } = $props();
 
@@ -20,7 +19,7 @@
     <p class="text-sm text-encre-faine">{t.variables}</p>
   </header>
 
-  {#if data.ok}<p class="ui-alerte ui-alerte--succes" role="status">{messageFils(t, data.ok)}</p>{/if}
+  {#if data.okMessage}<p class="ui-alerte ui-alerte--succes" role="status">{data.okMessage}</p>{/if}
   {#if data.erreur}<p class="ui-alerte ui-alerte--danger" role="alert">{data.erreur}</p>{/if}
   {#if form?.erreur}<p class="ui-alerte ui-alerte--danger" role="alert">{form.erreur}</p>{/if}
 

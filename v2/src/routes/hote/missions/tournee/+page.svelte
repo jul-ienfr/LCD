@@ -1,10 +1,11 @@
-<script lang="ts">
-  import type { PageData } from "./$types";
-  import { traductionsTournee } from "@/lib/i18n-tournee";
 
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  import type { PageData } from "./$types";
+  
   let { data }: { data: PageData } = $props();
 
-  const t = $derived(traductionsTournee(data.langue));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -16,7 +17,7 @@
     <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
       {t.titrePage}
     </p>
-    <h1 class="text-3xl font-semibold tracking-tight">{t.titre(data.date)}</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{tf(t.titre, { mois: data.date }, data.langue)}</h1>
     <a class="ui-lien-action" href="/hote/missions">← {t.retour}</a>
   </header>
 
@@ -47,10 +48,10 @@
   {#if data.etapes.length === 0}
     <p class="ui-carte text-encre-douce">{t.aucune}</p>
   {:else}
-    <section class="ui-carte space-y-3" aria-label={t.titre(data.date)}>
+    <section class="ui-carte space-y-3" aria-label={tf(t.titre, { mois: data.date }, data.langue)}>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-encre-douce">
-        <span>{t.fin(data.fin)}</span>
-        <span>{t.totalTrajet(data.trajetTotalMinutes)}</span>
+        <span>{tf(t.fin, { heure: data.fin }, data.langue)}</span>
+        <span>{tf(t.totalTrajet, { minutes: data.trajetTotalMinutes }, data.langue)}</span>
         {#if data.enRetard > 0}
           <span class="ui-badge ui-badge--danger">{t.retard} : {data.enRetard}</span>
         {/if}
@@ -62,7 +63,7 @@
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div class="space-y-1">
                 <p class="text-xs uppercase tracking-wide text-encre-faine">
-                  {t.ordre(etape.ordre)} · {etape.type}
+                  {tf(t.ordre, { n: etape.ordre }, data.langue)} · {etape.type}
                 </p>
                 <p class="font-medium">
                   {etape.logementNom} ({etape.logementCode})
@@ -73,10 +74,10 @@
                 </p>
                 <p class="text-sm text-encre-douce">{etape.prestataire}</p>
               </div>
-              <div class="space-y-1 text-right text-sm">
+              <div class="space-y-1 text-end text-sm">
                 <p><span class="text-encre-faine">{t.arrivee}</span> {etape.arrivee}</p>
                 <p><span class="text-encre-faine">{t.depart}</span> {etape.depart}</p>
-                <p class="text-encre-faine">{t.trajet(etape.trajetMinutes)}</p>
+                <p class="text-encre-faine">{tf(t.trajet, { minutes: etape.trajetMinutes }, data.langue)}</p>
                 {#if etape.enRetard}
                   <p class="ui-badge ui-badge--danger">{t.retard}</p>
                 {/if}

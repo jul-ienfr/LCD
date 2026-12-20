@@ -15,10 +15,12 @@ import {
   type CodeFournisseur,
 } from "@/domain/fournisseur";
 import { BlocageRepositoryMemoire } from "../helpers/blocage-repository-memoire";
+import { CanalRepositoryMemoire } from "../helpers/canal-repository-memoire";
 import { FournisseurRepositoryMemoire } from "../helpers/fournisseur-repository-memoire";
 import { ReservationRepositoryMemoire } from "../helpers/reservation-repository-memoire";
 import { RestrictionSejourRepositoryMemoire } from "../helpers/restriction-sejour-repository-memoire";
 import { TarifRepositoryMemoire } from "../helpers/tarif-repository-memoire";
+import { TarificationRepositoryMemoire } from "../helpers/tarification-repository-memoire";
 import { TenantRepositoryMemoire } from "../helpers/tenant-repository-memoire";
 
 /**
@@ -171,7 +173,13 @@ describe("SynchroniserFournisseur — fournisseurs et capacités", () => {
     });
   }
 
-  function moteur(factory: () => FournisseurCanal) {
+  function moteur(
+    factory: () => FournisseurCanal,
+    options: {
+      canaux?: CanalRepositoryMemoire;
+      tarification?: TarificationRepositoryMemoire;
+    } = {},
+  ) {
     return new SynchroniserFournisseur(
       fournisseurs,
       reservations,
@@ -183,6 +191,8 @@ describe("SynchroniserFournisseur — fournisseurs et capacités", () => {
       undefined,
       undefined,
       tenants,
+      options.canaux,
+      options.tarification,
     );
   }
 
@@ -316,6 +326,23 @@ describe("SynchroniserFournisseur — fournisseurs et capacités", () => {
     expect(resultat.restrictions).toBe(0);
   });
 
+  it("signale les restrictions non poussées quand un plan Channex manque sans capacité d’écriture", async () => {
+    await affecter("channex", { roomType: "room-1" });
+    const channex = new Espion("channex", { ecritureRestrictions: false });
+    await restrictions.enregistrer(TENANT, LOGEMENT, {
+      date: "2027-01-02",
+      sejourMin: 3,
+      sejourMax: null,
+      arriveeAutorisee: null,
+      departAutorisee: null,
+      stopSell: null,
+    });
+    const resultat = await moteur(() => channex).executer(entree());
+    expect(resultat.statut).toBe("partiel");
+    expect(resultat.message).toContain("n’accepte pas les restrictions");
+    expect(resultat.restrictions).toBe(0);
+  });
+
   it("pousse Smoobu en supprimant CTA/CTD et stop-sell, et signale les deux", async () => {
     await affecter("smoobu", { roomType: "123" });
     const smoobu = new Espion("smoobu");
@@ -379,6 +406,101 @@ describe("SynchroniserFournisseur — fournisseurs et capacités", () => {
     );
     const resultat = await avecPlan.executer(entree());
     expect(resultat.tarifs).toBeGreaterThan(0);
+  });
+
+  it("applique gap et plancher quand la tarification est fournie", async () => {
+    await affecter("channex", { roomType: "room-1", ratePlan: "rate-1" });
+    const channex = new Espion("channex");
+    const plan = {
+      id: "plan-1",
+      tenantId: TENANT,
+      logementId: LOGEMENT,
+      nom: "Plan",
+      code: "plan",
+      externalRatePlanId: "rate-plan-1",
+      mode: "independant" as const,
+      ajustementPourcentage: 0,
+      heriteRestrictions: false,
+      priorite: 0,
+      actif: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const canaux = {
+      lister: async () => [
+        {
+          id: "canal-1",
+          cle: "rate-plan-1",
+          externalListingId: null,
+          prixMode: "regle",
+          prixValeur: 1_000,
+          actif: true,
+        },
+      ],
+    };
+    const tarification = {
+      listerReglesGap: async () => [
+        { id: "gap-1", logementId: LOGEMENT, nuitsMax: 1, remiseBp: 1_000, actif: true },
+      ],
+      lirePlancher: async () => 0,
+    };
+    const sync = new SynchroniserFournisseur(
+      fournisseurs,
+      reservations,
+      blocages,
+      tarifs,
+      restrictions,
+      importer,
+      () => channex,
+      undefined,
+      { listerParLogement: async () => [plan] } as never,
+      tenants,
+      canaux as never,
+      tarification as never,
+    );
+    const resultat = await sync.executer(entree());
+    expect(resultat.tarifs).toBeGreaterThan(0);
+  });
+
+  it("refuse plusieurs plans dont un sans rate_plan_id", async () => {
+    await affecter("channex", { roomType: "room-1", ratePlan: "rate-1" });
+    const channex = new Espion("channex");
+    const plan = (id: string, externalRatePlanId: string | null) => ({
+      id,
+      tenantId: TENANT,
+      logementId: LOGEMENT,
+      nom: id,
+      code: id,
+      externalRatePlanId,
+      mode: "independant" as const,
+      ajustementPourcentage: 0,
+      heriteRestrictions: false,
+      priorite: 0,
+      actif: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const avecPlans = new SynchroniserFournisseur(
+      fournisseurs,
+      reservations,
+      blocages,
+      tarifs,
+      restrictions,
+      importer,
+      () => channex,
+      undefined,
+      {
+        listerParLogement: async () => [
+          plan("plan-1", "rate-plan-1"),
+          plan("plan-2", null),
+        ],
+      } as never,
+      tenants,
+    );
+    const resultat = await avecPlans.executer(entree());
+    expect(resultat.statut).toBe("configuration_incomplete");
+    expect(resultat.message).toContain("rate_plan_id");
+    expect(resultat.tarifs).toBe(0);
   });
 
   it("détecte un écart tarifaire distant et ne pousse que la différence", async () => {
@@ -688,5 +810,37 @@ describe("SynchroniserFournisseur — fournisseurs et capacités", () => {
     const resultat = await moteur(() => smoobu).executer(entree());
     expect(resultat.message).toContain("CTA/CTD");
     expect(resultat.message).not.toContain("stop-sell");
+  });
+
+  it("applique la règle de prix du canal mappé au rate plan", async () => {
+    await affecter("beds24", { ratePlan: "rp-airbnb" });
+    const canaux = new CanalRepositoryMemoire();
+    await canaux.creer({
+      tenantId: TENANT,
+      logementId: LOGEMENT,
+      code: "airbnb",
+      libelle: "Airbnb",
+      cle: "airbnb:rp-airbnb",
+      externalListingId: "rp-airbnb",
+      actif: true,
+      exportActif: true,
+      bufferJours: 0,
+      prixMode: "regle",
+      prixValeur: 1_000,
+      notes: null,
+      flux: null,
+    });
+    const espion = new Espion("beds24");
+    const resultat = await moteur(() => espion, { canaux }).executer(
+      entree(),
+    );
+    expect(resultat.statut).toBe("ok");
+    const pousses = espion.tarifs.at(-1) ?? [];
+    expect(
+      pousses.find((tarif) => tarif.date === "2027-01-01")?.prixCentimes,
+    ).toBe(11_000);
+    expect(
+      pousses.find((tarif) => tarif.date === "2027-01-02")?.prixCentimes,
+    ).toBe(13_200);
   });
 });

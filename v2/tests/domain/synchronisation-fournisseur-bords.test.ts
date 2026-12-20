@@ -141,3 +141,24 @@ describe("construireRestrictionsAri — bords", () => {
     });
   });
 });
+
+describe("construireRestrictionsAri — restriction vide", () => {
+  it("ignore une ligne sans aucune contrainte", () => {
+    const restrictions = construireRestrictionsAri({
+      debut: "2027-01-01",
+      fin: "2027-01-05",
+      externalPropertyId: "prop-1",
+      restrictions: [
+        {
+          date: "2027-01-03",
+          sejourMin: null,
+          sejourMax: null,
+          arriveeAutorisee: null,
+          departAutorisee: null,
+          stopSell: null,
+        },
+      ],
+    });
+    expect(restrictions).toEqual([]);
+  });
+});

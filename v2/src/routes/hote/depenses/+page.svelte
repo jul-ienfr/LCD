@@ -1,12 +1,11 @@
 <script lang="ts">
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
-  import type { PageData } from "./$types";
+    import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
   const t = $derived(data.t);
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const tNav = $derived(data.tNav);
   const erreur = $derived(data.erreur);
 </script>
 

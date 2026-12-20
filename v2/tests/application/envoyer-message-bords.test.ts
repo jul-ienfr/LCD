@@ -4,6 +4,7 @@ import {
   destinataireDuCanal,
   EnvoyerMessageFil,
 } from "@/application/use-cases/envoyer-message";
+import type { MessagesCanalRepositoryPort } from "@/application/ports/messages-canal-repository";
 import { FilsVoyageurRepositoryMemoire } from "../helpers/fils-voyageur-repository-memoire";
 
 /**
@@ -344,5 +345,112 @@ describe("Envoi d'un brouillon — mise à jour impossible", () => {
     });
     expect(resultat.message.id).toBe(brouillon.id);
     expect(resultat.dejaEnvoye).toBe(false);
+  });
+});
+
+describe("fenêtre WhatsApp de 24 h", () => {
+  const MAINTENANT = new Date("2026-12-10T12:00:00Z");
+
+  function depotCanal(dernier: Date | null) {
+    return {
+      async dernierEntrantLe() {
+        return dernier;
+      },
+    } as unknown as MessagesCanalRepositoryPort;
+  }
+
+  async function preparer(dernier: Date | null) {
+    const depot = new FilsVoyageurRepositoryMemoire();
+    const fil = await ouvrirFil(depot, { email: EMAIL, telephone: TEL });
+    const canal = canalFaux();
+    return {
+      fil,
+      canal,
+      envoyer: new EnvoyerMessageFil(
+        depot,
+        canal,
+        depotCanal(dernier),
+        () => MAINTENANT,
+      ),
+    };
+  }
+
+  it("accepte le texte libre dans la fenêtre", async () => {
+    const { fil, canal, envoyer } = await preparer(
+      new Date(MAINTENANT.getTime() - 60 * 60 * 1000),
+    );
+    await envoyer.executer({
+      tenantId: TENANT,
+      filId: fil.id,
+      ref: "WA-1",
+      canal: "whatsapp",
+      contenu: "Bonjour Camille, la clé est dans la boîte.",
+    });
+    expect(canal.appels).toHaveLength(1);
+  });
+
+  it("refuse le texte libre hors fenêtre sans modèle", async () => {
+    const { fil, envoyer } = await preparer(
+      new Date(MAINTENANT.getTime() - 48 * 60 * 60 * 1000),
+    );
+    await expect(
+      envoyer.executer({
+        tenantId: TENANT,
+        filId: fil.id,
+        ref: "WA-2",
+        canal: "whatsapp",
+        contenu: "Bonjour Camille, la clé est dans la boîte.",
+      }),
+    ).rejects.toMatchObject({ code: "MODELE_REQUIS" });
+  });
+
+  it("accepte un modèle hors fenêtre", async () => {
+    const { fil, canal, envoyer } = await preparer(
+      new Date(MAINTENANT.getTime() - 48 * 60 * 60 * 1000),
+    );
+    await envoyer.executer({
+      tenantId: TENANT,
+      filId: fil.id,
+      ref: "WA-3",
+      canal: "whatsapp",
+      contenu: "Bonjour Camille, la clé est dans la boîte.",
+      modele: { nom: "reponse_hote", langue: "fr", parametres: ["Camille"] },
+    });
+    expect(canal.appels[0]).toEqual(
+      expect.objectContaining({
+        modele: { nom: "reponse_hote", langue: "fr", parametres: ["Camille"] },
+      }),
+    );
+  });
+
+  it("ne consulte pas la fenêtre pour les autres canaux", async () => {
+    const { fil, canal, envoyer } = await preparer(null);
+    await envoyer.executer({
+      tenantId: TENANT,
+      filId: fil.id,
+      ref: "MAIL-1",
+      canal: "email",
+      contenu: "Bonjour Camille, voici les informations d'arrivée.",
+    });
+    expect(canal.appels).toHaveLength(1);
+  });
+
+  it("utilise l'horloge système quand elle n'est pas injectée", async () => {
+    const depot = new FilsVoyageurRepositoryMemoire();
+    const fil = await ouvrirFil(depot, { email: EMAIL, telephone: TEL });
+    const canal = canalFaux();
+    const envoyer = new EnvoyerMessageFil(
+      depot,
+      canal,
+      depotCanal(new Date()),
+    );
+    await envoyer.executer({
+      tenantId: TENANT,
+      filId: fil.id,
+      ref: "WA-4",
+      canal: "whatsapp",
+      contenu: "Bonjour Camille, la clé est dans la boîte.",
+    });
+    expect(canal.appels).toHaveLength(1);
   });
 });

@@ -1,7 +1,8 @@
-import { and, count, desc, eq, gte, ilike, like, lt, or } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, like, lt, or, sql } from "drizzle-orm";
 import type {
   AuditCriteres,
   AuditEntry,
+  AuditFamille,
   AuditFiltre,
   AuditRepository,
 } from "@/application/ports/audit-repository";
@@ -78,6 +79,26 @@ export class DrizzleAuditRepository implements AuditRepository {
         .from(auditLogs)
         .where(conditions(tenantId, criteres));
       return Number(row?.nombre ?? 0);
+    });
+  }
+
+  async compterParFamille(
+    tenantId: string,
+    depuis: Date,
+    avant: Date,
+  ): Promise<AuditFamille[]> {
+    return withTenant(tenantId, async (tx) => {
+      const famille = sql<string>`split_part(${auditLogs.action}, '.', 1)`;
+      const rows = await tx
+        .select({ famille, nombre: count() })
+        .from(auditLogs)
+        .where(conditions(tenantId, { depuis, avant }))
+        .groupBy(famille)
+        .orderBy(desc(count()));
+      return rows.map((row) => ({
+        famille: row.famille,
+        nombre: Number(row.nombre),
+      }));
     });
   }
 

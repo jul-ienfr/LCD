@@ -12,8 +12,10 @@
    * `ui-puce-active` (contraste `--accent-fonce` sur `--accent-douce`, cible
    * 44 px) ; l'étape inactive n'est pas cliquable et reste neutre, sans
    * affordance de survol trompeuse.
+   *
+   * Les libellés viennent du catalogue invité (section `composants`), résolu
+   * côté serveur et passés par la page : aucune table de langues ici (spec 010).
    */
-  import type { LanguePublique } from "@/domain/page-publique";
 
   interface EtapeIndicateur {
     /** Identifiant stable, comparé à `active`. */
@@ -25,32 +27,22 @@
   let {
     etapes,
     active,
-    langue = "fr",
     libelle,
+    enCours,
   }: {
     etapes: EtapeIndicateur[];
     /** `id` de l'étape en cours ; aucune si l'identifiant est inconnu. */
     active: string;
-    langue?: LanguePublique;
-    /** Nom accessible de la liste ; par défaut, traduction de `langue`. */
-    libelle?: string;
+    /** Nom accessible de la liste (catalogue `composants`). */
+    libelle: string;
+    /** Annonce de l'étape en cours (catalogue `composants`). */
+    enCours: string;
   } = $props();
-
-  const LIBELLES: Record<LanguePublique, { nom: string; enCours: string }> = {
-    fr: { nom: "Étapes du parcours", enCours: "étape en cours" },
-    en: { nom: "Progress steps", enCours: "current step" },
-    es: { nom: "Etapas del proceso", enCours: "etapa actual" },
-    it: { nom: "Fasi del percorso", enCours: "fase attuale" },
-    de: { nom: "Schritte", enCours: "aktueller Schritt" },
-    nl: { nom: "Stappen", enCours: "huidige stap" },
-  };
-
-  const mots = $derived(LIBELLES[langue]);
 </script>
 
 <ol
   class="flex flex-wrap items-center gap-2"
-  aria-label={libelle ?? mots.nom}
+  aria-label={libelle}
   data-indicateur-etapes
 >
   {#each etapes as etape, index (etape.id)}
@@ -69,7 +61,7 @@
       >
       <span>{etape.libelle}</span>
       {#if etape.id === active}
-        <span class="sr-only">— {mots.enCours}</span>
+        <span class="sr-only">— {enCours}</span>
       {/if}
     </li>
   {/each}

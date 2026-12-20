@@ -1,8 +1,8 @@
 # Tâches 006 — Autonomie d'exploitation, fiabilité et finitions produit
 
 **Statut** : ACTIF — formalisé le 2026-05-15 depuis `spec.md` (aucun `plan.md`/`tasks.md` n'existait avant cette date).
-**Preuve de référence** : `npx vitest run` = 354 fichiers, 2478 réussis / 15 échoués / 5 ignorés. Les 15 échecs sont tous dans le rollout néerlandais en cours (surfaces publiques) et sont hors périmètre 006.
-**Lot ciblé exécuté** : 14 fichiers / **154 tests verts** sur les FR d'exploitation (commande exacte plus bas).
+**Preuve de référence** (2026-12-19) : `npm test` = 686 fichiers, 4 807 réussis / 5 ignorés / 0 échec ; `npm run test:coverage` = 100 % sur domaine + application (`.artifacts/coverage-20261219-2215.log`). Les anciens échecs du rollout néerlandais sont résorbés par les catalogues staff complets 18/18 (`npm run i18n:etat` 5 293/5 293).
+**Lot ciblé exécuté** : 14 fichiers / **154 tests verts** sur les FR d'exploitation (commande exacte plus bas) ; compléments du 19/12 : `anti-doublon`, `preferences`, `langue-requete`, `i18n`, `langue` (5 fichiers / 59 tests), e2e `espaces` + `health` (4 passés) sur build de production et couverture 100 %.
 
 ## Règle de preuve
 
@@ -29,8 +29,8 @@ Une tâche est `[x]` seulement si une commande a produit un résultat daté. `[~
 - [x] **T015 / FR-015** Rétention bornée, 10 familles — `src/lib/server/retention.ts` ✅
 - [x] **T016 / FR-016** Journaux applicatifs dans `/supervision/journaux` — ✅
 - [x] **T017 / FR-017** Mode maintenance global 503, sans redéploiement — `tests/domain/maintenance.test.ts` ✅
-- [~] **T018 / FR-018** Création d'espace complet depuis la supervision — code et e2e `espaces.spec.ts` présents (annoncés verts dans `etat-reel.md`), **non rejoué dans ce lot**
-- [~] **T019 / FR-019** Métriques scrapées — `src/lib/server/metriques-exploitation.ts` + Prometheus ; preuve de scrape réel non rejouée ici
+- [x] **T018 / FR-018** Création d'espace complet depuis la supervision — preuve 2026-12-19 (22:12) : e2e `e2e/espaces.spec.ts` « un espace complet se crée depuis la supervision, sans SSH » vert sur les projets `js` et `sans-js` (2/2) sur le build de production `build-e2e-20261219e` ; même run que `e2e/health.spec.ts` : 4 passés, 0 échec, 25,6 s, exit 0 (`.artifacts/e2e-espaces-health-20261219-2215.log`).
+- [x] **T019 / FR-019** Métriques scrapées — preuve 2026-12-19 : endpoint `src/routes/api/metrics/+server.ts` et compteurs `src/lib/server/metriques-exploitation.ts` couverts par `tests/lib/server/metriques-exploitation.test.ts` (recomptage par statut, fenêtre 24 h, sérialisation Prometheus, erreur) ; scrape réel sur build de production via `e2e/health.spec.ts` : GET `/api/metrics` 200, corps contenant `lcd_up 1`, `lcd_ready 1`, `lcd_db_latency_ms`, vert js et sans-js, exit 0 (`.artifacts/e2e-espaces-health-20261219-2215.log`).
 
 ## US2 — Fiabilité et performance (P1)
 
@@ -44,7 +44,7 @@ Une tâche est `[x]` seulement si une commande a produit un résultat daté. `[~
 - [x] **T027 / FR-027** N+1 corrigés — ✅
 - [x] **T028 / FR-028** Cache HTTP public sans fuite de session — `tests/lib/server/cache-http.test.ts` ✅
 - [x] **T029 / FR-029** Aucun 500 API en HTML — `src/lib/server/api-erreurs.ts` ✅
-- [~] **T030 / FR-030** Couverture et e2e quotidiens — seuils dans `vitest.config.mts`, workflow `v2-recette-quotidienne.yml` ; run de couverture non rejoué ici
+- [x] **T030 / FR-030** Couverture et e2e quotidiens — preuve 2026-12-19 : seuils 100 % (lignes, fonctions, instructions, branches) sur `src/domain/**` et `src/application/**` dans `vitest.config.mts` ; `npm run test:coverage` vert : 686 fichiers / 4 807 passés / 5 ignorés, Statements 10 495/10 495, Branches 8 761/8 761, Functions 2 180/2 180, Lines 9 710/9 710 (100 %), exit 0 (`.artifacts/coverage-20261219-2215.log`) ; workflow `v2-recette-quotidienne.yml` : cron `0 4 * * *` + `workflow_dispatch`, rejeu complet migrations/seeds/build + e2e. Complément 2026-12-20 : job `web` de `v2-ci` réparé (étape `npm run db:migrate` avant `test:coverage`, garde-fou dans `tests/ci/workflows.test.ts` ; `portes-repository` s'ignore sur base non migrée) — 3 fichiers / 49 tests verts, séquence CI rejouée sur base neuve jetable (152 migrations, 10/10) et base vide (10/10 sans échec) ; reste à commit/pousser (arbre de travail, HEAD `f54b58c`). Revalidation complète 2026-12-20 après correctif CI : `npm run check` 0/0, `npm run build` vert, `npm run test:coverage` exit 0, 689 fichiers / 4 840 passés / 5 ignorés, couverture 100 % (`.artifacts/ci-correctif-20261220-{check,build,coverage}.log`).
 
 ## US3 — Boucle de preuve terrain (P2)
 
@@ -60,13 +60,13 @@ Une tâche est `[x]` seulement si une commande a produit un résultat daté. `[~
 
 - [x] **T038 / FR-038** Retour d'action sur `/presta`, traduit, layout dédié — ✅
 - [x] **T039 / FR-039** Confirmation destructive en deux étapes — `tests/lib/server/confirmation.test.ts` ✅
-- [~] **T040 / FR-040** Anti-doublon — code livré et correctif auth du 2026-12-01 en place ; le test `anti-doublon` échoue actuellement sur le rollout NL (libellés d'attente), **hors périmètre de ce lot**
+- [x] **T040 / FR-040** Anti-doublon — preuve 2026-12-19 : `tests/ergonomie/anti-doublon.test.ts` vert (avec `preferences`, `langue-requete`, `i18n`, `langue` : 5 fichiers / 59 tests, exit 0) ; l'échec sur le rollout NL est résorbé par les catalogues staff complets 18/18 (`npm run i18n:etat` 5 293/5 293).
 - [x] **T041 / FR-041** Saisie conservée après erreur — ✅
 - [x] **T042 / FR-042** Notification in-app du résultat — ✅
-- [~] **T043 / FR-043** Préférences et notifications paginées — code livré ; test `preferences` impacté par le rollout NL
+- [x] **T043 / FR-043** Préférences et notifications paginées — preuve 2026-12-19 : `tests/ergonomie/preferences.test.ts` vert dans le run ciblé 5 fichiers / 59 tests, exit 0 ; plus d'impact résiduel du rollout NL (catalogues staff complets 18/18).
 - [x] **T044 / FR-044** Statuts traduits, rôles ARIA, zones défilantes focusables — ✅
 - [x] **T045 / FR-045** Hors-ligne staff terrain — ✅
-- [~] **T046 / FR-046** `?lang=` respecté — implémenté ; tests i18n en cours de bascule NL
+- [x] **T046 / FR-046** `?lang=` respecté — preuve 2026-12-19 : `tests/ergonomie/langue-requete.test.ts`, `tests/domain/langue.test.ts` et `tests/domain/i18n.test.ts` verts (run ciblé 5 fichiers / 59 tests, exit 0) ; résolution `?lang=` → cookie → `Accept-Language` → `fr` dans `src/lib/i18n/resoudre.ts`, couverte par `tests/lib/i18n-moteur.test.ts` ; suite complète 686 fichiers / 4 807 passés et couverture 100 % le 19/12 à 22:12.
 - [x] **T047 / FR-047** Écarts 004 soldés ou acceptés — `ecarts-004.md` + `tests/ergonomie/ecarts-004.test.ts` ✅
 
 ## US5 — Modules métier (P3)

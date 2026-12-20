@@ -4,13 +4,17 @@ import { cronSecretValide } from "@/lib/cron-secret";
 import { env } from "@/lib/env";
 import { logErreur } from "@/lib/logger";
 import type { RequestHandler } from "./$types";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
-export const GET: RequestHandler = async ({ request }) => {
+export const GET: RequestHandler = async ({ request, url, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   if (!env.CRON_SECRET) {
-    return json({ ok: false, erreur: "CRON_SECRET non configuré." }, { status: 503 });
+    return json({ ok: false, erreur: tApi.cronSecretNonConfigure }, { status: 503 });
   }
   if (!cronSecretValide(request.headers.get("authorization"), env.CRON_SECRET)) {
-    return json({ ok: false, erreur: "Non autorisé." }, { status: 401 });
+    return json({ ok: false, erreur: tApi.nonAutorise }, { status: 401 });
   }
 
   try {
@@ -25,6 +29,6 @@ export const GET: RequestHandler = async ({ request }) => {
     });
   } catch (error) {
     logErreur("ics.sante", error);
-    return json({ ok: false, erreur: "Santé ICS indisponible." }, { status: 500 });
+    return json({ ok: false, erreur: tApi.santeIcsIndisponible }, { status: 500 });
   }
 };

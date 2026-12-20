@@ -18,8 +18,12 @@ import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
 import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
-export const GET: RequestHandler = async ({ locals, url }) => {
+export const GET: RequestHandler = async ({ locals, url, request, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   const session = locals.session;
   const refus = verifierAccesApi(session, ["admin", "hote", "comptable"]);
   if (refus) return refus;
@@ -30,7 +34,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   const premier = jours[0];
   const dernier = jours[jours.length - 1];
   if (!premier || !dernier) {
-    return new Response("Mois invalide", { status: 400 });
+    return new Response(tApi.moisInvalide, { status: 400 });
   }
 
   const tenantId = tenantIdDeSession(session!);
@@ -58,6 +62,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
       datePaiement: paiement.datePaiement,
       montantCentimes: paiement.montantCentimes,
       mode: paiement.mode,
+      type: paiement.type,
       libelle: paiement.reference ?? null,
     })),
   });

@@ -1,11 +1,13 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import Kpi from "@/lib/components/ui/kpi.svelte";
-  import { traductionsIntervenants } from "@/lib/i18n-intervenants";
+  
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
 
-  const t = $derived(traductionsIntervenants(data.langue));
+  const t = $derived(data.t);
 
   /** Note de composante : barre + valeur, ou « non mesurable ». */
   const teinte = (valeur: number | null) =>
@@ -23,7 +25,7 @@
     </p>
     <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
     <p class="text-encre-douce">{t.description}</p>
-    <p class="text-sm text-encre-faine">{t.resume(data.lignes.length)}</p>
+    <p class="text-sm text-encre-faine">{tf(t.resume, { intervenants: data.lignes.length }, data.langue)}</p>
   </header>
 
   <section class="ui-carte space-y-4">
@@ -48,7 +50,7 @@
       <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.raccourcis.douzeMois}>
         {t.douzeMois}
       </a>
-      <a class="ui-lien-action ml-auto inline-flex min-h-11 items-center text-sm" href="/hote/missions">
+      <a class="ui-lien-action ms-auto inline-flex min-h-11 items-center text-sm" href="/hote/missions">
         {t.espaceMissions}
       </a>
     </form>
@@ -87,7 +89,7 @@
           <thead>
             <tr>
               <th>{t.colIntervenant}</th>
-              <th class="text-right">{t.colScore}</th>
+              <th class="text-end">{t.colScore}</th>
               <th>{t.colQualite}</th>
               <th>{t.colPonctualite}</th>
               <th>{t.colRegularite}</th>
@@ -104,7 +106,7 @@
                   {/if}
                   <p class="text-xs text-encre-faine">{ligne.interventionsDetail}</p>
                 </td>
-                <td class="text-right">
+                <td class="text-end">
                   <span class="text-lg font-semibold {teinte(ligne.score)}">
                     {ligne.scoreLibelle ?? t.nonMesurable}
                   </span>
@@ -289,7 +291,7 @@
     <h2 class="text-lg font-semibold">{t.aideTitre}</h2>
     <p class="text-sm text-encre-douce">{t.aide}</p>
     <p class="text-sm text-encre-faine">
-      {t.tolerances(data.tolerances.ponctualite, data.tolerances.ecart)}
+      {tf(t.tolerances, { ponctualite: data.tolerances.ponctualite, ecart: data.tolerances.ecart }, data.langue)}
     </p>
   </section>
 </main>

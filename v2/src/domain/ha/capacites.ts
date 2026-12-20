@@ -144,6 +144,15 @@ export function validerCapacite(
       `Type de valeur inconnu pour « ${cle} » : ${definition.type}.`,
     );
   }
+  if (
+    definition.niveau !== undefined &&
+    !(NIVEAUX as readonly string[]).includes(definition.niveau)
+  ) {
+    throw new ErreurMetier(
+      "CAPACITE_INVALIDE",
+      `Niveau inconnu pour « ${cle} » : ${definition.niveau}.`,
+    );
+  }
   if (definition.type === "choix") {
     if (!Array.isArray(definition.choix)) {
       throw new ErreurMetier(

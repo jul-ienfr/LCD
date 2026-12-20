@@ -7,7 +7,6 @@ import { exigerGestionLogement, filtrerParPerimetre } from "@/domain/perimetre";
 import {
   avancementMenage,
   avancementPieces,
-  LIBELLES_STATUT_MENAGE,
   piecesDepuisTaches,
   statistiquesMenage,
 } from "@/domain/menage";
@@ -23,8 +22,14 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsMenage } from "@/lib/i18n-menage";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsMenage(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const logements = filtrerParPerimetre(
@@ -34,10 +39,9 @@ export const load: PageServerLoad = async (event) => {
   const logement =
     logements.find((entree) => entree.id === event.url.searchParams.get("logement")) ??
     logements[0];
-  const langue = langueRequete(event);
 
   if (!logement) {
-    return {
+    return { t, tNav,
       langue,
       vide: true,
       logements: [],
@@ -76,8 +80,9 @@ export const load: PageServerLoad = async (event) => {
   const sejourChoisi = sejours.find(
     (reservation) => reservation.id === event.url.searchParams.get("reservation"),
   );
+  const statuts = { planifie: t.statutPlanifie, fait: t.statutFait };
 
-  return {
+  return { t, tNav,
     langue,
     vide: false,
     logements: logements.map((entree) => ({ id: entree.id, nom: entree.nom })),
@@ -100,10 +105,10 @@ export const load: PageServerLoad = async (event) => {
       return {
         id: menage.id,
         date: menage.date,
-        sejour: menage.reservationId ? "Séjour lié" : "Sans séjour",
+        sejour: menage.reservationId ? t.sejourLie : t.sansSejour,
         avancement: `${avancement.faites} / ${avancement.total}`,
         pieces: `${parPiece.pieces.filter((piece) => piece.complete).length} / ${parPiece.pieces.length}`,
-        statut: LIBELLES_STATUT_MENAGE[menage.statut],
+        statut: statuts[menage.statut] ?? menage.statut,
         notes: menage.notes || "—",
         score: menage.score === null ? "—" : `${menage.score} / 5`,
         cout: menage.coutCentimes === null ? "—" : formaterEuros(menage.coutCentimes),
@@ -124,6 +129,7 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
   planifier: async (event) => {
+    const t = traductionsMenage(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -166,7 +172,7 @@ export const actions = {
         return fail(400, { ok: false, message: error.message });
       }
       logErreur("menage.planifier", error, { tenantId });
-      return fail(500, { ok: false, message: "Erreur inattendue. Réessayez." });
+      return fail(500, { ok: false, message: t.erreurInattendue });
     }
   },
 } satisfies Actions;

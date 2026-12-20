@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type {
   AnnoncesConformiteRepository,
   EnregistrerConformiteData,
@@ -46,6 +46,17 @@ export class DrizzleAnnoncesConformiteRepository
         )
         .limit(1);
       return row ? versDomaine(row) : null;
+    });
+  }
+
+  async listerParTenant(tenantId: string): Promise<ConformiteAnnonce[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(annoncesConformite)
+        .where(eq(annoncesConformite.tenantId, tenantId))
+        .orderBy(desc(annoncesConformite.updatedAt));
+      return rows.map(versDomaine);
     });
   }
 

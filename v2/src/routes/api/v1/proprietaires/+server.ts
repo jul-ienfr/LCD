@@ -1,10 +1,12 @@
 ﻿import { DrizzleLogementProprietaireRepository } from "@/infrastructure/db/repositories/logement-proprietaire-repository";
 import { DrizzleUserRepository } from "@/infrastructure/db/repositories/user-repository";
 import { authentifierApi } from "@/lib/server/api-auth";
+import { langueRequeteApi } from "@/lib/server/langue";
 import { erreurInterne, reponseListe } from "@/lib/server/api-v1";
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = async ({ request, url, locals }) => {
+export const GET: RequestHandler = async ({ request, url, locals, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
   const auth = await authentifierApi({ request, url, locals }, "proprietaires:lire");
   if (!auth.ok) return auth.reponse;
 
@@ -38,7 +40,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
       auth.headers,
     );
   } catch (erreur) {
-    return erreurInterne(auth.requestId, auth.headers, erreur);
+    return erreurInterne(auth.requestId, auth.headers, erreur, langue);
   }
 };
 

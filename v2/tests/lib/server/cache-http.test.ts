@@ -131,14 +131,14 @@ describe("cache des pages SSR publiques (FR-028)", () => {
     expect(cachePublic("public, max-age=60")).toBe(true);
   });
 
-  it("les hooks appliquent la politique et posent Vary: Cookie", () => {
+  it("les hooks appliquent la politique et posent Vary: Accept-Language, Cookie", () => {
     const hooks = readFileSync(
       new URL("../../../src/hooks.server.ts", import.meta.url),
       "utf-8",
     );
     expect(hooks).toContain("enteteCacheHtml({");
     expect(hooks).toContain('entetes.set("Cache-Control", cacheControl)');
-    expect(hooks).toContain('entetes.set("Vary", "Cookie")');
+    expect(hooks).toContain('entetes.set("Vary", "Accept-Language, Cookie")');
     expect(hooks).toContain("event.locals.session");
   });
 });

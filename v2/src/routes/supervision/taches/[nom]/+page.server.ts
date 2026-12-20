@@ -7,6 +7,9 @@
  * (`sauvegarde`, `restauration-controle`), qui journalisent par
  * `/api/cron/journaliser-tache`.
  */
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsTache } from "@/lib/i18n-staff";
 import { error } from "@sveltejs/kit";
 import { historiqueTache, santeDesTaches } from "@/lib/server/journal-execution";
 import { tacheParNom } from "@/lib/server/registre-taches";
@@ -15,9 +18,11 @@ import { logErreur } from "@/lib/logger";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsTache(langue);
   requireSuperAdmin(event);
   const tache = tacheParNom(event.params.nom);
-  if (!tache) error(404, "Tâche inconnue");
+  if (!tache) error(404, t.tacheInconnue);
 
   let executions: Awaited<ReturnType<typeof historiqueTache>> = [];
   let indisponible = false;
@@ -33,6 +38,9 @@ export const load: PageServerLoad = async (event) => {
   );
 
   return {
+    langue,
+    tNav: traductionsNavigation(langue),
+    t,
     tache: {
       nom: tache.nom,
       libelle: tache.libelle,

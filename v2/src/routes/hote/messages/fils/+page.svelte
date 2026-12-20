@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { formaterAvecOptions } from "@/lib/i18n/formater";
   import type { ActionData, PageData } from "./$types";
   import { LIBELLES_CANAL_FIL } from "@/domain/fil-voyageur";
-  import { messageFils } from "@/lib/i18n-fils";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -12,7 +12,7 @@
   function dateCourte(valeur: Date | string | null): string {
     if (!valeur) return "—";
     const date = valeur instanceof Date ? valeur : new Date(valeur);
-    return date.toLocaleString("fr-FR", {
+    return formaterAvecOptions(date, data.langue, {
       day: "2-digit",
       month: "2-digit",
       year: "2-digit",
@@ -38,7 +38,7 @@
     </nav>
   </header>
 
-  {#if data.ok}<p class="ui-alerte ui-alerte--succes" role="status">{messageFils(t, data.ok)}</p>{/if}
+  {#if data.okMessage}<p class="ui-alerte ui-alerte--succes" role="status">{data.okMessage}</p>{/if}
   {#if erreur}<p class="ui-alerte ui-alerte--danger" role="alert">{erreur}</p>{/if}
 
   <form class="ui-carte grid gap-3 sm:grid-cols-4" method="GET">
@@ -87,6 +87,7 @@
               <p class="text-lg font-semibold">
                 {ligne.voyageurNom}
                 {#if ligne.nonLus > 0}<span class="ui-etiquette border-accent bg-accent-douce text-accent">{ligne.nonLus} {t.nonLus}</span>{/if}
+                {#if ligne.enRetard}<span class="ui-etiquette border-danger text-danger">{t.reponseAttendue}</span>{/if}
                 {#if ligne.brouillons > 0}<span class="ui-etiquette-ui">{ligne.brouillons} {t.brouillon}</span>{/if}
               </p>
               <p class="text-sm text-encre-faine">

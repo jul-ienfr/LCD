@@ -87,8 +87,8 @@ services et noms d'interfaces varient selon le modèle. L'adapter :
 
 ### SFR
 
-Deux variantes de firmware, détectées automatiquement (`variante: "auto"`,
-défaut) ou forcées (`"neufbox"` / `"nb6vac"`) :
+Trois variantes de firmware, détectées automatiquement (`variante: "auto"`,
+défaut) ou forcées (`"neufbox"` / `"nb6vac"` / `"fgw"`) :
 
 1. **neufbox** (NB4/NB6 ADSL et une partie des NB6VAC) : API XML
    `/api/1.0/`, `auth.getToken` puis `guest.setSsid`, `guest.setWpakey`,
@@ -100,12 +100,27 @@ défaut) ou forcées (`"neufbox"` / `"nb6vac"`) :
    soumission de `/wifi/config` (`form_access_point_config`, champs `guest_*`)
    et `/wifi/security` (`form_wlan_guest_encryption`, `wlan_guest_wpakey`).
    Référence : [sfr-box-toolkit](https://github.com/Charles-HL/sfr-box-toolkit).
+3. **fgw** (SFR Box 8 Fibre GR140IG, interface Angular « Fiber Gateway ») :
+   login Digest `HMAC-SHA256` sur nonce (`ss-json/fgw.nonce.json`, puis
+   `index.html` avec `Authorization: Digest …` et récupération de
+   `X-XSRF-TOKEN`), lecture et écriture JSON
+   `fwmngt.cmd?request=wifi-settings`. Seul le
+   `2_4ghz.guestNetwork` est modifié (`enable`, `ssid`, `password`,
+   WPA2-PSK/AES) ; les autres bandes et le réseau principal sont renvoyés
+   tels quels. Référence : [Reykjavictor/sfr-box-8-fibre-gr140ig-writeup](https://github.com/Reykjavictor/sfr-box-8-fibre-gr140ig-writeup).
 
 Renseigner `baseUrl` (IP de la box), `adminUser`, `adminPassword`,
-`ssidInvite`. En mode `auto`, l'API neufbox est essayée d'abord ; si la box
-répond du HTML ou refuse, l'adapter bascule sur les formulaires. Si un
-firmware change encore les identifiants de formulaire, l'adapter se déclare
-indisponible et la clé manuelle est conservée.
+`ssidInvite`. En mode `auto`, la sonde FGW (nonce public, sans mot de passe)
+passe d'abord ; si elle ne répond pas, l'API neufbox est essayée, puis les
+formulaires NB6VAC. La sonde FGW ne consomme aucune tentative de connexion.
+
+Deux garde-fous FGW :
+
+- un mot de passe refusé n'est **pas rejoué** : la box bloque les tentatives
+  pendant 10 minutes, l'adapter mémorise l'échec et attend ;
+- le changement du **réseau principal** est désactivé par défaut. Il ne
+  s'active que par `autoriserReseauPrincipal: true`, en connaissance du risque
+  de coupure (l'uplink du routeur peut être le Wi-Fi de la box).
 
 ### Bbox (Bouygues Telecom)
 
@@ -180,6 +195,80 @@ clé et de ne pas recréer une clé encore valable.
   avec `ssid` et `wpaKey` ; seules les bandes qui répondent en lecture sont
   écrites.
 
+## Hébergement hors appartement (contrainte structurante)
+
+LCD hébergé hors de l'appartement **ne peut pas** joindre `192.168.1.1`,
+`mafreebox.freebox.fr` ni le Home Assistant local. Les adapters Wi‑Fi et
+`creerPortHa()` supposent aujourd'hui un appel direct au LAN : ils ne
+fonctionnent qu'en développement ou sur un serveur présent dans l'appartement.
+
+Le sens doit donc être inversé : **c'est la box qui sort**, jamais LCD qui
+entre.
+
+- Un agent local (add‑on/container sur le Home Assistant de l'appartement, ou
+  petit service sur la box) ouvre une connexion sortante vers LCD.
+- LCD décide et met la commande en file (`wifi_invite_creer`,
+  `wifi_principal_changer`, `ha_lire`, `ha_commander`) ; l'agent la réclame,
+  exécute en LAN, puis renvoie le résultat. LCD applique la clé au guide.
+- Les commandes Home Assistant suivent la même file, avec une validité de
+  60 s pour qu'une ouverture de porte ne parte jamais en retard.
+- Aucun port entrant n'est ouvert dans l'appartement ; compatible CGNAT.
+- Authentification par **jeton propre au site** (`lcd_agent_…`, seule
+  l'empreinte SHA‑256 est stockée), révocable depuis `/hote/portes`.
+- Deux chemins réseau au choix par site (`agent_transport`) : **HTTPS public**
+  en sortie, ou **tunnel WireGuard** (box → LCD). Le même protocole sert les
+  deux ; seule l'URL de base change.
+- Idempotence par `ref` + bail d'exécution (`FOR UPDATE SKIP LOCKED`), et
+  expiration à une heure : une commande oubliée n'est jamais rejouée.
+
+Mise en œuvre, protocole et déploiement : `docs/agent-local.md`. Tant que
+l'agent local n'est pas appairé, les actions Wi‑Fi conservent le chemin direct
+(LCD dans l'appartement) ou le repli « clé manuelle » — jamais un succès
+simulé.
+
+## Box SFR constatée sur le terrain (2026-12-05)
+
+Détection en lecture seule, sans identifiant ni écriture :
+
+- chaîne réseau : machine → routeur Xiaomi/Redmi (`192.168.31.1`) → box SFR
+  fibre (`192.168.1.1`, PON active) → Internet ;
+- l'interface de la box SFR est une application AngularJS « FGW »
+  (`Server: micro_httpd`), avec un login par nonce
+  (`ss-json/fgw.nonce.json`, `ss-json/fgw.login.json`) ;
+- `GET /api/1.0/` renvoie la page de login (401), pas le XML neufbox : les
+  variantes `neufbox` et `nb6vac` de l'adapter SFR ne reconnaissent pas cette
+  box ; la variante **`fgw`** a été ajoutée (login nonce/Digest + API
+  `fwmngt.cmd?request=wifi-settings`), testée hors ligne avec un serveur
+  simulé. Aucun test d'écriture n'a été fait sur la box réelle ;
+- le modèle exact (GR140IG) et le protocole sont recoupés avec le write-up
+  public ; il reste à valider la rotation invitée en conditions réelles,
+  uniquement avec l'accord explicite de l'utilisateur, en contrôlant Internet
+  avant/après et sans toucher au réseau principal.
+
+Le routeur Xiaomi peut avoir la box SFR comme uplink filaire ou Wi-Fi : une
+modification du Wi-Fi SFR pourrait donc couper aussi le RJ45 de la machine.
+Aucune écriture Wi-Fi SFR ne doit être faite sans accord explicite et sans
+plan de retour.
+
+### Diagnostic en lecture seule (obligatoire avant toute écriture)
+
+```bash
+cd v2
+# .env.agent contient WIFI_BOX_CONFIG ; jamais de secret dans le chat
+npm run box:diag -- --logement log3
+```
+
+Le script se connecte (login admin), lit les réglages et affiche :
+
+- l'opérateur, la variante et l'adresse de la box ;
+- si la box est joignable ;
+- le SSID du réseau principal et si sa clé est lisible ;
+- l'état du réseau invité : actif, SSID, clé définie (jamais la clé).
+
+Il **n'écrit rien** : ni clé, ni SSID, ni redémarrage. Sortie 0 = prêt pour
+un test d'écriture ; 1 = identifiants/adresse à vérifier (ne pas insister :
+la box bloque les tentatives) ; 2 = configuration absente.
+
 ## Recette sur box réelle
 
 - **Free** : créer l'application, vérifier `estDisponible`, créer une clé
@@ -190,6 +279,12 @@ clé et de ne pas recréer une clé encore valable.
   (`getMIBs`), vérifier l'isolation, vérifier la reconnexion après rotation.
 - **SFR** : vérifier `auth.getToken` sur le modèle (NB6/NB6VAC), créer une clé,
   se connecter au SSID invité, vérifier l'isolation, couper via `guest.disable`.
+- **SFR Box 8 Fibre GR140IG (`fgw`)** : login nonce/Digest avec le mot de
+  passe admin, lecture de `wifi-settings`, puis **uniquement** la rotation du
+  réseau invité. Contrôler avant et après : le réseau principal (SSID/clé)
+  est identique, Internet répond sur le RJ45, et le SSID invité se connecte.
+  Ne jamais lancer le changement du réseau principal sur cette box pendant la
+  recette (option désactivée par défaut).
 - **Réseau principal SFR** : lire `wlan.getInfo`, changer SSID/clé, vérifier
   la reconnexion des appareils du propriétaire, puis contrôler que le Wi‑Fi
   invité n'a pas été touché.
@@ -201,7 +296,8 @@ clé et de ne pas recréer une clé encore valable.
 
 ## Limites connues
 
-- Aucun test sur box réelle à ce jour (2026-12-04).
+- Aucun test sur box réelle à ce jour (2026-12-05) ; seule une détection en
+  lecture seule de la Box 8 Fibre GR140IG a été faite, sans identifiant.
 - Livebox : noms de services/interfaces variables selon le firmware ;
   l'adapter essaie `NeMo.Intf.guest` puis des noms connus.
 - Freebox : `duration` supposée en secondes (à confirmer sur firmware réel) ;
@@ -216,9 +312,13 @@ clé et de ne pas recréer une clé encore valable.
   (`wl0.ssid/wpakey`, `ap_ssid*`, `ssid/wpaKey`) mais ne sont pas vérifiés
   sur box réelle ; l'écriture 5 GHz échoue proprement quand la radio est
   absente.
-- SFR : deux variantes couvertes (neufbox et NB6VAC), mais les identifiants
-  de formulaire NB6VAC peuvent changer avec un firmware ; en cas d'échec,
-  l'adapter se déclare indisponible et le repli manuel s'applique.
+- SFR : trois variantes couvertes (neufbox, NB6VAC et FGW/GR140IG), mais les
+  identifiants de formulaire NB6VAC peuvent changer avec un firmware ; en cas
+  d'échec, l'adapter se déclare indisponible et le repli manuel s'applique.
+  Pour FGW, l'écriture n'a pas encore été validée sur la box réelle : le
+  `PUT wifi-settings` est construit à partir de la lecture courante et ne
+  modifie que `2_4ghz.guestNetwork` ; le changement du réseau principal est
+  désactivé sauf option explicite.
 - Freebox : la version d'API est détectée, mais `wifi/custom_key` et
   `wifi/bss` restent à confirmer sur v4 réelle (le code suit le protocole
   commun ; l'unité de `duration` est supposée en secondes).

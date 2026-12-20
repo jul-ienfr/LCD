@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 describe("référentiel des tâches planifiées (006 FR-001)", () => {
-  it("déclare les seize tâches suivies, noms uniques", () => {
+  it("déclare les dix-neuf tâches suivies, noms uniques", () => {
     const noms = TACHES_PLANIFIEES.map((tache) => tache.nom);
     expect(new Set(noms).size).toBe(noms.length);
     expect(noms).toContain("purge-police");
@@ -23,7 +23,9 @@ describe("référentiel des tâches planifiées (006 FR-001)", () => {
     expect(noms).toContain("restauration-controle");
     expect(noms).toContain("verifier-taches");
     expect(noms).toContain("jobs-outbox");
-    expect(TACHES_PLANIFIEES.length).toBe(17);
+    expect(noms).toContain("push");
+    expect(noms).toContain("demandes-avis");
+    expect(TACHES_PLANIFIEES.length).toBe(19);
   });
 
   it("chaque route déclarée existe réellement dans src/routes/api/cron", () => {

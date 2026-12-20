@@ -22,6 +22,7 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 function lien(logementId: string, params: Record<string, string> = {}): string {
   return `/hote/entretien?${new URLSearchParams({
@@ -31,6 +32,9 @@ function lien(logementId: string, params: Record<string, string> = {}): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsEntretienDomaine(langueRequete(event));
+  const tNav = traductionsNavigation(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const [logements, annuaire] = await Promise.all([
@@ -49,7 +53,7 @@ export const load: PageServerLoad = async (event) => {
   }));
 
   if (logements.length === 0) {
-    return {
+    return { tNav,
       t: traductionsEntretienDomaine(langueRequete(event)),
       vide: true,
       logements: [],
@@ -72,14 +76,14 @@ export const load: PageServerLoad = async (event) => {
   const logement =
     logements.find((entree) => entree.id === event.url.searchParams.get("logement")) ??
     logements[0];
-  if (!logement) throw new Error("Aucun logement disponible.");
+  if (!logement) throw new Error(t.eAucunLogement);
 
   const entretiens = await new DrizzleEntretiensRepository().listerParLogement(
     tenantId,
     logement.id,
   );
 
-  return {
+  return { tNav,
     t: traductionsEntretienDomaine(langueRequete(event)),
     vide: false,
     logements: logements.map((entree) => ({ id: entree.id, nom: entree.nom })),
@@ -111,6 +115,8 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
   creer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsEntretienDomaine(langue);
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -125,7 +131,7 @@ export const actions = {
 
     const coutCentimes = coutBrut === "" ? 0 : centimesDepuisSaisie(coutBrut);
     if (coutCentimes === null) {
-      redirect(303, lien(logementId, { erreur: "Le coût est invalide." }));
+      redirect(303, lien(logementId, { erreur: t.eCoutInvalide }));
     }
 
     let prestataire = "";
@@ -138,7 +144,7 @@ export const actions = {
         redirect(
           303,
           lien(logementId, {
-            erreur: "Prestataire introuvable ou inactif.",
+            erreur: t.ePrestataireIntrouvable,
           }),
         );
       }

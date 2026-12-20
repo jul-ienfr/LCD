@@ -24,4 +24,25 @@ describe("CreerLogement — bords", () => {
       }),
     ).rejects.toMatchObject({ code: "NOM_INVALIDE" });
   });
+
+  it("refuse une capacité hors bornes et respecte le mode demandé", async () => {
+    await expect(
+      new CreerLogement(new LogementRepositoryMemoire()).executer({
+        tenantId,
+        code: "LOG-1",
+        nom: "Santa Severa",
+        capaciteMax: 0,
+      }),
+    ).rejects.toMatchObject({ code: "CAPACITE_INVALIDE" });
+
+    const logement = await new CreerLogement(
+      new LogementRepositoryMemoire(),
+    ).executer({
+      tenantId,
+      code: "LOG-2",
+      nom: "Santa Severa",
+      modeReservation: "demande",
+    });
+    expect(logement.modeReservation).toBe("demande");
+  });
 });

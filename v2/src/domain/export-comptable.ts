@@ -17,10 +17,15 @@
  */
 
 import type { Facture } from "./facture";
-import type { ModePaiement } from "./paiement";
+import type {
+  DetailsCrypto,
+  FournisseurPaiement,
+  ModePaiement,
+  TypePaiement,
+} from "./paiement";
 
 /** Version du format d'export. Incrémentée en cas de rupture de schéma. */
-export const VERSION_EXPORT_COMPTABLE = 1;
+export const VERSION_EXPORT_COMPTABLE = 2;
 
 export const DEVISE_EXPORT = "EUR";
 
@@ -35,6 +40,13 @@ export const COLONNES_EXPORT_COMPTABLE = [
   "debit_centimes",
   "credit_centimes",
   "devise",
+  "fournisseur",
+  "actif_crypto",
+  "montant_crypto",
+  "taux_eur",
+  "txid",
+  "reseau",
+  "statut_crypto",
 ] as const;
 
 export type ColonneExportComptable = (typeof COLONNES_EXPORT_COMPTABLE)[number];
@@ -47,6 +59,8 @@ export const COMPTE_VENTES = "706000";
 export const COMPTE_TVA_COLLECTEE = "445710";
 export const COMPTE_TAXE_SEJOUR = "447000";
 export const COMPTE_BANQUE = "512000";
+export const COMPTE_CRYPTO = "512500";
+export const COMPTE_FRAIS_CRYPTO = "627000";
 export const COMPTE_CAISSE = "530000";
 
 export interface LigneJournalComptable {
@@ -59,11 +73,20 @@ export interface LigneJournalComptable {
   libelle: string;
   debitCentimes: number;
   creditCentimes: number;
+  fournisseur?: FournisseurPaiement;
+  actifCrypto?: string;
+  montantCrypto?: string;
+  tauxEur?: string;
+  txid?: string;
+  reseau?: string;
+  statutCrypto?: string;
 }
 
 /** Compte de trésorerie selon le mode de paiement (espèces → caisse). */
 export function compteTresorerie(mode: ModePaiement): string {
-  return mode === "especes" ? COMPTE_CAISSE : COMPTE_BANQUE;
+  if (mode === "especes") return COMPTE_CAISSE;
+  if (mode === "crypto") return COMPTE_CRYPTO;
+  return COMPTE_BANQUE;
 }
 
 /**
@@ -129,11 +152,94 @@ export function versLigneJournalPaiement(paiement: {
   datePaiement: string;
   montantCentimes: number;
   mode: ModePaiement;
+  fournisseur?: FournisseurPaiement;
+  crypto?: DetailsCrypto | null;
+  type?: TypePaiement;
   libelle?: string | null;
 }): LigneJournalComptable[] {
   if (paiement.montantCentimes <= 0) return [];
   const libelle = paiement.libelle?.trim() || paiement.ref;
   const date = paiement.datePaiement;
+  const meta = {
+    fournisseur: paiement.fournisseur,
+    actifCrypto: paiement.crypto?.actif,
+    montantCrypto: paiement.crypto?.montantCrypto,
+    tauxEur: paiement.crypto?.tauxEur,
+    txid: paiement.crypto?.txid ?? undefined,
+    reseau: paiement.crypto?.reseau,
+    statutCrypto: paiement.crypto?.statut,
+  };
+
+  // Remboursement : écriture inverse du paiement — la trésorerie sort et la
+  // créance client réapparaît (à solder par un avoir si la vente est annulée).
+  if (paiement.type === "remboursement") {
+    return [
+      {
+        journal: "TRES",
+        date,
+        piece: paiement.ref,
+        compte: COMPTE_CLIENTS,
+        libelle,
+        debitCentimes: paiement.montantCentimes,
+        creditCentimes: 0,
+        ...meta,
+      },
+      {
+        journal: "TRES",
+        date,
+        piece: paiement.ref,
+        compte: compteTresorerie(paiement.mode),
+        libelle,
+        debitCentimes: 0,
+        creditCentimes: paiement.montantCentimes,
+        ...meta,
+      },
+    ];
+  }
+
+  if (paiement.mode === "crypto" && paiement.crypto) {
+    const frais = Math.min(
+      Math.max(0, paiement.crypto.fraisReseauCentimes),
+      paiement.montantCentimes - 1,
+    );
+    const net = paiement.montantCentimes - frais;
+    const lignes: LigneJournalComptable[] = [
+      {
+        journal: "TRES",
+        date,
+        piece: paiement.ref,
+        compte: COMPTE_CRYPTO,
+        libelle: `${libelle} · ${paiement.crypto.actif} ${paiement.crypto.montantCrypto} @ ${paiement.crypto.tauxEur} EUR`,
+        debitCentimes: net,
+        creditCentimes: 0,
+        ...meta,
+      },
+    ];
+    if (frais > 0) {
+      lignes.push({
+        journal: "TRES",
+        date,
+        piece: paiement.ref,
+        compte: COMPTE_FRAIS_CRYPTO,
+        libelle: `Frais réseau crypto · ${paiement.crypto.txid ?? ""}`,
+        debitCentimes: frais,
+        creditCentimes: 0,
+        ...meta,
+      });
+    }
+    lignes.push({
+      journal: "TRES",
+      date,
+      piece: paiement.ref,
+      compte: COMPTE_CLIENTS,
+      libelle,
+      debitCentimes: 0,
+      creditCentimes: paiement.montantCentimes,
+      ...meta,
+    });
+    return lignes;
+  }
+
   return [
     {
       journal: "TRES",
@@ -143,6 +249,7 @@ export function versLigneJournalPaiement(paiement: {
       libelle,
       debitCentimes: paiement.montantCentimes,
       creditCentimes: 0,
+      ...meta,
     },
     {
       journal: "TRES",
@@ -152,6 +259,7 @@ export function versLigneJournalPaiement(paiement: {
       libelle,
       debitCentimes: 0,
       creditCentimes: paiement.montantCentimes,
+      ...meta,
     },
   ];
 }
@@ -167,6 +275,9 @@ export function construireJournalComptable(input: {
     datePaiement: string;
     montantCentimes: number;
     mode: ModePaiement;
+    fournisseur?: FournisseurPaiement;
+    crypto?: DetailsCrypto | null;
+    type?: TypePaiement;
     libelle?: string | null;
   }[];
 }): LigneJournalComptable[] {
@@ -196,5 +307,12 @@ export function versCellulesLigne(
     ligne.debitCentimes,
     ligne.creditCentimes,
     DEVISE_EXPORT,
+    ligne.fournisseur ?? "",
+    ligne.actifCrypto ?? "",
+    ligne.montantCrypto ?? "",
+    ligne.tauxEur ?? "",
+    ligne.txid ?? "",
+    ligne.reseau ?? "",
+    ligne.statutCrypto ?? "",
   ];
 }

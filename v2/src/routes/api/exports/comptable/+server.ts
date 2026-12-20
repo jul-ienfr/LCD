@@ -1,14 +1,13 @@
 /**
  * T512 — Export comptable stable.
  *
- * Journal comptable en partie double (ventes + trésorerie) sur un mois,
+ * Journal comptable en partie double (ventes + trésorerie) sur une période,
  * au format CSV versionné. Le schéma de colonnes est figé dans le domaine
  * (`export-comptable.ts`) : toute rupture passe par une nouvelle version.
  *
  * Accès : rôles staff `admin`, `hote`, `comptable` (+ exigence 2FA commune
  * aux exports). Le tenant vient toujours de la session, jamais du client.
  */
-import { joursDuMois, moisCourant, moisValide } from "@/domain/calendrier";
 import {
   COLONNES_EXPORT_COMPTABLE,
   VERSION_EXPORT_COMPTABLE,
@@ -18,6 +17,7 @@ import {
 import { DrizzleFactureRepository } from "@/infrastructure/db/repositories/facture-repository";
 import { DrizzlePaiementRepository } from "@/infrastructure/db/repositories/paiement-repository";
 import { celluleCsv } from "@/lib/csv";
+import { periodeExportDepuisUrl } from "@/lib/server/periode-export";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
 import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
@@ -27,27 +27,20 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   const refus = verifierAccesApi(session, ["admin", "hote", "comptable"]);
   if (refus) return refus;
 
-  const moisParam = url.searchParams.get("mois");
-  const mois = moisParam && moisValide(moisParam) ? moisParam : moisCourant();
-  const jours = joursDuMois(mois);
-  const premier = jours[0];
-  const dernier = jours[jours.length - 1];
-  if (!premier || !dernier) {
-    return new Response("Mois invalide", { status: 400 });
-  }
+  const periode = periodeExportDepuisUrl(url);
 
   const tenantId = tenantIdDeSession(session!);
   const { zoneId } = await resoudreFiltreZone(url, tenantId);
   const factures = await new DrizzleFactureRepository().listerParMois(
     tenantId,
-    premier,
-    dernier,
+    periode.debut,
+    periode.finIncluse,
     zoneId,
   );
   const paiements = await new DrizzlePaiementRepository().listerParMois(
     tenantId,
-    premier,
-    dernier,
+    periode.debut,
+    periode.finIncluse,
     zoneId,
   );
 
@@ -58,6 +51,9 @@ export const GET: RequestHandler = async ({ locals, url }) => {
       datePaiement: paiement.datePaiement,
       montantCentimes: paiement.montantCentimes,
       mode: paiement.mode,
+      fournisseur: paiement.fournisseur,
+      crypto: paiement.crypto,
+      type: paiement.type,
       libelle: paiement.reference ?? null,
     })),
   });
@@ -72,7 +68,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   return new Response(csv, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="comptable-v${VERSION_EXPORT_COMPTABLE}-${mois}.csv"`,
+      "content-disposition": `attachment; filename="comptable-v${VERSION_EXPORT_COMPTABLE}-${periode.libelle}.csv"`,
       "cache-control": "private, no-store",
     },
   });

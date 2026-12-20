@@ -50,6 +50,6 @@ describe("i18n demandes de séjour", () => {
   });
 
   it("replie sur le français pour une langue inconnue", () => {
-    expect(traductionsDemandes("pt").titre).toBe("Demandes de séjour");
+    expect(traductionsDemandes("xx").titre).toBe("Demandes de séjour");
   });
 });

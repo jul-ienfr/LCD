@@ -12,9 +12,14 @@ import { exigerConfirmation } from "@/lib/server/confirmation";
 import { requireSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsSecurite } from "@/lib/i18n-securite";
+import { formaterAvecOptions } from "@/lib/i18n/formater";
 
-function nomNavigateur(userAgent: string | null | undefined): string {
-  if (!userAgent) return "Navigateur inconnu";
+function nomNavigateur(
+  userAgent: string | null | undefined,
+  inconnu: string,
+): string {
+  if (!userAgent) return inconnu;
   if (/Edg\//.test(userAgent)) return "Microsoft Edge";
   if (/Firefox\//.test(userAgent)) return "Firefox";
   if (/Chrome\//.test(userAgent)) return "Chrome";
@@ -22,13 +27,18 @@ function nomNavigateur(userAgent: string | null | undefined): string {
   return userAgent.slice(0, 80);
 }
 
-const formateurDate = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "Europe/Paris",
-});
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const formateurDate = {
+    format: (d: Date) =>
+      formaterAvecOptions(d, langue, {
+        dateStyle: "short",
+        timeStyle: "short",
+        timeZone: "Europe/Paris",
+      }),
+  };
+  const t = traductionsSecurite(langueRequete(event));
   const session = requireSession(event);
   const depot = new DrizzleSessionsRepository();
   const affichees = await depot.listerActivesParUtilisateur(
@@ -50,7 +60,7 @@ export const load: PageServerLoad = async (event) => {
           ? "/commercial"
           : "/hote";
 
-  return {
+  return { t,
     langue: langueRequete(event),
     email: session.user.email,
     role: session.user.role,
@@ -65,10 +75,10 @@ export const load: PageServerLoad = async (event) => {
     sessions: affichees.map((element) => ({
       id: element.id,
       actuelle: element.id === session.session.id,
-      navigateur: nomNavigateur(element.userAgent),
+      navigateur: nomNavigateur(element.userAgent, t.navigateurInconnu),
       createdAt: formateurDate.format(element.createdAt),
       expiresAt: formateurDate.format(element.expiresAt),
-      ip: element.ipAddress ?? "IP inconnue",
+      ip: element.ipAddress ?? t.ipInconnue,
     })),
     totalSessions,
     autresSessions: Math.max(0, totalSessions - 1),
@@ -79,6 +89,7 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
   activer2fa: async (event) => {
+    const t = traductionsSecurite(langueRequete(event));
     requireSession(event);
     const donnees = await event.request.formData();
     const password = String(donnees.get("password") ?? "");
@@ -88,7 +99,7 @@ export const actions = {
         body: { password },
       });
       if (!("totpURI" in resultat)) {
-        return fail(400, { ok: false, message: "Méthode 2FA non prise en charge." });
+        return fail(400, { ok: false, message: t.erreurMethode2fa });
       }
       const qr = await QRCode.toDataURL(resultat.totpURI, {
         margin: 1,
@@ -97,7 +108,7 @@ export const actions = {
       return {
         ok: true,
         etape: "verifier" as const,
-        message: "Scannez le QR code puis saisissez le code à 6 chiffres.",
+        message: t.scanQr,
         totpURI: resultat.totpURI,
         backupCodes: resultat.backupCodes,
         qr,
@@ -106,12 +117,13 @@ export const actions = {
       logErreur("securite.activer2fa", error);
       return fail(400, {
         ok: false,
-        message: "Activation impossible : vérifiez votre mot de passe.",
+        message: t.activationImpossible,
       });
     }
   },
 
   verifier2fa: async (event) => {
+    const t = traductionsSecurite(langueRequete(event));
     const session = requireSession(event);
     const donnees = await event.request.formData();
     try {
@@ -134,12 +146,13 @@ export const actions = {
       logErreur("securite.verifier2fa", error);
       return fail(400, {
         ok: false,
-        message: "Code refusé. Vérifiez l’heure de votre téléphone.",
+        message: t.codeRefuse,
       });
     }
   },
 
   desactiver2fa: async (event) => {
+    const t = traductionsSecurite(langueRequete(event));
     const session = requireSession(event);
     const donnees = await event.request.formData();
     // Deux étapes (FR-039) : sans `confirmation`, la 2FA reste active.
@@ -162,33 +175,34 @@ export const actions = {
           payload: {},
         }),
       );
-      return { ok: true, message: "2FA désactivée." };
+      return { ok: true, message: t.desactivee2fa };
     } catch (error) {
       logErreur("securite.desactiver2fa", error);
       return fail(400, {
         ok: false,
-        message: "Désactivation impossible : mot de passe incorrect.",
+        message: t.desactivationImpossible,
       });
     }
   },
 
   motdepasse: async (event) => {
+    const t = traductionsSecurite(langueRequete(event));
     const session = requireSession(event);
     const donnees = await event.request.formData();
     const actuel = String(donnees.get("motDePasseActuel") ?? "");
     const nouveau = String(donnees.get("nouveauMotDePasse") ?? "");
     const confirmation = String(donnees.get("confirmation") ?? "");
     if (!actuel) {
-      return fail(400, { ok: false, message: "Le mot de passe actuel est requis." });
+      return fail(400, { ok: false, message: t.mdpActuelRequis });
     }
     if (nouveau.length < 12) {
       return fail(400, {
         ok: false,
-        message: "Le nouveau mot de passe doit faire au moins 12 caractères.",
+        message: t.mdpTropCourt,
       });
     }
     if (nouveau !== confirmation) {
-      return fail(400, { ok: false, message: "La confirmation ne correspond pas." });
+      return fail(400, { ok: false, message: t.confirmationDifferente });
     }
     try {
       await auth.api.changePassword({
@@ -214,8 +228,7 @@ export const actions = {
       logErreur("securite.motdepasse", error);
       return fail(400, {
         ok: false,
-        message:
-          "Mot de passe actuel incorrect, ou nouveau mot de passe refusé par la politique de sécurité.",
+        message: t.motDePasseRefuse,
       });
     }
   },

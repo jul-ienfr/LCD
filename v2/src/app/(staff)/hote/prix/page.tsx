@@ -119,7 +119,7 @@ export default async function PagePrix({
           Mois suivant →
         </Link>
 
-        <form className="ml-auto flex items-center gap-2" method="get">
+        <form className="ms-auto flex items-center gap-2" method="get">
           <input name="mois" type="hidden" value={mois} />
           <label className="text-sm" htmlFor="logement">
             Logement
@@ -162,7 +162,7 @@ export default async function PagePrix({
           <thead>
             <tr className="border-b border-bordure bg-fond">
               {JOURS.map((jour) => (
-                <th className="p-2 text-left font-medium" key={jour}>
+                <th className="p-2 text-start font-medium" key={jour}>
                   {jour}
                 </th>
               ))}

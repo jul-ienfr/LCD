@@ -133,7 +133,7 @@ export default async function PagePlanning({
           Importer un calendrier OTA
         </Link>
 
-        <form className="ml-auto flex items-center gap-2" method="get">
+        <form className="ms-auto flex items-center gap-2" method="get">
           <input name="mois" type="hidden" value={mois} />
           <label className="text-sm" htmlFor="logement">
             Logement
@@ -176,7 +176,7 @@ export default async function PagePlanning({
           <thead>
             <tr className="border-b border-bordure bg-fond">
               {JOURS.map((jour) => (
-                <th className="p-2 text-left font-medium" key={jour}>
+                <th className="p-2 text-start font-medium" key={jour}>
                   {jour}
                 </th>
               ))}
@@ -280,7 +280,7 @@ export default async function PagePlanning({
                     Lien voyageur
                   </Link>
                   <Link
-                    className="mt-2 ml-4 inline-block text-sm underline"
+                    className="mt-2 ms-4 inline-block text-sm underline"
                     href={`/contrat/${encodeURIComponent(token)}`}
                     rel="noreferrer"
                     target="_blank"

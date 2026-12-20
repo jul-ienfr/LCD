@@ -117,7 +117,7 @@
                     </button>
                   </form>
                   <details>
-                    <summary class="cursor-pointer text-sm text-encre-douce">{t.refuser}</summary>
+                    <summary class="inline-flex min-h-11 min-w-11 cursor-pointer items-center text-sm text-encre-douce">{t.refuser}</summary>
                     <form class="mt-2 space-y-2" method="POST" action="?/refuser">
                       <input type="hidden" name="ficheId" value={fiche.id} />
                       <input type="hidden" name="du" value={data.du} />

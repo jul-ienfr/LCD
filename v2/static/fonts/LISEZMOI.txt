@@ -1,0 +1,10 @@
+Polices du PDF guide (spec 010)
+================================
+
+- NotoSans-Regular.ttf — Noto Sans, SIL Open Font License 1.1 (OFL.txt).
+  Source : https://github.com/notofonts/noto-fonts
+- NotoSansCJKsc-Regular.otf — Noto Sans CJK SC, SIL Open Font License 1.1
+  (OFL-CJK.txt). Source : https://github.com/notofonts/noto-cjk
+
+Elles sont lues côté serveur par `src/lib/server/polices-pdf.ts` et
+sous-ensemblées dans chaque PDF ; aucun glyphe inutilisé n'est embarqué.

@@ -43,13 +43,9 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
-
-const LIBELLES_TYPE: Record<TypeMission, string> = {
-  menage: "Ménage",
-  maintenance: "Maintenance",
-  accueil: "Accueil",
-  autre: "Autre",
-};
+import { traductionsTournee } from "@/lib/i18n-tournee";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { formaterAvecOptions } from "@/lib/i18n/formater";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
@@ -65,6 +61,10 @@ function prochainRef(missions: { ref: string }[], annee: number): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const tt = traductionsTournee(langue);
+  const statuts = traductionsStatuts(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const moisParam = event.url.searchParams.get("mois");
@@ -96,15 +96,10 @@ export const load: PageServerLoad = async (event) => {
 
   const parUser = new Map(prestataires.map((utilisateur) => [utilisateur.id, utilisateur]));
   const parLogement = new Map(logements.map((logement) => [logement.id, logement]));
-
-  const langue = langueRequete(event);
   const t = traductionsMissions(langue);
-  const moisLibelle = new Intl.DateTimeFormat(langue === "fr" ? "fr-FR" : langue, {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${mois}-01T12:00:00Z`));
+  const moisLibelle = formaterAvecOptions(new Date(`${mois}-01T12:00:00Z`), langue, { month: "long", year: "numeric" });
 
-  return {
+  return { t, tt, statuts,
     langue,
     mois,
     moisLibelle,
@@ -136,7 +131,7 @@ export const load: PageServerLoad = async (event) => {
       return {
         id: mission.id,
         ref: mission.ref,
-        type: LIBELLES_TYPE[mission.type],
+        type: t.typesMission[mission.type],
         statut: mission.statut,
         date: mission.date,
         heure: mission.heure,

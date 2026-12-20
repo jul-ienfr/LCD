@@ -5,6 +5,8 @@ export interface BrouillonPanier {
   ref: string;
   clientNom: string | null;
   clientEmail: string | null;
+  /** Langue du voyageur pour l'e-mail ; absent = français. */
+  langue?: string;
   debut: string;
   fin: string;
   montantCentimes: number;

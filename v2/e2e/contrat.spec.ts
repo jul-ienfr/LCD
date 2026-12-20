@@ -24,8 +24,18 @@ test("contrat : lien signé, contenu du séjour et signature invalide", async ({
   await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
 
   await page.goto("/hote/planning?mois=2026-12");
-  await page.selectOption('select[name="logement"]', { label: nomLogement });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  // Navigation client SvelteKit : sans attendre l'URL, Playwright remplit le
+  // formulaire de l'ancien logement (déjà réservé sur ces dates).
+  const filtre = page.locator('select[name="logement"]');
+  await filtre.selectOption({ label: nomLogement });
+  const logementId = await filtre.inputValue();
+  await Promise.all([
+    page.waitForURL((url) => url.searchParams.get("logement") === logementId),
+    page.getByRole("button", { name: "Afficher" }).click(),
+  ]);
+  await expect(
+    page.locator('form[action^="?/creer"] select[name="logementId"]'),
+  ).toHaveValue(logementId);
   await page.fill('input[name="ref"]', refResa);
   await page.fill('input[name="clientNom"]', "Camille Contrat");
   await page.fill('input[name="debut"]', "2026-12-01");
@@ -58,7 +68,7 @@ test("contrat : lien signé, contenu du séjour et signature invalide", async ({
   await expect(page.getByText(`Référence CT-${refResa}`)).toBeVisible();
   await expect(page.getByText("Camille Contrat")).toBeVisible();
   await expect(page.getByText("01 décembre 2026", { exact: true })).toBeVisible();
-  await expect(page.getByText("05 décembre 2026")).toBeVisible();
+  await expect(page.getByText("05 décembre 2026", { exact: true })).toBeVisible();
   await expect(page.getByText("500,00 €")).toBeVisible();
   await expect(page.getByText("Le voyageur — bon pour accord")).toBeVisible();
   await expect(page.getByText("Clauses du séjour")).toBeVisible();

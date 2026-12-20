@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { traductionsConfirmation } from "@/lib/i18n-confirmation";
+import { formaterMessage } from "@/lib/i18n/message";
 import {
   cheminConfirmation,
   confirmationFournie,
@@ -58,6 +59,11 @@ const INVENTAIRE: Array<{
     ],
   },
   { route: "hote/phrases", actions: [{ nom: "supprimer" }] },
+  {
+    // Révoquer l'agent local coupe les commandes de l'appartement : deux étapes.
+    route: "hote/portes",
+    actions: [{ nom: "agentRevoquer" }],
+  },
   {
     route: "hote/planning/canaux",
     actions: [{ nom: "supprimer" }, { nom: "supprimerFlux" }],
@@ -164,8 +170,8 @@ describe("dictionnaire de confirmation", () => {
       for (const texte of [t.titre, t.aide, t.confirmer, t.annuler]) {
         expect(texte.trim().length, `${langue} : texte vide`).toBeGreaterThan(0);
       }
-      expect(t.question("Supprimer"), langue).toContain("Supprimer");
-      expect(t.question("Supprimer"), langue).not.toBe("Supprimer");
+      expect(formaterMessage(t.question, { libelle: "Supprimer" }), langue).toContain("Supprimer");
+      expect(formaterMessage(t.question, { libelle: "Supprimer" }), langue).not.toBe("Supprimer");
     }
   });
 
@@ -180,7 +186,7 @@ describe("dictionnaire de confirmation", () => {
 
   it("retombe sur le français pour une langue inconnue", () => {
     const fr = traductionsConfirmation("fr");
-    for (const langue of ["nl", "pt-BR", "FR", "", null, undefined]) {
+    for (const langue of ["xx", "FR", "", null, undefined]) {
       expect(traductionsConfirmation(langue).titre).toBe(fr.titre);
     }
   });
@@ -202,7 +208,9 @@ describe("composant de confirmation", () => {
     const avant = COMPOSANT.slice(0, indexConfirmation);
     const apres = COMPOSANT.slice(indexConfirmation);
     expect(avant).not.toContain("<form");
-    expect(apres).toContain("<form method=\"POST\" action=\"?/{action}\">");
+    expect(apres).toContain('<form method="POST" action={actionPost}>');
+    // L'action conserve les paramètres de contexte (logement, langue…).
+    expect(COMPOSANT).toContain('return requete ? `?/${action}&${requete}` : `?/${action}`;');
     expect(apres).toContain("name=\"confirmation\" value={jeton}");
     expect(apres).toContain("{@render contenu()}");
     expect(apres).toContain("href={lienAnnulation}");

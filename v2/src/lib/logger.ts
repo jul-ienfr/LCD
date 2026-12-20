@@ -41,7 +41,18 @@ export function configurerPersistanceJournal(
 
 function serialiserErreur(error: unknown): Record<string, unknown> {
   if (error instanceof Error) {
-    return { nom: error.name, message: error.message, stack: error.stack };
+    const cause =
+      error.cause instanceof Error
+        ? { nom: error.cause.name, message: error.cause.message }
+        : error.cause === undefined
+          ? undefined
+          : { valeur: String(error.cause) };
+    return {
+      nom: error.name,
+      message: error.message,
+      stack: error.stack,
+      ...(cause ? { cause } : {}),
+    };
   }
   return { valeur: String(error) };
 }

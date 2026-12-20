@@ -23,6 +23,7 @@ import {
 import { filtrerParPerimetre } from "@/domain/perimetre";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleRapportsRepository } from "@/infrastructure/db/repositories/rapports-repository";
+import { DrizzleBlocageRepository } from "@/infrastructure/db/repositories/blocage-repository";
 import { jourParis } from "@/lib/date-paris";
 import { formaterEuros } from "@/lib/format";
 import { traductionsPrevisions } from "@/lib/i18n-previsions";
@@ -31,10 +32,16 @@ import { langueRequete } from "@/lib/server/langue";
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
+import { traductionsZones } from "@/lib/i18n-zones";
+import { formaterMessage as tf } from "@/lib/i18n/message";
+import { formaterAvecOptions } from "@/lib/i18n/formater";
 
 const HORIZONS = [3, 6, 12] as const;
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const tz = traductionsZones(langue);
   const session = requireRole(event, [
     "admin",
     "hote",
@@ -66,37 +73,49 @@ export const load: PageServerLoad = async (event) => {
   const finHistorique = ajouterJours(aujourdHui, 1);
 
   const rapportsRepo = new DrizzleRapportsRepository();
-  const [logementsBruts, reservationsHorizonBrutes, reservationsHistoriqueBrutes] =
-    await Promise.all([
-      new DrizzleLogementRepository().listerParTenant(tenantId, zoneId),
-      rapportsRepo.listerReservationsPeriode(
-        tenantId,
-        premierJour,
-        finExclue,
-        zoneId,
-      ),
-      rapportsRepo.listerReservationsPeriode(
-        tenantId,
-        debutHistorique,
-        finHistorique,
-        zoneId,
-      ),
-    ]);
+  const [
+    logementsBruts,
+    reservationsHorizonBrutes,
+    reservationsHistoriqueBrutes,
+    blocagesBruts,
+  ] = await Promise.all([
+    new DrizzleLogementRepository().listerParTenant(tenantId, zoneId),
+    rapportsRepo.listerReservationsPeriode(
+      tenantId,
+      premierJour,
+      finExclue,
+      zoneId,
+    ),
+    rapportsRepo.listerReservationsPeriode(
+      tenantId,
+      debutHistorique,
+      finHistorique,
+      zoneId,
+    ),
+    new DrizzleBlocageRepository().listerParMois(
+      tenantId,
+      premierJour,
+      finExclue,
+    ),
+  ]);
 
   // Prévisions d'un compte restreint : uniquement ses logements. Le périmètre
   // s'applique au parc comme aux séjours déjà connus.
   const perimetre = await perimetreDeSession(session, tenantId);
   const logements = filtrerParPerimetre(perimetre, logementsBruts);
   const idsLogements = new Set(logements.map((logement) => logement.id));
+  const logementsActifs = logements.filter(
+    (logement) => logement.statut === "actif",
+  );
+  const idsActifs = new Set(logementsActifs.map((logement) => logement.id));
   const reservationsHorizon = reservationsHorizonBrutes.filter((reservation) =>
-    idsLogements.has(reservation.logementId),
+    idsActifs.has(reservation.logementId),
   );
   const reservationsHistorique = reservationsHistoriqueBrutes.filter(
     (reservation) => idsLogements.has(reservation.logementId),
   );
-
-  const logementsActifs = logements.filter(
-    (logement) => logement.statut === "actif",
+  const blocages = blocagesBruts.filter((blocage) =>
+    idsActifs.has(blocage.logementId),
   );
 
   const sejoursHistorique = reservationsHistorique.filter((reservation) =>
@@ -130,20 +149,16 @@ export const load: PageServerLoad = async (event) => {
       statut: reservation.statut,
       montantCentimes: reservation.montantCentimes,
     })),
+    blocages,
     historiqueUpsells,
   });
-
-  const langue = langueRequete(event);
   const t = traductionsPrevisions(langue);
-  const moisLibelle = new Intl.DateTimeFormat(
-    langue === "fr" ? "fr-FR" : langue,
-    { month: "long", year: "numeric" },
-  ).format(new Date(`${mois}-01T12:00:00Z`));
+  const moisLibelle = formaterAvecOptions(new Date(`${mois}-01T12:00:00Z`), langue, { month: "long", year: "numeric" });
 
   const lien = (moisCible: string, horizonCible = horizon) =>
     `/hote/previsions?mois=${moisCible}&horizon=${horizonCible}${suffixeZone}`;
 
-  return {
+  return { tz,
     t,
     langue,
     mois,
@@ -151,7 +166,7 @@ export const load: PageServerLoad = async (event) => {
     horizon,
     horizons: HORIZONS.map((valeur) => ({
       valeur,
-      libelle: t.horizonMois(valeur),
+      libelle: tf(t.horizonMois, { n: valeur }, langueRequete(event)),
       href: lien(mois, valeur),
     })),
     zones,
@@ -165,14 +180,12 @@ export const load: PageServerLoad = async (event) => {
       {
         libelle: t.kpiCaReserve,
         valeur: formaterEuros(previsions.caReserveCentimes),
-        note: t.sejours(
-          reservationsHorizon.filter(
+        note: tf(t.sejours, { n: reservationsHorizon.filter(
             (reservation) =>
               statutCompteEnPrevision(reservation.statut) &&
               reservation.debut >= premierJour &&
               reservation.debut < finExclue,
-          ).length,
-        ),
+          ).length }, langue),
       },
       {
         libelle: t.kpiCaTotal,
@@ -187,7 +200,7 @@ export const load: PageServerLoad = async (event) => {
       {
         libelle: t.kpiOccupation,
         valeur: `${Math.round(previsions.tauxOccupation * 100)} %`,
-        note: t.nuits(previsions.nuitsReservees),
+        note: tf(t.nuits, { n: previsions.nuitsReservees }, langueRequete(event)),
       },
       {
         libelle: t.kpiAdr,
@@ -209,10 +222,7 @@ export const load: PageServerLoad = async (event) => {
       const [annee, numero] = ligne.mois.split("-");
       return {
         mois: ligne.mois,
-        libelle: new Intl.DateTimeFormat(
-          langue === "fr" ? "fr-FR" : langue,
-          { month: "short", year: "numeric" },
-        ).format(new Date(`${annee}-${numero}-15T12:00:00Z`)),
+        libelle: formaterAvecOptions(new Date(`${annee}-${numero}-15T12:00:00Z`), langue, { month: "short", year: "numeric" }),
         nuitsDisponibles: ligne.nuitsDisponibles,
         nuitsReservees: ligne.nuitsReservees,
         nuitsRestantes: ligne.nuitsRestantes,
@@ -226,7 +236,7 @@ export const load: PageServerLoad = async (event) => {
     upsells: {
       tauxAttache: `${Math.round(previsions.upsells.tauxAttache * 100)} %`,
       parSejour: formaterEuros(previsions.upsells.parSejourCentimes),
-      historique: `${formaterEuros(previsions.upsells.caHistoriqueCentimes)} · ${t.sejours(previsions.upsells.sejoursHistoriques)}`,
+      historique: `${formaterEuros(previsions.upsells.caHistoriqueCentimes)} · ${tf(t.sejours, { n: previsions.upsells.sejoursHistoriques }, langueRequete(event))}`,
       aucun: previsions.upsells.sejoursHistoriques === 0,
     },
     hypotheses: previsions.hypotheses,

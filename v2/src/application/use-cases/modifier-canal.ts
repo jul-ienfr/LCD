@@ -3,6 +3,7 @@ import {
   cleCanal,
   externalListingIdValide,
   libelleCanalValide,
+  prixCanalValide,
   type Canal,
 } from "@/domain/canal";
 import { ErreurMetier } from "@/domain/erreurs";
@@ -16,6 +17,8 @@ export interface ModifierCanalInput {
   actif?: boolean;
   exportActif?: boolean;
   bufferJours?: number;
+  prixMode?: string;
+  prixValeur?: number;
   notes?: string | null;
 }
 
@@ -37,6 +40,8 @@ export class ModifierCanal {
         ? existant.externalListingId
         : input.externalListingId?.trim() || null;
     const bufferJours = input.bufferJours ?? existant.bufferJours;
+    const prixMode = input.prixMode ?? existant.prixMode;
+    const prixValeur = input.prixValeur ?? existant.prixValeur;
     const notes =
       input.notes === undefined ? existant.notes : input.notes?.trim() || null;
 
@@ -62,6 +67,12 @@ export class ModifierCanal {
       throw new ErreurMetier(
         "CANAL_INVALIDE",
         "Les notes doivent faire 500 caractères maximum.",
+      );
+    }
+    if (!prixCanalValide(prixMode, prixValeur)) {
+      throw new ErreurMetier(
+        "CANAL_INVALIDE",
+        "Le prix du canal doit être un ajustement entre -90 % et +500 %, ou un prix fixe positif.",
       );
     }
 
@@ -90,6 +101,8 @@ export class ModifierCanal {
       actif: input.actif ?? existant.actif,
       exportActif: input.exportActif ?? existant.exportActif,
       bufferJours,
+      prixMode: prixMode as Canal["prixMode"],
+      prixValeur,
       notes,
     });
     if (!modifie) {

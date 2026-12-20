@@ -3,10 +3,14 @@
 ```text
 Statut : ACTIF
 Propriétaire : fondateur
-Dernière vérification : 2026-11-26
+Dernière vérification : 2026-11-26 (screening) — voir la mise à jour du 2026-12-05
 Source primaire : capture WhatsApp fournie par le fondateur le 2026-11-26 (pièce jointe locale, hors dépôt)
 Périmètre : screening pré-teardown des alternatives citées dans la capture ; pas une recommandation produit
 Méthode : observation publique uniquement, discipline REA clean-room (§S10 socle v1, R-12 risques)
+Mise à jour 2026-12-05 : analyse exhaustive dans `docs/analyses/alternatives-2026-12/`.
+  - `driing.io` ne résout plus ; le service est sur `https://www.driing.co/`.
+  - `tot-ora.com` ne résout plus ; le service est sur `https://tot-ora.fr/`.
+  - Locadirect reste non identifiable ; `locadirect.fr` est un loueur d'échafaudages.
 ```
 
 ## Objet

@@ -10,8 +10,9 @@
  */
 
 import { CommanderHa, type ResultatCommande } from "@/application/services/commander-ha";
-import { chargerCapacites, CAPACITES_PAR_DEFAUT, type DefinitionCapacite } from "@/domain/ha/capacites";
+import type { DefinitionCapacite } from "@/domain/ha/capacites";
 import type { ProfilHa } from "@/domain/ha/droits";
+import { capacitesServeurDepuisEnv } from "@/infrastructure/config/capacites-yaml";
 import { creerPortHa } from "@/infrastructure/adapters/ha-box";
 import { DrizzleCommandesHaJournal } from "@/infrastructure/db/repositories/commandes-ha-repository";
 import { DrizzleDroitsHaRepository } from "@/infrastructure/db/repositories/droits-ha-repository";
@@ -20,6 +21,7 @@ import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/r
 import { env } from "@/lib/env";
 import { logErreur } from "@/lib/logger";
 import { resoudreBoxDuLogement } from "@/lib/server/sites-config";
+import { creerPortHaSelonSites } from "@/lib/server/port-ha-sites";
 import { clotureDeSejour } from "@/lib/server/cloture-sejour";
 
 export interface DemandeCommandeLcd {
@@ -39,12 +41,12 @@ export interface DemandeCommandeLcd {
 /**
  * Capacités disponibles côté serveur.
  *
- * Aujourd'hui les définitions par défaut du domaine. Le jour où une box a son
- * propre `capacites.yaml`, c'est ici qu'on chargera le fichier de la box :
- * une seule couture à changer.
+ * Un `capacites.yaml` configuré (`CAPACITES_YAML`) remplace les défauts du
+ * domaine : c'est la donnée de la box, pas une liste en dur. Sans fichier, les
+ * défauts s'appliquent — un déploiement existant ne change pas de comportement.
  */
 export function capacitesServeur(): ReadonlyMap<string, DefinitionCapacite> {
-  return chargerCapacites(CAPACITES_PAR_DEFAUT);
+  return capacitesServeurDepuisEnv(env.CAPACITES_YAML);
 }
 
 export async function commanderDepuisLcd(
@@ -99,7 +101,18 @@ export async function commanderDepuisLcd(
       droits: new DrizzleDroitsHaRepository(),
       capacites: capacitesServeur(),
       journal: new DrizzleCommandesHaJournal(),
-      box: creerPortHa(env.BOX_RUNTIME_CONFIG),
+      // Site appairé : la commande part par l'agent local (LCD est hébergé
+      // dehors). Sinon, chemin direct historique.
+      box: creerPortHaSelonSites({
+        tenantId: demande.tenantId,
+        logementId: demande.logementId,
+        acteur: demande.acteur,
+        direct: creerPortHa(env.BOX_RUNTIME_CONFIG),
+        // L'agent long-poll : une réponse arrive en général en < 1 s. Dix
+        // secondes laissent une marge raisonnable sans faire attendre une
+        // porte pendant l'attente Wi-Fi de 20 s.
+        timeoutMs: 10_000,
+      }),
       attendre: (ms) => new Promise((resoudre) => setTimeout(resoudre, ms)),
     }).executer(
       {

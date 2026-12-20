@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AuditEntry, AuditRepository } from "@/application/ports/audit-repository";
+import type { AuditEntry, AuditFamille, AuditRepository } from "@/application/ports/audit-repository";
 import { PurgerAudit } from "@/application/use-cases/purger-audit";
 
 /**
@@ -13,6 +13,9 @@ class MemoireAudit implements AuditRepository {
   }
   async compter(): Promise<number> {
     return 0;
+  }
+  async compterParFamille(): Promise<AuditFamille[]> {
+    return [];
   }
   async supprimerAvant(tenantId: string, date: Date): Promise<number> {
     this.derniere = { tenantId, date };

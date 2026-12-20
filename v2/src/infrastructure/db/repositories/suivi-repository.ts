@@ -1,7 +1,10 @@
-import { and, count, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, lt, lte, sql } from "drizzle-orm";
 import type {
+  CampagneSuiviAgregee,
   EnregistrerEvenementSuiviInput,
+  EntonnoirSuivi,
   EvenementSuiviStocke,
+  PageSuivi,
   ResumeSuivi,
   SuiviRepository,
 } from "@/application/ports/suivi";
@@ -127,8 +130,19 @@ export class DrizzleSuiviRepository implements SuiviRepository {
     });
   }
 
-  async resume(tenantId: string, depuis: string): Promise<ResumeSuivi> {
+  async resume(
+    tenantId: string,
+    depuis: string,
+    jusqua?: string,
+  ): Promise<ResumeSuivi> {
     return withTenant(tenantId, async (tx) => {
+      const conditions = [
+        eq(suiviEvenements.tenantId, tenantId),
+        gte(suiviEvenements.creeLe, new Date(depuis)),
+      ];
+      if (jusqua) {
+        conditions.push(lte(suiviEvenements.creeLe, new Date(jusqua)));
+      }
       const rows = await tx
         .select({
           type: suiviEvenements.type,
@@ -136,24 +150,14 @@ export class DrizzleSuiviRepository implements SuiviRepository {
           revenu: sql<number>`coalesce(sum(${suiviEvenements.valeurCentimes}), 0)`,
         })
         .from(suiviEvenements)
-        .where(
-          and(
-            eq(suiviEvenements.tenantId, tenantId),
-            gte(suiviEvenements.creeLe, new Date(depuis)),
-          ),
-        )
+        .where(and(...conditions))
         .groupBy(suiviEvenements.type);
       const [visiteurs] = await tx
         .select({
           total: sql<number>`count(distinct ${suiviEvenements.visiteurId})`,
         })
         .from(suiviEvenements)
-        .where(
-          and(
-            eq(suiviEvenements.tenantId, tenantId),
-            gte(suiviEvenements.creeLe, new Date(depuis)),
-          ),
-        );
+        .where(and(...conditions));
       const parType: Record<string, number> = {};
       let total = 0;
       let revenuCentimes = 0;
@@ -171,6 +175,122 @@ export class DrizzleSuiviRepository implements SuiviRepository {
           parType.conversion ?? 0,
         revenuCentimes,
       };
+    });
+  }
+
+  async resumeEntonnoir(
+    tenantId: string,
+    depuis: string,
+    jusqua?: string,
+  ): Promise<EntonnoirSuivi> {
+    return withTenant(tenantId, async (tx) => {
+      const conditions = [
+        eq(suiviEvenements.tenantId, tenantId),
+        gte(suiviEvenements.creeLe, new Date(depuis)),
+      ];
+      if (jusqua) {
+        conditions.push(lte(suiviEvenements.creeLe, new Date(jusqua)));
+      }
+      const rows = await tx
+        .select({
+          type: suiviEvenements.type,
+          sessions: sql<number>`count(distinct ${suiviEvenements.sessionId})`,
+        })
+        .from(suiviEvenements)
+        .where(and(...conditions))
+        .groupBy(suiviEvenements.type);
+      const [sessions] = await tx
+        .select({
+          n: sql<number>`count(distinct ${suiviEvenements.sessionId})`,
+        })
+        .from(suiviEvenements)
+        .where(and(...conditions));
+      const [visiteurs] = await tx
+        .select({
+          n: sql<number>`count(distinct ${suiviEvenements.visiteurId})`,
+        })
+        .from(suiviEvenements)
+        .where(and(...conditions));
+
+      const parType: Record<string, number> = {};
+      for (const row of rows) {
+        parType[row.type] = Number(row.sessions);
+      }
+      return {
+        sessions: Number(sessions?.n ?? 0),
+        visiteurs: Number(visiteurs?.n ?? 0),
+        parType,
+      };
+    });
+  }
+
+  async resumePages(
+    tenantId: string,
+    depuis: string,
+    jusqua?: string,
+  ): Promise<PageSuivi[]> {
+    return withTenant(tenantId, async (tx) => {
+      const conditions = [
+        eq(suiviEvenements.tenantId, tenantId),
+        gte(suiviEvenements.creeLe, new Date(depuis)),
+      ];
+      if (jusqua) {
+        conditions.push(lte(suiviEvenements.creeLe, new Date(jusqua)));
+      }
+      const rows = await tx
+        .select({
+          page: suiviEvenements.page,
+          sessions: sql<number>`count(distinct ${suiviEvenements.sessionId})`,
+          evenements: count(),
+        })
+        .from(suiviEvenements)
+        .where(and(...conditions))
+        .groupBy(suiviEvenements.page)
+        .orderBy(desc(sql`count(distinct ${suiviEvenements.sessionId})`))
+        .limit(10);
+      return rows.map((row) => ({
+        page: row.page,
+        sessions: Number(row.sessions),
+        evenements: Number(row.evenements),
+      }));
+    });
+  }
+
+  async resumeCampagnes(
+    tenantId: string,
+    depuis: string,
+    jusqua?: string,
+  ): Promise<CampagneSuiviAgregee[]> {
+    return withTenant(tenantId, async (tx) => {
+      const conditions = [
+        eq(suiviEvenements.tenantId, tenantId),
+        gte(suiviEvenements.creeLe, new Date(depuis)),
+      ];
+      if (jusqua) {
+        conditions.push(lte(suiviEvenements.creeLe, new Date(jusqua)));
+      }
+      const source = sql<string | null>`${suiviEvenements.campagne}->>'source'`;
+      const campagne = sql<string | null>`${suiviEvenements.campagne}->>'campagne'`;
+      const rows = await tx
+        .select({
+          source,
+          campagne,
+          sessions: sql<number>`count(distinct ${suiviEvenements.sessionId})`,
+          conversions: sql<number>`count(*) filter (where ${suiviEvenements.type} = 'conversion')`,
+          revenu: sql<number>`coalesce(sum(${suiviEvenements.valeurCentimes}), 0)`,
+        })
+        .from(suiviEvenements)
+        .where(and(...conditions))
+        .groupBy(source, campagne)
+        .orderBy(desc(sql`count(distinct ${suiviEvenements.sessionId})`))
+        .limit(10);
+      return rows.map((row) => ({
+        source: row.source,
+        campagne: row.campagne,
+        sessions: Number(row.sessions),
+        conversions: Number(row.conversions),
+        revenuCentimes: Number(row.revenu),
+      }));
     });
   }
 

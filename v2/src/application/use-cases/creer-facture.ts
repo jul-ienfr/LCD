@@ -15,6 +15,8 @@ export interface CreerFactureInput {
   numero: string;
   clientNom: string;
   clientEmail?: string | null;
+  /** Langue du destinataire pour l'e-mail ; défaut français. */
+  langue?: string;
   dateEmission: string;
   echeance?: string | null;
   tvaCentimes: number;
@@ -109,6 +111,7 @@ export class CreerFacture {
       numero,
       clientNom,
       clientEmail: input.clientEmail?.trim() || null,
+      langue: input.langue,
       dateEmission: input.dateEmission,
       echeance: input.echeance ?? null,
       montantHtCentimes: htCentimes,

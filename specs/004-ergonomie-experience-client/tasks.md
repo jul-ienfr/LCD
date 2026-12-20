@@ -94,7 +94,7 @@ des incréments testables indépendamment.
 - [x] T042 [P] [US1] Traduire la page d'aide `v2/src/routes/aide/+page.svelte` — `src/lib/i18n/public/aide.ts` + `tests/ergonomie/i18n-aide.test.ts`
 - [x] T043 [P] [US1] Vérifier le SEO (`title`, description, canonical, `hreflang`, JSON-LD) sur les routes publiques — canonical, `hreflang` (+ `x-default`) et JSON-LD sur les routes publiques
 - [x] T044 [P] [US1] Ajouter `v2/e2e/ergonomie-reservation.spec.ts` (JS et sans JS) — `e2e/ergonomie-reservation.spec.ts` (JS et sans JS)
-- [ ] T045 [US1] Recette 320 px, 3G, clavier, sans JS et test utilisateur (5 personnes) — **partiellement couvert** : 320 px, sans JS et clavier sont testés automatiquement (`ergonomie-reservation.spec.ts`, `confiance.spec.ts`) ; le test utilisateur de 5 personnes reste à faire
+- [ ] T045 [US1] Recette 320 px, 3G, clavier, sans JS et test utilisateur (5 personnes) — **partiellement couvert** : 320 px, sans JS et clavier sont testés automatiquement (`ergonomie-reservation.spec.ts`, `confiance.spec.ts`) ; **2026-12-05** : `ergonomie-voyageur` repasse à 320 px après correction d'un débordement de 6 px (bloc Wi-Fi empilé sous `sm`) ; le test utilisateur de 5 personnes reste à faire
 - [x] T046 [US1] Corriger les 5 frictions les plus coûteuses du parcours de réservation — voir T109 : `frictions.md` § « T109 — frictions traitées et re-testées »
 
 **Checkpoint G2**: 80 % des testeurs réussissent en < 3 min ; Lighthouse ≥ 90 ; 0 JS obligatoire. **État 2026-11-13 : partiel** — « 0 JS obligatoire » prouvé (projet `sans-js`) et **Lighthouse ≥ 90 atteint** (mobile 94–100, desktop 100 sur 6 routes, CLS 0 sauf 0,03 sur `/reserver`, `lighthouse-resume.md`) ; seuls les testeurs (T045) manquent.
@@ -117,7 +117,7 @@ des incréments testables indépendamment.
 - [x] T054 [P] [US3] Vérifier le mode hors ligne et le bandeau « dernière mise à jour » — `miseAJourLe` serveur + `<time datetime>` et message hors ligne masqué en ligne
 - [x] T055 [P] [US3] Vérifier le rejeu outbox et l'absence de doublon — rejeu idempotent par `ref`, 4 tests unitaires
 - [x] T056 [US3] Ajouter `v2/e2e/ergonomie-voyageur.spec.ts` (JS, sans JS, offline) — 6 tests en JS, 3 en sans-JS, 15 specs `/voyageur` vertes dans les deux projets
-- [ ] T057 [US3] Recette 320 px, lecteur d'écran, mode avion et téléphone réel — **partiellement couvert** : 320 px et mode hors ligne testés (`ergonomie-voyageur.spec.ts`) ; lecteur d'écran et téléphone réel restent à faire
+- [ ] T057 [US3] Recette 320 px, lecteur d'écran, mode avion et téléphone réel — **partiellement couvert** : 320 px et mode hors ligne testés (`ergonomie-voyageur.spec.ts`) ; **2026-12-05** : impression et cache hors ligne verts (script `static/voyageur.js` précaché) ; lecteur d'écran et téléphone réel restent à faire
 - [x] T058 [US3] Corriger les frictions observées et re-tester — traité avec T109 (`frictions.md`) ; reste la recette humaine de T057
 
 **Checkpoint G3**: 90 % des testeurs trouvent l'essentiel en < 10 s ; offline et sans JS validés. **État 2026-11-13 : partiel** — offline/outbox et sans JS prouvés (T047–T053) ; le temps de recherche humain dépend de T057.
@@ -143,7 +143,7 @@ des incréments testables indépendamment.
 - [x] T069 [P] [US2] Ajouter `v2/e2e/accessibilite-staff.spec.ts` (clavier, focus, `aria-current`) — `e2e/accessibilite-staff.spec.ts` (clavier, focus, `aria-current`, sortie de menu)
 - [x] T070 [US2] Ajouter le flag temporaire `ERGONOMIE_NAV=ancienne|nouvelle` dans `v2/src/routes/hote/+layout.server.ts`
 - [ ] T071 [US2] Recette avec hôte, admin, comptable, prestataire, propriétaire, commercial, super-admin — **bloqué** : recette humaine (7 rôles) ; la navigation est déjà filtrée par rôle et couverte par `v2/tests/ergonomie/navigation.test.ts`
-- [ ] T072 [US2] Supprimer le flag après validation et mettre à jour les tests — **sans objet côté code** : aucun flag `ERGONOMIE_NAV` (ni équivalent) n'existe dans `src/` (vérifié le 2026-11-13), la navigation par tâches est active en permanence et il n'y a rien à retirer ni test à mettre à jour ; l'intention restante (valider la navigation auprès des 7 rôles avant de la généraliser) est portée par T071
+- [x] T072 [US2] Supprimer le flag après validation et mettre à jour les tests — **sans objet côté code** (revérifié le 2026-12-05) : aucun flag `ERGONOMIE_NAV` (ni équivalent) n'existe dans `src/`, la navigation par tâches est active en permanence et il n'y a rien à retirer ni test à mettre à jour ; l'intention restante (valider la navigation auprès des 7 rôles avant de la généraliser) est portée par T071
 
 **Checkpoint G4**: top 5 à ≤ 2 clics ; temps médian −30 % ; 0 lien hors rôle ; 320 px et clavier validés. **État 2026-11-13 : partiel** — ≤ 2 clics, 0 lien hors rôle, 320 px et clavier prouvés automatiquement ; le temps médian −30 % exige le panel (T011).
 
@@ -156,7 +156,7 @@ des incréments testables indépendamment.
 - [x] T073 [P] [US4] Corriger les erreurs axe sur les surfaces P1 — 9 routes publiques et 9 routes staff à 0 violation (`apres-public.json`, `staff-axe.json`) : contrastes, `aria-pressed` sur lien, régions défilables, tableaux de bord
 - [x] T074 [P] [US4] Ajouter le test axe au CI (`v2/scripts/audit-a11y.mjs`) — job `ergonomie` de `.github/workflows/qualite-ergonomie.yml` : axe, cibles 44 px, débordement 320 px, gate de non-régression
 - [x] T075 [P] [US4] Ajouter le test Lighthouse au CI (`v2/scripts/audit-ergonomie.mjs`) — étape `continue-on-error` : Lighthouse n'est pas une dépendance du projet, l'absence est signalée (`lighthouse: absent`) sans bloquer le gate
-- [ ] T076 [US4] Recette clavier complète (skip link, ordre, focus, pièges) — **partiellement couvert** : recette clavier automatisée (`accessibilite-staff.spec.ts`, `ergonomie-*.spec.ts`) ; pièges de focus en situation réelle à confirmer
+- [ ] T076 [US4] Recette clavier complète (skip link, ordre, focus, pièges) — **partiellement couvert** : recette clavier automatisée (`accessibilite-staff.spec.ts`, `ergonomie-*.spec.ts`), **7/7 verts le 2026-12-05** ; pièges de focus en situation réelle à confirmer
 - [ ] T077 [US4] Recette lecteur d'écran (NVDA ou VoiceOver) sur les trois parcours P1 — **bloqué** : lecteur d'écran (NVDA/VoiceOver) non automatisable ici ; recette humaine requise
 - [ ] T078 [US4] Recette zoom 200 %, contraste élevé, `prefers-reduced-motion` — **bloqué** : zoom 200 %, contraste élevé et `prefers-reduced-motion` à valider par recette humaine
 - [x] T079 [US4] Corriger les cibles < 44 px, dont `.ui-bouton--petit` — 0 cible sous 44 px et 0 débordement à 320 px sur 9 routes publiques et 10 routes staff (`cibles.json`, `cibles-staff.json`)

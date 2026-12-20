@@ -26,7 +26,7 @@ Ces tâches corrigent des failles **existantes**, indépendamment de la feature.
 
 - [x] **T006** Migration `0123_droits_ha.sql` : `droits_ha`, `clotures_sejour`, `commandes_ha`, `logements.checkout_heure`. RLS sur les trois tables.
 - [x] **T007** Schéma Drizzle pour les trois tables + colonne.
-- [ ] **T008** [P] `capacites.yaml` (modèle) : `consigne_clim`, `consigne_chauffage`, `lumieres`, `ouvrir_porte`, `scenario`.
+- [x] **T008** [P] `capacites.yaml` (modèle) : `consigne_clim`, `consigne_chauffage`, `lumieres`, `ouvrir_porte`, `scenario`. — **fait** : `v2/config/capacites.yaml` + chargeur `v2/src/infrastructure/config/capacites-yaml.ts` (`CAPACITES_YAML`). Le modèle est identique aux défauts, et une capacité ajoutée (`volets`) se charge sans code applicatif (`tests/infrastructure/config/capacites-yaml.test.ts`).
 - [x] **T009** [P] Chargeur `v2/src/domain/ha/capacites.ts` : lit le YAML, valide le schéma fermé, refuse une capacité inconnue.
 
 **Checkpoint** : `npm run db:check` vert, capacités chargées.
@@ -37,8 +37,8 @@ Ces tâches corrigent des failles **existantes**, indépendamment de la feature.
 
 - [x] **T010** [P] `capacitesPour(acteur, logement, capacite, cible, instant)` : pur, testable sans base.
 - [x] **T011** `DrizzleDroitsHaRepository` : résolution `(logement, profil, capacite, cible)` sous RLS.
-- [ ] **T012** Résolution du profil : staff par rôle, propriétaire par `logement_proprietaires`, voyageur par jeton + fenêtre.
-- [ ] **T013** Tests des 4 profils × 5 capacités, dont refus hors périmètre (SC-002).
+- [x] **T012** Résolution du profil : staff par rôle, propriétaire par `logement_proprietaires`, voyageur par jeton + fenêtre. — **fait** : `src/lib/server/profil-ha.ts` (rôle → profil, utilisé par l'API et l'écran hôte), `profilEffectif()` (admin → matrice gestionnaire), propriétaire résolu par `DrizzleLogementProprietaireRepository`, voyageur par jeton puis `fenetreSejour` (`tests/lib/server/profil-ha.test.ts`).
+- [x] **T013** Tests des 4 profils × 5 capacités, dont refus hors périmètre (SC-002). — **fait** : `tests/domain/ha/profils-capacites.test.ts` (matrice complète, cible hors périmètre refusée, lecture conservée hors fenêtre) + `tests/routes/proprio-ha.test.ts` (logement hors périmètre).
 
 **Checkpoint** : `vitest` vert sur l'autorisation.
 
@@ -71,10 +71,10 @@ Ces tâches corrigent des failles **existantes**, indépendamment de la feature.
 - [x] **T022 nonies** [US6 ter] `POST /api/sejours/prolonger?apercu=1` : prévisualisation du montant et de la politique, sans écriture.
 - [x] **T022 decies** [US6 ter] Écran de paramétrage (admin, gestionnaire, propriétaire) : politique + remise, i18n ×5.
 - [x] **T022 undecies** [US6 ter] Test : refus après affichage du prix → aucune écriture, fenêtre inchangée.
-- [ ] **T022 ter** [US6 bis] Test : blocage manuel sur 2 nuits → prolongation qui les chevauche refusée (`409 blocage`) ; blocage retiré → prolongation acceptée.
-- [ ] **T023** [US6] Tests : prolongation en cours → effet immédiat, aucun jeton réémis (SC-004).
-- [ ] **T024** [US6] Pas de double facturation avec `depart-tardif`.
-- [ ] **T025** Déplacement : accès et messages remis à jour (complète T004).
+- [x] **T022 ter** [US6 bis] Test : blocage manuel sur 2 nuits → prolongation qui les chevauche refusée (`409 blocage`) ; blocage retiré → prolongation acceptée. — **fait** : `tests/routes/sejours-prolonger.test.ts` (les deux cas, sans écriture sur le refus).
+- [x] **T023** [US6] Tests : prolongation en cours → effet immédiat, aucun jeton réémis (SC-004). — **fait** : même fichier ; la route n'importe pas `creerTokenVoyageur` (test statique), la nouvelle fin étend la fenêtre et le code serrure (`etendreFenetre`), et après `valideA` la demande est refusée.
+- [x] **T024** [US6] Pas de double facturation avec `depart-tardif`. — **fait** : `src/domain/ha/prolongation-extras.ts` + route : une demande non facturée est refusée (remplacée), un extra facturé est **déduit** du montant, jamais cumulé ; tests dédiés (domaine et route).
+- [x] **T025** Déplacement : accès et messages remis à jour (complète T004). — **fait** : `tests/application/deplacer-reservation-messages.test.ts` : accès révoqué, J-7 recalculé sur les nouvelles dates, jeton inchangé.
 
 **Checkpoint** : les quatre transitions sont prouvées.
 
@@ -83,9 +83,9 @@ Ces tâches corrigent des failles **existantes**, indépendamment de la feature.
 ## Phase 5 — Cohérence HA → LCD
 
 - [x] **T026** [US7] Types d'événements `etat.*` sur `POST /api/ha/evenements`.
-- [ ] **T027** Cache 30 s par logement, **jamais** sur la fenêtre (FR-003).
+- [x] **T027** Cache 30 s par logement, **jamais** sur la fenêtre (FR-003). — **fait** : `src/domain/ha/cache-etats.ts` (TTL 30 s, horloge injectée), branché sur les trois écrans via `etats-ha-affichage.ts` ; test prouvant que la fenêtre est recalculée et refusée à 11 h 01 même avec un état chaud.
 - [x] **T028** [US7] Affichage de l'âge et du marquage `périmé` sur chaque écran (FR-019).
-- [ ] **T029** Lecture groupée par box pour 150 logements (FR-026, SC-007).
+- [x] **T029** Lecture groupée par box pour 150 logements (FR-026, SC-007). — **fait** : `src/lib/server/etats-ha-groupes.ts` (une lecture par box, union des cibles, cache par logement) ; test 150 logements / 15 boxes → 15 appels à froid puis 0 en cache chaud.
 
 **Checkpoint** : un geste local se reflète sous 30 s.
 
@@ -106,10 +106,10 @@ Ces tâches corrigent des failles **existantes**, indépendamment de la feature.
 ## Phase 7 — Preuves
 
 - [x] **T035** [P] `grep` SC-009 : aucun `entity_id` dans `v2/`, aucun `domaine.service` arbitraire.
-- [ ] **T036** [P] Mesure SC-007 : 150 logements, 1 000 lectures, p95 consigné.
-- [ ] **T037** Exécuter `quickstart.md`.
-- [ ] **T038** Mettre à jour `docs/registres/etat-reel.md` avec les preuves chiffrées.
-- [ ] **T039** Mesurer FR-023 : révoquer un droit, vérifier que l'action est refusée au coup suivant, horloge en main (< 10 s). Test dédié, pas une déduction.
+- [x] **T036** [P] Mesure SC-007 : 150 logements, 1 000 lectures, p95 consigné. — **fait** : `v2/scripts/mesure-ha.ts` exécuté le 2026-12-05 : écran 150 logements **229,49 ms**, cache chaud p95 **0 ms** (max 0,05 ms), **15** appels box à froid et **0** à chaud (box simulée à 10 ms/appel).
+- [x] **T037** Exécuter `quickstart.md`. — **fait le 2026-12-05** : Q-01 à Q-12 exécutés, tous verts ; résultats recopiés dans `preuves.md`.
+- [x] **T038** Mettre à jour `docs/registres/etat-reel.md` avec les preuves chiffrées. — **fait** : entrée du 2026-12-05 (cache, lecture groupée, prolongation, révocation).
+- [x] **T039** Mesurer FR-023 : révoquer un droit, vérifier que l'action est refusée au coup suivant, horloge en main (< 10 s). Test dédié, pas une déduction. — **fait** : `tests/application/commander-ha-revocation.test.ts` ; refus `non_autorise` au coup suivant, aucun second appel box, durée mesurée très inférieure à 10 s.
 
 ---
 
@@ -180,21 +180,20 @@ Preuves chiffrées | T036-T039 | Mesure SC-007, quickstart exécuté, `etat-reel
 
 ---
 
-## État au 4 décembre 2026
+## État au 5 décembre 2026
 
-**Fait (36 tâches)** : tout le code de la spec. La dernière surface manquante —
-le paramétrage de la prolongation par logement — est livrée sur
-`/proprio/reglages`, ouvert aux trois profils.
+**Fait (49 / 49 tâches)** : tout le code de la spec et toutes les preuves
+demandées. Le quickstart a été exécuté (Q-01 → Q-12), la mesure SC-007 est
+consignée (écran 150 logements 229,49 ms, cache chaud p95 0 ms, 15 appels box
+à froid, 0 à chaud), et la révocation FR-023 est mesurée au coup suivant.
 
-**Reste (13 tâches), aucune ne bloque l'usage :**
+**Limites qui restent, hors tâches :**
 
-| Bloc | Tâches | Ce qui manque |
-|---|---|---|
-`capacites.yaml` par box | T008 | Les défauts du domaine suffisent tant qu'aucune box n'a de config propre. |
-Profil par zone | T012, T013 | Un gestionnaire agit sur tout le tenant ; pas de découpage par zone dans la session. |
-Cache et lecture groupée | T027, T029 | Une lecture par logement ; rien pour 150 logements. |
-Tests de routes | T021, T022 ter, T023, T024, T025 | Le domaine et les écrans sont testés ; ces transitions le sont indirectement, pas en intégration. |
-Preuves chiffrées | T036-T039 | Mesure SC-007, quickstart exécuté, `etat-reel.md`, mesure FR-023. |
+| Limite | Pourquoi elle ne se lève pas ici |
+|---|---|
+| Aucune box Home Assistant réelle joignable | Le port `PortHa` est substitué ; la validation sur HA réelle reste à faire au premier branchement (comme la spec 007 l'a faite après coup). |
+| Aucune serrure Nuki réelle | L'extension de fenêtre est prouvée en base et en route ; la poussée vers le fournisseur reste à brancher. |
+| Migrations | **levée le 2026-12-05** : PostgreSQL 18 jetable — 128 migrations, 121 tables, 103 en RLS, 103 policies, garde-fous 006 et RLS verts. |
 
 **Sur T022 decies — trois décisions :**
 

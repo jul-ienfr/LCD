@@ -1,11 +1,13 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsProprietaires } from "@/lib/i18n-proprietaires";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const t = $derived(traductionsProprietaires(data.langue));
+  const t = $derived(data.t);
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
 
   const messages: Record<string, string> = $derived({
@@ -43,7 +45,7 @@
       {data.ok === "retire"
         ? t.okRetire
         : data.okProprietaire && data.okLogement
-          ? t.okRattache(data.okProprietaire, data.okLogement)
+          ? tf(t.okRattache, { proprietaire: data.okProprietaire, logement: data.okLogement }, data.langue)
           : t.okEnregistre}
     </p>
   {/if}
@@ -131,7 +133,7 @@
   {/if}
 
   <section class="space-y-3">
-    <h2 class="text-lg font-semibold">{t.mandats(data.assignations.length)}</h2>
+    <h2 class="text-lg font-semibold">{tf(t.mandats, { n: data.assignations.length }, data.langue)}</h2>
     {#if data.assignations.length === 0}
       <p class="rounded-2xl border border-dashed border-bordure p-6 text-encre-douce">
         {t.aucunMandat}
@@ -152,7 +154,7 @@
               </p>
               {#if assignation.dateDebut || assignation.dateFin}
                 <p class="text-xs text-encre-faine">
-                  {t.dates(assignation.dateDebut, assignation.dateFin)}
+                  {tf(t.dates, { debut: assignation.dateDebut, fin: assignation.dateFin }, data.langue)}
                 </p>
               {/if}
               {#if assignation.notes}
@@ -166,6 +168,61 @@
               libelle={t.retirer}
               champs={{ logementId: assignation.logementId, userId: assignation.userId }}
             />
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold">{t.litigesTitre}</h2>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="ui-carte"><p class="text-sm text-encre-faine">{t.litigesTotal}</p><p class="mt-1 text-2xl font-semibold">{data.resumeLitiges.total}</p></div>
+      <div class="ui-carte"><p class="text-sm text-encre-faine">{t.litigesOuverts}</p><p class="mt-1 text-2xl font-semibold">{data.resumeLitiges.ouverts}</p></div>
+      <div class="ui-carte"><p class="text-sm text-encre-faine">{t.litigesTaux}</p><p class="mt-1 text-2xl font-semibold">{data.resumeLitiges.taux}</p><p class="text-xs text-encre-faine">{t.litigesTauxAide}</p></div>
+      <div class="ui-carte"><p class="text-sm text-encre-faine">{t.litigesDelai}</p><p class="mt-1 text-2xl font-semibold">{data.resumeLitiges.delai}</p><p class="text-xs text-encre-faine">{t.litigesDelaiAide}</p></div>
+    </div>
+
+    {#if data.litiges.length === 0}
+      <p class="rounded-2xl border border-dashed border-bordure p-6 text-encre-douce">
+        {t.litigesAucun}
+      </p>
+    {:else}
+      <ul class="divide-y divide-bordure rounded-2xl border border-bordure bg-surface">
+        {#each data.litiges as litige (litige.id)}
+          <li class="space-y-2 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="font-medium">{litige.proprietaire} · {litige.periode}</p>
+                <p class="text-xs text-encre-faine">
+                  {tf(t.litigesOuvertLe, { motif: litige.motif, date: litige.creeLe }, data.langue)}
+                </p>
+              </div>
+              <span class="text-sm font-medium">{litige.statutLabel}</span>
+            </div>
+            <p class="text-sm text-encre-douce">{litige.description}</p>
+            {#if litige.resolution}
+              <p class="text-sm">
+                {tf(t.litigesDecision, { decision: litige.resolution }, data.langue)}
+              </p>
+            {/if}
+            {#if litige.statut === "ouvert"}
+              <form method="POST" action="?/resoudreLitige" class="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="litigeId" value={litige.id} />
+                <label class="space-y-1 text-sm">
+                  <span class="ui-label">{t.litigesDecisionLabel}</span>
+                  <select class="ui-champ py-1" name="statut">
+                    <option value="accepte">{t.litigesAccepte}</option>
+                    <option value="refuse">{t.litigesRefuse}</option>
+                  </select>
+                </label>
+                <label class="min-w-64 flex-1 space-y-1 text-sm">
+                  <span class="ui-label">{t.litigesReponse}</span>
+                  <textarea class="ui-champ py-1" name="resolution" rows="2" maxlength="1000" required></textarea>
+                </label>
+                <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">{t.enregistrer}</button>
+              </form>
+            {/if}
           </li>
         {/each}
       </ul>

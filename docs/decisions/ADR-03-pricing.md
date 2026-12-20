@@ -68,3 +68,34 @@ marché maison.**
 
 - `specs/002-parite-lodgify/contracts/pricing.md`
 - `docs/analyses/LODGIFY-VS-LCD-2026-11.md` §Tarifs
+
+## Amendement 2026-12-06 — saisons, canal et last-minute
+
+Décision complémentaire (spec 009, US4) :
+
+1. Une **saison** remplace le prix de base sur sa période, fin exclue. Elle
+   peut viser un logement ou tout le tenant (`logement_id` null). La priorité
+   la plus haute gagne ; à priorité égale, la saison du logement prime sur la
+   globale, puis la date de début la plus récente.
+2. Une **règle de canal** ajuste le prix en points de base (`regle`) ou impose
+   un prix fixe (`fixe`), réglable par canal et par logement.
+3. Une **règle last-minute** applique une remise aux nuits futures dans sa
+   fenêtre (0 à 60 jours) ; elle ne s'applique jamais à une nuit passée.
+4. Ordre de calcul : base → saison → canal → last-minute → plancher. Le prix
+   final ne descend jamais sous le plancher.
+5. Le même calcul sert au devis direct et à l'aperçu public : le prix affiché
+   est celui qui sera facturé. Le prix poussé vers un fournisseur suit le même
+   ordre dès que son adaptateur expose les règles de canal.
+
+Complément 2026-12-06 :
+
+- Une **gap night** est une nuit libre isolée entre deux séjours ; elle reçoit
+  la remise de la règle dont la fenêtre couvre la longueur du trou.
+- Une **remise long séjour** s'applique à partir d'un palier de nuits ; le
+  palier le plus haut atteint gagne, puis la remise la plus forte.
+- Un **plancher par logement** borne le prix final, après toutes les remises.
+- Une **règle de prix par canal** ne s'applique au push fournisseur que si le
+  `external_listing_id` du canal correspond au `externalRatePlanId` poussé ;
+  aucun canal n'est mappé au hasard.
+- Ordre complet : base → saison → canal → last-minute → gap night → remise
+  long séjour → plancher.

@@ -19,12 +19,15 @@ import { echecSaisie } from "@/lib/server/saisie";
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNuki } from "@/lib/i18n-nuki";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const [integration, logements] = await Promise.all([
@@ -36,6 +39,8 @@ export const load: PageServerLoad = async (event) => {
   ]);
 
   return {
+    langue,
+    t: traductionsNuki(langue),
     configuree: creerSerrureNuki().estDisponible(),
     active: integration?.actif ?? false,
     majLe: integration?.majLe.slice(0, 16).replace("T", " ") ?? null,

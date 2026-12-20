@@ -1,12 +1,14 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsPlanningImport } from "@/lib/i18n-planning-import";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  const t = $derived(traductionsPlanningImport(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -51,7 +53,7 @@
 
   {#if data.fluxOk}
     <p class="ui-alerte ui-alerte--ok" role="status">
-      {t.fluxOk(data.fluxOk)}
+      {tf(t.fluxOk, { libelle: data.fluxOk }, data.langue)}
     </p>
   {:else if data.fluxErreur}
     <p class="ui-alerte ui-alerte--danger" role="alert">{data.fluxErreur}</p>
@@ -119,7 +121,7 @@
 
     <section class="ui-carte space-y-4">
       <div>
-        <h2 class="text-lg font-semibold">{t.abonnementTitre(data.logement.nom)}</h2>
+        <h2 class="text-lg font-semibold">{tf(t.abonnementTitre, { nom: data.logement.nom }, data.langue)}</h2>
         <p class="mt-1 text-sm text-encre-douce">{t.abonnementDescription}</p>
       </div>
       <label class="ui-champ-groupe">
@@ -135,7 +137,7 @@
     <section class="ui-carte space-y-4">
       <div>
         <h2 class="text-lg font-semibold">
-          {t.importTitre(data.logement.nom)}
+          {tf(t.importTitre, { nom: data.logement.nom }, data.langue)}
         </h2>
         <p class="mt-1 text-sm text-encre-douce">{t.importDescription}</p>
       </div>
@@ -188,17 +190,17 @@
         {@const resultat = form.resultat}
         <div class="space-y-3">
           <div class="flex flex-wrap gap-2">
-            <span class="ui-badge ui-badge--ok">{t.cree(resultat.crees)}</span>
-            <span class="ui-badge">{t.blocages(resultat.blocages)}</span>
-            <span class="ui-badge">{t.maj(resultat.misAJour)}</span>
-            <span class="ui-badge">{t.deja(resultat.deja)}</span>
+            <span class="ui-badge ui-badge--ok">{tf(t.cree, { code: resultat.crees }, data.langue)}</span>
+            <span class="ui-badge">{tf(t.blocages, { n: resultat.blocages }, data.langue)}</span>
+            <span class="ui-badge">{tf(t.maj, { n: resultat.misAJour }, data.langue)}</span>
+            <span class="ui-badge">{tf(t.deja, { n: resultat.deja }, data.langue)}</span>
             {#if resultat.conflits > 0}
               <span class="ui-badge ui-badge--danger">
-                {t.conflits(resultat.conflits)}
+                {tf(t.conflits, { n: resultat.conflits }, data.langue)}
               </span>
             {/if}
             {#if resultat.ignores > 0}
-              <span class="ui-badge">{t.ignores(resultat.ignores)}</span>
+              <span class="ui-badge">{tf(t.ignores, { n: resultat.ignores }, data.langue)}</span>
             {/if}
           </div>
 
@@ -286,16 +288,16 @@
                   <p class="break-all text-xs text-encre-faine">{flux.url}</p>
                   <p class="mt-1 text-xs text-encre-faine">
                     {#if flux.derniereSync}
-                      {t.dernierSucces(flux.derniereSync)}
+                      {tf(t.dernierSucces, { date: flux.derniereSync }, data.langue)}
                     {:else}
                       {t.jamaisSynchronise}
                     {/if}
-                    · {t.intervalle(flux.intervalleMinutes)}
-                    · {t.prochainEssai(flux.prochainEssai)}
+                    · {tf(t.intervalle, { minutes: flux.intervalleMinutes }, data.langue)}
+                    · {tf(t.prochainEssai, { date: flux.prochainEssai }, data.langue)}
                   </p>
                   {#if flux.echecsConsecutifs > 0}
                     <p class="mt-1 text-xs text-danger">
-                      {t.echecs(flux.echecsConsecutifs)}
+                      {tf(t.echecs, { n: flux.echecsConsecutifs }, data.langue)}
                     </p>
                   {/if}
                 </div>
@@ -328,7 +330,7 @@
                   <ul class="mt-2 space-y-1">
                     {#each flux.runs as run (run.id)}
                       <li>
-                        {t.execution(run.debut, run.statut, run.crees, run.misAJour, run.annules, run.conflits)}
+                        {tf(t.execution, { debut: run.debut, statut: run.statut, crees: run.crees, maj: run.misAJour, annules: run.annules, conflits: run.conflits }, data.langue)}
                         {#if run.statutHttp} (HTTP {run.statutHttp}){/if}
                         {#if run.dureeMs} · {run.dureeMs} ms{/if}
                       </li>

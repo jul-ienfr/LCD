@@ -16,8 +16,12 @@ import {
 } from "@/infrastructure/db/repositories/releves-repository";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { RequestHandler } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 export const GET: RequestHandler = async (event) => {
+  const langue = langueRequete(event);
+  const tApi = traductionsApiInterne(langue);
   const session = requireRole(event, ["proprietaire", "admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const estProprietaire = session.user.role === "proprietaire";
@@ -27,10 +31,10 @@ export const GET: RequestHandler = async (event) => {
     event.params.id,
   );
   if (!releve) {
-    return new Response("Relevé introuvable", { status: 404 });
+    return new Response(tApi.releveIntrouvable, { status: 404 });
   }
   if (estProprietaire && releve.proprietaireId !== session.user.id) {
-    return new Response("Accès refusé", { status: 403 });
+    return new Response(tApi.accesRefuse, { status: 403 });
   }
 
   // Trace du téléchargement portail (idempotent par envoiRef).

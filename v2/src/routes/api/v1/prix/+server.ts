@@ -1,6 +1,8 @@
 ﻿import { dateIsoValide, nuitsEntre } from "@/domain/calendrier";
 import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-repository";
 import { authentifierApi, erreurApi } from "@/lib/server/api-auth";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 import {
   dateRequise,
   erreurInterne,
@@ -9,7 +11,9 @@ import {
 } from "@/lib/server/api-v1";
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = async ({ request, url, locals }) => {
+export const GET: RequestHandler = async ({ request, url, locals, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   const auth = await authentifierApi({ request, url, locals }, "prix:lire");
   if (!auth.ok) return auth.reponse;
 
@@ -19,6 +23,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
     auth.requestId,
     auth.headers,
     100,
+    langue,
   );
   if (logementId instanceof Response) return logementId;
   const debut = dateRequise(
@@ -27,15 +32,23 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
     auth.requestId,
     auth.headers,
     dateIsoValide,
+    langue,
   );
   if (debut instanceof Response) return debut;
-  const fin = dateRequise(url, "fin", auth.requestId, auth.headers, dateIsoValide);
+  const fin = dateRequise(
+    url,
+    "fin",
+    auth.requestId,
+    auth.headers,
+    dateIsoValide,
+    langue,
+  );
   if (fin instanceof Response) return fin;
   if (nuitsEntre(debut, fin) <= 0) {
     return erreurApi(
       400,
       "parametre_invalide",
-      "La date de fin doit Ãªtre postÃ©rieure Ã  la date de dÃ©but.",
+      tApi.dateFinApresDebut,
       auth.requestId,
       auth.headers,
     );
@@ -63,7 +76,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
       auth.headers,
     );
   } catch (erreur) {
-    return erreurInterne(auth.requestId, auth.headers, erreur);
+    return erreurInterne(auth.requestId, auth.headers, erreur, langue);
   }
 };
 

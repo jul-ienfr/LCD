@@ -127,7 +127,7 @@ export default async function PageFacture({
               {facture.echeance ? ` · échéance ${facture.echeance}` : ""}
             </p>
           </div>
-          <div className="text-right text-sm text-encre-douce">
+          <div className="text-end text-sm text-encre-douce">
             <p className="font-semibold text-encre">
               {tenant?.nom ?? "LCD Parc"}
             </p>
@@ -151,7 +151,7 @@ export default async function PageFacture({
               <p className="text-sm text-encre-douce">{facture.clientEmail}</p>
             ) : null}
           </div>
-          <div className="sm:text-right">
+          <div className="sm:text-end">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-encre-faine">
               Statut
             </h2>
@@ -161,22 +161,22 @@ export default async function PageFacture({
 
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-bordure text-left">
+            <tr className="border-b border-bordure text-start">
               <th className="py-2 font-medium">Désignation</th>
-              <th className="py-2 text-right font-medium">Qté</th>
-              <th className="py-2 text-right font-medium">P.U.</th>
-              <th className="py-2 text-right font-medium">Total</th>
+              <th className="py-2 text-end font-medium">Qté</th>
+              <th className="py-2 text-end font-medium">P.U.</th>
+              <th className="py-2 text-end font-medium">Total</th>
             </tr>
           </thead>
           <tbody>
             {facture.lignes.map((ligne) => (
               <tr className="border-b border-bordure" key={ligne.id}>
                 <td className="py-2">{ligne.designation}</td>
-                <td className="py-2 text-right">{ligne.quantite}</td>
-                <td className="py-2 text-right">
+                <td className="py-2 text-end">{ligne.quantite}</td>
+                <td className="py-2 text-end">
                   {formaterEuros(ligne.prixUnitaireCentimes)}
                 </td>
-                <td className="py-2 text-right">
+                <td className="py-2 text-end">
                   {formaterEuros(ligne.totalCentimes)}
                 </td>
               </tr>
@@ -184,7 +184,7 @@ export default async function PageFacture({
           </tbody>
         </table>
 
-        <section className="ml-auto max-w-xs space-y-1 text-sm">
+        <section className="ms-auto max-w-xs space-y-1 text-sm">
           <div className="flex justify-between">
             <span className="text-encre-douce">Total HT</span>
             <span>{formaterEuros(facture.montantHtCentimes)}</span>

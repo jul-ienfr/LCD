@@ -13,6 +13,7 @@ import {
   fournisseurConfigure,
 } from "@/infrastructure/adapters/fournisseurs";
 import { DrizzleBlocageRepository } from "@/infrastructure/db/repositories/blocage-repository";
+import { DrizzleCanalRepository } from "@/infrastructure/db/repositories/canal-repository";
 import { DrizzleDemandeSyncRepository } from "@/infrastructure/db/repositories/demande-sync-repository";
 import { DrizzleFournisseurRepository } from "@/infrastructure/db/repositories/fournisseur-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
@@ -20,10 +21,12 @@ import { DrizzlePlanTarifaireRepository } from "@/infrastructure/db/repositories
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { DrizzleRestrictionSejourRepository } from "@/infrastructure/db/repositories/restriction-sejour-repository";
 import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-repository";
+import { DrizzleTarificationRepository } from "@/infrastructure/db/repositories/tarification-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
 import { acquerirVerrouSysteme } from "@/infrastructure/db/verrou-systeme";
 import { jourParis } from "@/lib/date-paris";
 import { env } from "@/lib/env";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 import { logErreur, logInfo } from "@/lib/logger";
 import { notifierAlerte, ouvrirAlerte, resoudreAlerte } from "./alertes-exploitation";
 
@@ -228,7 +231,7 @@ export async function executerCycleFournisseurs(
         details.push({
           ...base,
           statut: "ignore",
-          message: "Fournisseur désactivé par le super-admin.",
+          message: traductionsApiInterne("fr").fournisseurDesactive,
           crees: 0,
           misAJour: 0,
           conflits: 0,
@@ -281,6 +284,8 @@ export async function executerCycleFournisseurs(
           new DrizzleLogementRepository(),
           new DrizzlePlanTarifaireRepository(),
           new DrizzleTenantRepository(),
+          new DrizzleCanalRepository(),
+          new DrizzleTarificationRepository(),
         );
 
         try {
@@ -310,7 +315,7 @@ export async function executerCycleFournisseurs(
         } catch (erreur) {
           logErreur("fournisseur.sync.logement", erreur);
           const message =
-            erreur instanceof Error ? erreur.message : "Erreur inconnue.";
+            erreur instanceof Error ? erreur.message : traductionsApiInterne("fr").erreurInconnue;
           details.push({
             ...base,
             statut: "erreur",

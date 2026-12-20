@@ -172,4 +172,45 @@ describe("GererCaution — refus", () => {
     const liberee = await sansStatut.liberer("t1", caution.id);
     expect(liberee.id).toBe(caution.id);
   });
+
+  it("signale une caution introuvable sur la session hébergée", async () => {
+    const cautions = new CautionRepositoryMemoire();
+    cautions.enregistrerEmpreinte = async () => null;
+    const paiement = {
+      creerSessionEmpreinte: vi.fn().mockResolvedValue({
+        id: "pi_1",
+        url: "https://paiement.test/pi_1",
+      }),
+    } as unknown as Paiement;
+    await expect(
+      new GererCaution(cautions, paiement).prendreEmpreinte({
+        ...BASE,
+        successUrl: "https://lcd.test/ok",
+        cancelUrl: "https://lcd.test/ko",
+      }),
+    ).rejects.toThrow("Caution introuvable");
+  });
+
+  it("refuse une session hébergée sans capture directe possible", async () => {
+    const paiement = {
+      creerSessionEmpreinte: vi.fn(),
+    } as unknown as Paiement;
+    await expect(
+      new GererCaution(new CautionRepositoryMemoire(), paiement).prendreEmpreinte(BASE),
+    ).rejects.toThrow("empreinte bancaire n'est pas disponible");
+  });
+
+  it("renouvelle sans annulation quand le prestataire ne le permet pas", async () => {
+    const cautions = new CautionRepositoryMemoire();
+    await new GererCaution(cautions, paiementComplet()).prendreEmpreinte(BASE);
+    const paiement = {
+      creerEmpreinte: vi.fn().mockResolvedValue({
+        id: "pi_2",
+        clientSecret: "secret",
+        statut: "requires_capture",
+      }),
+    } as unknown as Paiement;
+    const resultat = await new GererCaution(cautions, paiement).renouveler(BASE);
+    expect(resultat.caution.empreinteId).toBe("pi_2");
+  });
 });

@@ -1,12 +1,14 @@
 <script lang="ts">
+  import { formaterDateHeure } from "@/lib/i18n/formater";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsFinance } from "@/lib/i18n-finance";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const t = $derived(traductionsFinance(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -106,7 +108,7 @@
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div role="region" tabindex="0" aria-label={tNav.tableauDefilant}  class="overflow-x-auto rounded-carte border border-bordure bg-surface">
-        <table class="w-full min-w-[980px] text-left text-sm">
+        <table class="w-full min-w-[980px] text-start text-sm">
           <thead
             class="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine"
           >
@@ -125,7 +127,7 @@
             {#each data.sorties as sortie (sortie.id)}
               <tr class="border-b border-bordure align-top last:border-0">
                 <td class="p-3 text-xs text-encre-faine">
-                  {sortie.createdAt.toLocaleString("fr-FR")}
+                  {formaterDateHeure(sortie.createdAt, data.langue, "short")}
                 </td>
                 <td class="p-3">{sortie.typeLibelle}</td>
                 <td class="p-3">
@@ -145,7 +147,7 @@
                   </span>
                   {#if sortie.payeeLe}
                     <span class="mt-1 block text-xs text-encre-faine">
-                      {t.payeeLe(sortie.payeeLe.toLocaleDateString())}
+                      {tf(t.payeeLe, { date: sortie.payeeLe.toLocaleDateString() }, data.langue)}
                     </span>
                   {/if}
                 </td>

@@ -22,8 +22,12 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsFils } from "@/lib/i18n-fils";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const tNav = traductionsNavigation(langueRequete(event));
   const session = requireRole(event, ["admin", "hote", "operateur"]);
   const tenantId = tenantIdDeSession(session);
   const canalDemande = event.url.searchParams.get("canal") ?? "";
@@ -45,7 +49,7 @@ export const load: PageServerLoad = async (event) => {
         (fil) => fil.logementId !== null && ids.has(fil.logementId),
       );
 
-  return {
+  return { tNav,
     t: traductionsCommunication(langueRequete(event)),
     langue: langueRequete(event),
     fils: filsVisibles.map((fil) => ({
@@ -114,7 +118,7 @@ export const actions = {
       logErreur("fils.creer", error, { tenantId });
       return fail(500, {
         ok: false,
-        message: "Erreur inattendue pendant la création du fil.",
+        message: traductionsFils(langueRequete(event)).erreurCreationFil,
       });
     }
   },

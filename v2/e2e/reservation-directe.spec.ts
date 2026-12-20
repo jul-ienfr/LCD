@@ -20,6 +20,7 @@ test("réservation directe : tarifs, devis, demande et espace séjour", async ({
   await page.goto("/hote/logements");
   await page.fill('input[name="code"]', code);
   await page.fill('input[name="nom"]', nom);
+  await page.selectOption('select[name="modeReservation"]', "demande");
   await page.getByRole("button", { name: "Créer le logement" }).click();
   await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
 

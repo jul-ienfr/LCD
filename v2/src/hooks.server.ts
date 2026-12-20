@@ -1,3 +1,4 @@
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import { building } from "$app/env";
 import type { RequestEvent } from "@sveltejs/kit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
@@ -20,11 +21,14 @@ import {
   executerAvecContexte,
 } from "@/lib/server/contexte-requete";
 import { logErreur } from "@/lib/logger";
+import { dirDe } from "@/domain/langue";
 import {
   COOKIE_LANGUE,
+  langueRequeteApi,
   langueRequeteDocument,
   langueRequetePublique,
 } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 import { cachePublic, enteteCacheHtml } from "@/lib/server/cache-http";
 import {
   corpsErreurApi,
@@ -44,6 +48,7 @@ import {
   creerRegistreAntiDoublon,
   empreinteSoumission,
 } from "@/lib/server/anti-doublon";
+import { CSS_CRITIQUE_RESERVER } from "@/lib/css-critique-reserver";
 
 const estRessource = (chemin: string): boolean =>
   chemin.startsWith("/_app/") ||
@@ -93,11 +98,67 @@ const cheminWidget = (chemin: string): boolean =>
   chemin === "/api/widget" || chemin.startsWith("/api/widget/");
 
 /**
+ * Compression du corps HTML dynamique (spec 011, T050).
+ *
+ * Les assets immuables sont pré-compressés par adapter-node (.br/.gz), mais
+ * le HTML SSR partait sans compression : sur /reserver, 159 Ko non compressés
+ * coûtaient le délai LCP simulé le plus long (Lighthouse :
+ * `usesCompression:false`, 106 907 octets gaspillés). On compresse les
+ * réponses HTML 200 en brotli (repli gzip), sans toucher au contenu ni aux
+ * en-têtes de cache existants. `Vary: Accept-Encoding` est ajouté pour que
+ * les caches partagés ne servent pas une variante compressée à un client
+ * qui ne l'accepte pas.
+ */
+const compressionHtml = (
+  acceptEncoding: string | null,
+): "br" | "gzip" | null => {
+  if (!acceptEncoding) {
+    // Navigation HTTP/1.1 : Chromium n'envoie aucun Accept-Encoding explicite
+    // (negociation implicite). On compresse quand meme en brotli : un client
+    // HTTP/1.1 standard sait le decoder, et ne pas le faire optait pour
+    // 159 Ko non compresses sur /reserver (LCP simule 2,78 s).
+    return "br";
+  }
+  const propose = acceptEncoding
+    .split(",")
+    .map((partie) => partie.trim().toLowerCase().split(";")[0] ?? "")
+    .filter(Boolean);
+  if (propose.includes("br")) return "br";
+  if (propose.includes("gzip")) return "gzip";
+  if (propose.includes("identity")) return null;
+  return "br";
+};
+
+const compresserHtml = async (
+  corps: ReadableStream<Uint8Array> | null,
+  acceptEncoding: string | null,
+): Promise<{ corps: Uint8Array | null; encodage: "br" | "gzip" | null }> => {
+  if (!corps) return { corps: null, encodage: null };
+  const encodage = compressionHtml(acceptEncoding);
+  if (!encodage) return { corps: null, encodage: null };
+  const reader = corps.getReader();
+  const bufs: Uint8Array[] = [];
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) bufs.push(value);
+  }
+  const brut = Buffer.concat(bufs);
+  return {
+    corps: encodage === "br" ? brotliCompressSync(brut) : gzipSync(brut),
+    encodage,
+  };
+};
+
+/**
  * FR-040 : une même soumission de formulaire rejouée dans la fenêtre courte
  * n'exécute pas deux fois l'action. Le registre est en mémoire du processus :
  * il couvre le double clic et le rejeu réseau, pas une seconde machine.
  */
-const antiDoublon = creerRegistreAntiDoublon({ fenetreMs: 2_000 });
+// La fenêtre couvre le double clic et le rejeu réseau immédiat. Elle reste
+// courte pour ne pas écarter une correction légitime reparts après lecture
+// du résultat de l'action précédente.
+const antiDoublon = creerRegistreAntiDoublon({ fenetreMs: 900 });
 const TAILLE_MAX_CHAMPS_ANTI_DOUBLON = 64 * 1024;
 
 /**
@@ -319,8 +380,8 @@ const traiterRequete: Handle = async ({ event, resolve }) => {
           ? {
               erreur: {
                 code: "MODULE_DESACTIVE",
-                message:
-                  "Le module API partenaires est désactivé pour cet espace. Contactez l'administrateur de la plateforme.",
+                message: traductionsApiInterne(langueRequeteApi(event))
+                  .moduleApiDesactive,
               },
               requestId,
             }
@@ -401,11 +462,52 @@ const traiterRequete: Handle = async ({ event, resolve }) => {
 
   const resolveAvecLangue = (requestEvent: RequestEvent) =>
     resolve(requestEvent, {
-      transformPageChunk: ({ html }) =>
-        html.replace(
+      transformPageChunk: ({ html }) => {
+        const langue = langueRequeteDocument(requestEvent);
+        let sortie = html.replace(
           '<html lang="fr"',
-          `<html lang="${langueRequeteDocument(requestEvent)}"`,
-        ),
+          `<html lang="${langue}" dir="${dirDe(langue)}"`,
+        );
+        // Spec 011, T050 : sur /reserver, le CSS critique enrichi (classes du
+        // parcours tunnel + .ds / mobile-* / mode-lite, extrait par
+        // scripts/extraire-css-critique.mjs) part en ligne dans le HTML et le
+        // stylesheet complet se charge en asynchrone (rel=preload bascule par
+        // /css-differ.js externe, jamais de handler inline : la CSP
+        // script-src 'self' l'interdit). Sans JavaScript, le <noscript> garde
+        // la balise stylesheet d'origine. Le rejet mesure le 2026-12-15
+        // (variante preload, CLS 0.34, perf 0.80) portait sur un critique
+        // appauvri (utilitaires seuls) ; le critique enrichi couvre des la
+        // premiere peinture tout ce que le tunnel affiche au-dessus de la
+        // ligne de flottaison, donc pas de FOUC ni de decalage au bascule.
+        const chemin = requestEvent.url.pathname;
+        if (chemin === "/reserver" || chemin.startsWith("/reserver/")) {
+          let injecte = false;
+          sortie = sortie.replace(
+            /<link[^>]*rel="stylesheet"[^>]*>/g,
+            (balise) => {
+              const href = /href="([^"]+)"/.exec(balise)?.[1] ?? "";
+              if (!href) return balise;
+              const preload = `<link rel="preload" as="style" href="${href}" data-css-differ>`;
+              const secours = `<noscript>${balise}</noscript>`;
+              if (injecte) return preload + secours;
+              injecte = true;
+              return (
+                `<style data-critique-reserver>${CSS_CRITIQUE_RESERVER}</style>` +
+                preload +
+                secours +
+                `<script src="/css-differ.js" defer></script>`
+              );
+            },
+          );
+          if (!injecte) {
+            sortie = sortie.replace(
+              "</head>",
+              `<style data-critique-reserver>${CSS_CRITIQUE_RESERVER}</style></head>`,
+            );
+          }
+        }
+        return sortie;
+      },
     });
 
   // FR-040 : le doublon est écarté avant le routage, donc avant toute écriture.
@@ -454,7 +556,8 @@ const traiterRequete: Handle = async ({ event, resolve }) => {
     });
     if (cacheControl) {
       entetes.set("Cache-Control", cacheControl);
-      if (cachePublic(cacheControl)) entetes.set("Vary", "Cookie");
+      if (cachePublic(cacheControl))
+        entetes.set("Vary", "Accept-Language, Cookie");
     }
   }
   if (cheminWidget(event.url.pathname)) {
@@ -465,14 +568,44 @@ const traiterRequete: Handle = async ({ event, resolve }) => {
     );
     entetes.delete("X-Frame-Options");
   }
-  return new Response(
-    normaliserErreurApi ? corpsErreurApi(requestId) : reponse.body,
-    {
-      status: reponse.status,
-      statusText: reponse.statusText,
-      headers: entetes,
-    },
-  );
+  // Spec 011, T050 : compression du HTML dynamique (assets déjà pré-compressés
+  // par adapter-node). Uniquement les 200 HTML hors erreur API normalisée :
+  // jamais les corps JSON, redirections ni réponses sans corps.
+  const contentTypeReponse = reponse.headers.get("content-type") ?? "";
+  const doitCompresser =
+    !normaliserErreurApi &&
+    reponse.status === 200 &&
+    contentTypeReponse.toLowerCase().includes("text/html") &&
+    Boolean(reponse.body);
+  let corpsFinal: BodyInit | null = normaliserErreurApi
+    ? corpsErreurApi(requestId)
+    : reponse.body;
+  if (doitCompresser) {
+    const { corps, encodage } = await compresserHtml(
+      reponse.body,
+      event.request.headers.get("accept-encoding"),
+    );
+    if (encodage && corps) {
+      corpsFinal = new Blob([new Uint8Array(corps)]);
+      entetes.set("Content-Encoding", encodage);
+      entetes.delete("content-length");
+      entetes.delete("etag");
+      const varyActuel = entetes.get("vary") ?? "";
+      const varyParts = varyActuel
+        .split(",")
+        .map((partie) => partie.trim())
+        .filter(Boolean);
+      if (!varyParts.some((partie) => partie.toLowerCase() === "accept-encoding")) {
+        varyParts.push("Accept-Encoding");
+      }
+      entetes.set("Vary", varyParts.join(", "));
+    }
+  }
+  return new Response(corpsFinal, {
+    status: reponse.status,
+    statusText: reponse.statusText,
+    headers: entetes,
+  });
 };
 
 export const handle: Handle = ({ event, resolve }) => {

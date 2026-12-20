@@ -204,6 +204,8 @@ describe("EnregistrerPaiement — branches défensives", () => {
         cree: false,
       }),
       trouverParRef: (t, ref) => base.trouverParRef(t, ref),
+      trouverParId: (t, id) => base.trouverParId(t, id),
+      listerRemboursements: (t, id) => base.listerRemboursements(t, id),
       listerParFacture: (t, id) => base.listerParFacture(t, id),
       listerParReservation: (t, id) => base.listerParReservation(t, id),
       listerParMois: (t, d, f) => base.listerParMois(t, d, f),
@@ -246,5 +248,48 @@ describe("EnregistrerPaiement — branches défensives", () => {
 
     expect(resultat.resteCentimes).toBe(0);
     expect(resultat.facture.statut).toBe("emise");
+  });
+
+  it("refuse un mode inconnu et un montant crypto incohérent", async () => {
+    const { factures, facture } = await factureEmise("FAC-2026-0209");
+    const uc = new EnregistrerPaiement(
+      new PaiementRepositoryMemoire(),
+      factures,
+    );
+    await expect(
+      uc.executer({
+        tenantId,
+        factureId: facture.id,
+        ref: "pay-00000019",
+        montantCentimes: 1_000,
+        mode: "inconnu" as never,
+        datePaiement: "2026-11-22",
+      }),
+    ).rejects.toMatchObject({ code: "PAIEMENT_INVALIDE" });
+
+    await expect(
+      uc.executer({
+        tenantId,
+        factureId: facture.id,
+        ref: "pay-00000020",
+        montantCentimes: 1_000,
+        mode: "crypto",
+        crypto: {
+          fournisseur: "btcpay",
+          actif: "BTC",
+          reseau: "bitcoin",
+          montantCrypto: "0.001",
+          tauxEur: "30000",
+          dateTaux: "2026-12-10",
+          sourceTaux: "btcpay",
+          txid: "tx-1",
+          adresse: null,
+          confirmations: 1,
+          statut: "confirme",
+          fraisReseauCentimes: 0,
+        },
+        datePaiement: "2026-11-22",
+      }),
+    ).rejects.toThrow(/montant crypto/);
   });
 });

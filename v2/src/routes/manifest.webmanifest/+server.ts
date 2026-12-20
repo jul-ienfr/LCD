@@ -1,8 +1,13 @@
 import type { RequestHandler } from "./$types";
+import { dirDe } from "@/domain/langue";
 import { themeResolu } from "@/lib/apparence";
+import { catalogueInvite } from "@/lib/i18n/catalogues/invite";
 import { lireApparencePubliee } from "@/lib/server/apparence";
+import { langueRequetePublique } from "@/lib/server/langue";
 
-export const GET: RequestHandler = async () => {
+export const GET: RequestHandler = async (event) => {
+  const langue = langueRequetePublique(event);
+  const invite = catalogueInvite(langue);
   const apparence = await lireApparencePubliee();
   const theme = themeResolu(apparence);
   const identite = apparence.identite;
@@ -13,8 +18,8 @@ export const GET: RequestHandler = async () => {
     short_name: identite.nom.slice(0, 12) || "LCD Parc",
     description:
       "Conciergerie locative saisonnière : hôte, voyageur, propriétaire, prestataire.",
-    lang: "fr",
-    dir: "ltr",
+    lang: langue,
+    dir: dirDe(langue),
     start_url: "/",
     scope: "/",
     display: "standalone",
@@ -38,9 +43,21 @@ export const GET: RequestHandler = async () => {
       },
     ],
     shortcuts: [
-      { name: "Réserver un séjour", short_name: "Réserver", url: "/reserver" },
-      { name: "Espace voyageur", short_name: "Voyageur", url: "/voyageur" },
-      { name: "Espace hôte", short_name: "Hôte", url: "/hote" },
+      {
+        name: invite.aide.piedReserver,
+        short_name: invite.vitrine.piedReserver,
+        url: "/reserver",
+      },
+      {
+        name: invite.voyageur.espaceVoyageur,
+        short_name: invite.voyageur.espaceVoyageur,
+        url: "/voyageur",
+      },
+      {
+        name: invite.vitrine.piedEspaceHote,
+        short_name: invite.vitrine.piedEspaceHote,
+        url: "/hote",
+      },
     ],
   };
 
@@ -48,6 +65,7 @@ export const GET: RequestHandler = async () => {
     headers: {
       "content-type": "application/manifest+json; charset=utf-8",
       "cache-control": "public, max-age=300",
+      vary: "Cookie, Accept-Language",
     },
   });
 };

@@ -19,6 +19,10 @@ import { echecSaisie } from "@/lib/server/saisie";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsInventaire } from "@/lib/i18n-inventaire";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { formaterEuros } from "@/lib/i18n/formater";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 const CLASSES: Record<EtatBien, string> = {
   1: "ui-badge ui-badge--danger",
@@ -32,11 +36,11 @@ function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
 }
 
-function centimes(donnees: FormData, nom: string): number | null {
+function centimes(donnees: FormData, nom: string, message: string): number | null {
   const valeur = texte(donnees, nom).replace(",", ".");
   if (!valeur) return null;
   if (!/^\d+(\.\d{1,2})?$/.test(valeur)) {
-    throw new ErreurMetier("INVENTAIRE_INVALIDE", `Le champ « ${nom} » doit être un prix positif (ex. 29,90).`);
+    throw new ErreurMetier("INVENTAIRE_INVALIDE", message);
   }
   return Math.round(Number(valeur) * 100);
 }
@@ -46,6 +50,9 @@ function retour(logementId: string, suffixe: string): never {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsInventaire(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const logements = filtrerParPerimetre(
@@ -63,8 +70,8 @@ export const load: PageServerLoad = async (event) => {
       )
     : null;
 
-  return {
-    langue: langueRequete(event),
+  return { t, tNav,
+    langue,
     logements: logements.map((entree) => ({ id: entree.id, nom: entree.nom })),
     logement: logement ? { id: logement.id, nom: logement.nom } : null,
     biens: (tableau?.biens ?? []).map((bien) => ({
@@ -86,9 +93,7 @@ export const load: PageServerLoad = async (event) => {
           total: tableau.stats.nbBiens,
           rotations: tableau.stats.rotations,
           ageMoyen: tableau.stats.ageMoyenJours ?? "—",
-          budget: new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(
-            tableau.stats.budgetPrevisionnelCentimes / 100,
-          ),
+          budget: formaterEuros(tableau.stats.budgetPrevisionnelCentimes, langue),
         }
       : { total: 0, rotations: 0, ageMoyen: "—", budget: "0,00 €" },
     alertes: {
@@ -117,6 +122,8 @@ export const actions = {
   enregistrer: async (event) => {
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsInventaire(langue);
     const donnees = await event.request.formData();
     const logementId = texte(donnees, "logementId");
     const qr = texte(donnees, "qr");
@@ -133,7 +140,11 @@ export const actions = {
         categorie: texte(donnees, "categorie"),
         label: texte(donnees, "label"),
         dateAchat: texte(donnees, "dateAchat") || null,
-        prixAchatCentimes: centimes(donnees, "prixAchat"),
+        prixAchatCentimes: centimes(
+          donnees,
+          "prixAchat",
+          tf(t.msgPrixPositif, { nom: "prixAchat" }, langue),
+        ),
         fournisseur: texte(donnees, "fournisseur") || null,
         garantieFin: texte(donnees, "garantieFin") || null,
         etat: Number(texte(donnees, "etat")) as EtatBien,

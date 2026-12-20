@@ -1,16 +1,26 @@
 <script lang="ts">
-  import { euros } from "@/domain/offres";
+  import { page } from "$app/state";
+  import { alternates } from "@/lib/i18n/alternates";
+  import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
 
   let { data }: { data: PageData } = $props();
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+
+  /** URL canonique : origine + chemin, sans paramètre de langue. */
+  const canonique = $derived(`${page.url.origin}${page.url.pathname}`);
+  const liensAlternates = $derived(alternates(canonique, LANGUES_PUBLIQUES));
 </script>
 
 <svelte:head>
-  <title>Tarifs — FULL, PILOTAGE, KIT | LCD</title>
+  <link rel="canonical" href={canonique} />
+  {#each liensAlternates.liens as lien (lien.hreflang)}
+    <link rel="alternate" hreflang={lien.hreflang} href={lien.href} />
+  {/each}
+  <title>{t.titreMeta}</title>
   <meta
-    content="Trois façons de confier ou d'outiller votre location courte durée : conciergerie FULL, logiciel PILOTAGE ou KIT de démarrage."
+    content={t.metaDescription}
     name="description"
   />
 </svelte:head>
@@ -18,15 +28,13 @@
 <main id="contenu" class="mx-auto max-w-5xl space-y-12 px-6 py-12">
   <header class="space-y-3 text-center">
     <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-      Tarifs
+      {t.surtitre}
     </p>
     <h1 class="text-4xl font-semibold tracking-tight">
-      Confiez, pilotez ou lancez votre location
+      {t.titre}
     </h1>
     <p class="mx-auto max-w-2xl text-encre-douce">
-      Pas de frais cachés : choisissez le niveau d'accompagnement. Le
-      calculateur donne un ordre de grandeur mensuel, hors ménage et
-      consommables pour FULL.
+      {t.intro}
     </p>
   </header>
 
@@ -34,12 +42,12 @@
     {#each data.simulations as offre (offre.code)}
       <article class="ui-carte flex flex-col gap-4">
         <div>
-          <h2 class="text-xl font-semibold">{offre.nom}</h2>
+          <h2 class="text-xl font-semibold">{offre.code}</h2>
           <p class="text-sm text-encre-faine">{offre.accroche}</p>
         </div>
         <p class="text-3xl font-semibold tabular-nums">
-          {euros(offre.simulation.mensuelCentimes)}
-          <span class="text-sm font-normal text-encre-faine">/ mois</span>
+          {offre.mensuelFormate}
+          <span class="text-sm font-normal text-encre-faine">{t.parMois}</span>
         </p>
         <p class="text-sm text-encre-douce">{offre.description}</p>
         <ul class="space-y-1 text-sm text-encre-douce">
@@ -47,12 +55,12 @@
             <li>✓ {element}</li>
           {/each}
         </ul>
-        <p class="mt-auto text-xs text-encre-faine">{offre.simulation.note}</p>
+        <p class="mt-auto text-xs text-encre-faine">{offre.note}</p>
         <a
           class="ui-bouton ui-bouton--secondaire"
           href={`/reserver?offre=${offre.code.toLowerCase()}`}
         >
-          Demander un devis
+          {t.demanderDevis}
         </a>
       </article>
     {/each}
@@ -60,15 +68,14 @@
 
   <section class="ui-carte space-y-4">
     <div>
-      <h2 class="text-xl font-semibold">Estimer mon budget</h2>
+      <h2 class="text-xl font-semibold">{t.budgetTitre}</h2>
       <p class="mt-1 text-sm text-encre-douce">
-        Indiquez le nombre de logements et le chiffre d'affaires brut mensuel
-        attendu. Le calcul se fait sans JavaScript.
+        {t.budgetTexte}
       </p>
     </div>
     <form class="grid gap-4 sm:grid-cols-[1fr_1fr_auto]" method="GET">
       <label class="space-y-2">
-        <span class="ui-label">Logements</span>
+        <span class="ui-label">{t.logements}</span>
         <input
           class="ui-champ"
           max="50"
@@ -79,7 +86,7 @@
         />
       </label>
       <label class="space-y-2">
-        <span class="ui-label">CA brut mensuel (€)</span>
+        <span class="ui-label">{t.caBrutMensuel}</span>
         <input
           class="ui-champ"
           min="0"
@@ -91,15 +98,15 @@
       </label>
       <div class="flex items-end">
         <button class="ui-bouton ui-bouton--primaire" type="submit">
-          Calculer
+          {t.calculer}
         </button>
       </div>
     </form>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div role="region" tabindex="0" aria-label={tNav.tableauDefilant}  class="overflow-x-auto rounded-2xl border border-bordure">
+    <div role="region" tabindex="0" aria-label={t.tableauDefilant} class="overflow-x-auto rounded-2xl border border-bordure">
       <table class="ui-tableau min-w-[520px]">
         <thead>
-          <tr><th>Offre</th><th>Mensuel estimé</th><th>Annuel</th><th>Hypothèse</th></tr>
+          <tr><th>{t.colOffre}</th><th>{t.colMensuelEstime}</th><th>{t.colAnnuel}</th><th>{t.colHypothese}</th></tr>
         </thead>
         <tbody>
           {#each data.simulationsFormatees as simulation (simulation.code)}
@@ -114,50 +121,124 @@
       </table>
     </div>
     <p class="text-xs text-encre-faine">
-      Simulation indicative pour {data.logements} logement(s) et
-      {data.caEuros} € de CA brut mensuel. Le devis définitif tient compte du
-      linge, du ménage, des consommables et des spécificités du logement.
+      {tf(t.simulationRecap, { n: data.logements, ca: data.caBrutFormate })}
+    </p>
+  </section>
+
+  <section class="ui-carte space-y-4">
+    <div>
+      <h2 class="text-xl font-semibold">{t.otaTitre}</h2>
+      <p class="mt-1 text-sm text-encre-douce">
+        {tf(t.otaTexte, { n: data.logements })}
+      </p>
+    </div>
+    <form class="grid gap-4 sm:grid-cols-4" method="GET">
+      <input name="logements" type="hidden" value={data.logements} />
+      <label class="space-y-2">
+        <span class="ui-label">{t.prixParNuit}</span>
+        <input class="ui-champ" min="1" max="5000" name="prix" type="number" value={data.economie.prixNuitEuros} />
+      </label>
+      <label class="space-y-2">
+        <span class="ui-label">{t.nuitsLoueesAn}</span>
+        <input class="ui-champ" min="1" max="365" name="nuits" type="number" value={data.economie.nuitsParAn} />
+      </label>
+      <label class="space-y-2">
+        <span class="ui-label">{t.commissionOta}</span>
+        <input class="ui-champ" min="0" max="50" name="commission" type="number" value={data.economie.commissionPct} />
+      </label>
+      <div class="flex items-end">
+        <button class="ui-bouton ui-bouton--primaire" type="submit">{t.comparer}</button>
+      </div>
+    </form>
+    <table class="ui-tableau">
+      <tbody>
+        <tr><td>{t.caAnnuel}</td><td class="text-end tabular-nums">{data.economie.caAnnuel}</td></tr>
+        <tr><td>{t.commissionAnnuelle}</td><td class="text-end tabular-nums">{data.economie.commissionAnnuelle}</td></tr>
+        <tr><td>{t.abonnementAnnuel}</td><td class="text-end tabular-nums">{data.economie.abonnementAnnuel}</td></tr>
+        <tr class="font-semibold">
+          <td>{data.economie.rentable ? t.economieEstimee : t.surcoutEstime}</td>
+          <td class="text-end tabular-nums" data-economie-ota>{data.economie.economieAnnuelle}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="text-xs text-encre-faine">
+      {t.comparaisonNote}
+    </p>
+  </section>
+
+  <section class="ui-carte space-y-4">
+    <div>
+      <h2 class="text-xl font-semibold">{t.directOtaTitre}</h2>
+      <p class="mt-1 text-sm text-encre-douce">
+        {t.directOtaTexte}
+      </p>
+    </div>
+    <form class="grid gap-4 sm:grid-cols-3" method="GET">
+      <input type="hidden" name="logements" value={data.logements} />
+      <label class="space-y-2">
+        <span class="ui-label">{t.prixDirect}</span>
+        <input class="ui-champ" min="0" max="10000" name="prixDirect" type="number" value={data.comparateur.prixDirectEuros} />
+      </label>
+      <label class="space-y-2">
+        <span class="ui-label">{t.prixPlateforme}</span>
+        <input class="ui-champ" min="0" max="10000" name="prixOta" type="number" value={data.comparateur.prixOtaEuros} />
+      </label>
+      <div class="flex items-end">
+        <button class="ui-bouton ui-bouton--primaire" type="submit">{t.comparer}</button>
+      </div>
+    </form>
+    <p class="text-sm" data-comparateur-direct-ota>
+      {#if data.comparateur.egal}
+        {t.prixIdentiques}
+      {:else if data.comparateur.moinsCher === "direct"}
+        {tf(t.directMoinsCher, {
+          montant: data.comparateur.difference,
+          pourcentage: data.comparateur.pourcentage,
+        })}
+      {:else}
+        {tf(t.plateformeMoinsChere, {
+          montant: data.comparateur.difference,
+          pourcentage: data.comparateur.pourcentage,
+        })}
+      {/if}
+    </p>
+    <p class="text-xs text-encre-faine">
+      {t.comparateurNote}
     </p>
   </section>
 
   <section class="space-y-4">
-    <h2 class="text-2xl font-semibold">Questions fréquentes</h2>
+    <h2 class="text-2xl font-semibold">{t.faqTitre}</h2>
     <details class="rounded-2xl border border-bordure p-4">
       <summary class="flex min-h-11 cursor-pointer items-center font-medium">
-        Quelle différence entre FULL et PILOTAGE ?
+        {t.faq1Q}
       </summary>
       <p class="mt-2 text-sm text-encre-douce">
-        FULL inclut l'opération : nous gérons les annonces, le ménage, les
-        états des lieux et les déclarations. PILOTAGE fournit le logiciel et
-        les process à votre équipe, qui garde l'opération.
+        {t.faq1R}
       </p>
     </details>
     <details class="rounded-2xl border border-bordure p-4">
       <summary class="flex min-h-11 cursor-pointer items-center font-medium">
-        Le ménage est-il compris dans les 25 % ?
+        {t.faq2Q}
       </summary>
       <p class="mt-2 text-sm text-encre-douce">
-        Non. La commission FULL couvre la gestion ; le ménage, le linge et les
-        consommables sont refacturés au propriétaire ou intégrés au prix du
-        séjour selon le contrat.
+        {t.faq2R}
       </p>
     </details>
     <details class="rounded-2xl border border-bordure p-4">
       <summary class="flex min-h-11 cursor-pointer items-center font-medium">
-        Puis-je changer d'offre ?
+        {t.faq3Q}
       </summary>
       <p class="mt-2 text-sm text-encre-douce">
-        Oui. Le KIT peut évoluer vers PILOTAGE, et PILOTAGE vers FULL. Les
-        données et l'historique restent dans le même compte.
+        {t.faq3R}
       </p>
     </details>
     <details class="rounded-2xl border border-bordure p-4">
       <summary class="flex min-h-11 cursor-pointer items-center font-medium">
-        Y a-t-il un engagement ?
+        {t.faq4Q}
       </summary>
       <p class="mt-2 text-sm text-encre-douce">
-        Les conditions sont précisées au devis. Le KIT est un achat initial ;
-        PILOTAGE et FULL sont mensuels, sans frais de mise en service cachés.
+        {t.faq4R}
       </p>
     </details>
   </section>

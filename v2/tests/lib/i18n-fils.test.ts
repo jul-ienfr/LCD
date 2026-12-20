@@ -6,10 +6,10 @@ describe("i18n des fils voyageurs", () => {
   it("traduit l'inbox dans toutes les langues publiques", () => {
     for (const langue of LANGUES_PUBLIQUES) {
       const t = traductionsFils(langue);
-      expect(t.titre.length).toBeGreaterThan(3);
-      expect(t.repondre.length).toBeGreaterThan(3);
+      expect(t.titre.length).toBeGreaterThan(0);
+      expect(t.repondre.length).toBeGreaterThan(0);
       expect(Object.keys(t.statuts).sort()).toEqual(["clos", "en_attente", "ouvert"]);
-      expect(t.colonneVoyageur.length).toBeGreaterThan(3);
+      expect(t.colonneVoyageur.length).toBeGreaterThan(0);
       expect(t.variables).toContain("{{voyageur}}");
     }
   });

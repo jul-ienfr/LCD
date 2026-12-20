@@ -1,15 +1,17 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import { applyAction, deserialize } from "$app/forms";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsPlanning } from "@/lib/i18n-planning";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
-  import { traductionsZones } from "@/lib/i18n-zones";
+  
+  
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const t = $derived(traductionsPlanning(data.langue));
-  const tz = $derived(traductionsZones(data.langue));
-  const statuts = $derived(traductionsStatuts(data.langue));
+  const t = $derived(data.t);
+  const tz = $derived(data.tz);
+  const statuts = $derived(data.statuts);
   const jours = $derived(t.jours);
   const suffixeZone = $derived(data.zone ? `&zone=${data.zone}` : "");
 
@@ -63,10 +65,10 @@
     <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
       {t.espace}
     </p>
-    <h1 class="text-3xl font-semibold tracking-tight">{t.titre(data.moisLabel)}</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{tf(t.titre, { mois: data.moisLabel }, data.langue)}</h1>
     {#if data.logement}
       <p class="text-encre-douce">
-        {t.resume(data.logement.nom, data.logement.code, data.reservations.length, data.blocages.length)}
+        {tf(t.resume, { nom: data.logement.nom, code: data.logement.code, r: data.reservations.length, b: data.blocages.length }, data.langue)}
       </p>
     {/if}
   </header>
@@ -83,8 +85,8 @@
         </h2>
         <p class="mt-1 text-sm text-encre-douce">
           {#if data.stopVentes.actif}
-            {t.depuis(data.stopVentes.depuis ?? "—")}
-            {#if data.stopVentes.motif}{t.motif(data.stopVentes.motif)}{/if}.
+            {tf(t.depuis, { date: data.stopVentes.depuis ?? "—" }, data.langue)}
+            {#if data.stopVentes.motif}{tf(t.motif, { motif: data.stopVentes.motif }, data.langue)}{/if}.
             {t.ventesSuspenduesAide}
           {:else}
             {t.stopAide}
@@ -176,7 +178,7 @@
         {data.vue === "multi" ? t.vueSimple : t.vueMulti}
       </a>
 
-      <form class="ml-auto flex flex-wrap items-end gap-2" method="GET" action="/hote/planning">
+      <form class="ms-auto flex flex-wrap items-end gap-2" method="GET" action="/hote/planning">
         <input type="hidden" name="mois" value={data.mois} />
         {#if data.zones.length > 0}
           <label class="space-y-1">
@@ -209,7 +211,7 @@
 
     {#if data.deplacement}
       <p class="ui-alerte ui-alerte--ok" role="status">
-        {t.deplacementFait(data.deplacement)}
+        {tf(t.deplacementFait, { ref: data.deplacement }, data.langue)}
       </p>
     {/if}
     {#if messageDeplacement}
@@ -229,16 +231,16 @@
           <table class="w-full min-w-[900px] border-collapse text-xs">
             <thead>
               <tr class="border-b border-bordure bg-fond">
-                <th class="sticky left-0 z-10 bg-fond p-2 text-left font-medium">{t.logement}</th>
+                <th class="sticky start-0 z-10 bg-fond p-2 text-start font-medium">{t.logement}</th>
                 {#each jours as jour}
-                  <th class="p-2 text-left font-medium">{jour}</th>
+                  <th class="p-2 text-start font-medium">{jour}</th>
                 {/each}
               </tr>
             </thead>
             <tbody>
               {#each data.multi as ligne (ligne.logementId)}
                 <tr class="border-b border-bordure last:border-0">
-                  <th class="sticky left-0 z-10 bg-surface p-2 text-left font-medium">
+                  <th class="sticky start-0 z-10 bg-surface p-2 text-start font-medium">
                     <a class="ui-lien-action" href={`/hote/planning?mois=${data.mois}&logement=${ligne.logementId}${suffixeZone}`}>
                       {ligne.nom}
                     </a>
@@ -275,7 +277,7 @@
         <p class="text-sm text-encre-douce">{t.chevauchement}</p>
       </div>
 
-      <form method="POST" action="?/creer" class="space-y-4">
+      <form method="POST" action={`?/creer&logement=${encodeURIComponent(data.logement.id)}`} class="space-y-4">
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label class="space-y-2">
             <span class="ui-label">{t.logement}</span>
@@ -315,7 +317,7 @@
 
         {#if data.creation}
           <p class="ui-alerte ui-alerte--ok" role="status">
-            {t.creation(data.creation.ref, data.creation.debut, data.creation.fin)}
+            {tf(t.creation, { ref: data.creation.ref, debut: data.creation.debut, fin: data.creation.fin }, data.langue)}
           </p>
         {/if}
 
@@ -333,13 +335,13 @@
     <section
       class="overflow-x-auto rounded-carte border border-bordure bg-surface"
       tabindex="0"
-      aria-label={t.titre(data.moisLabel)}
+      aria-label={tf(t.titre, { mois: data.moisLabel }, data.langue)}
     >
       <table class="w-full min-w-[760px] border-collapse text-sm">
         <thead>
           <tr class="border-b border-bordure bg-fond">
             {#each jours as jour}
-              <th class="p-2 text-left font-medium">{jour}</th>
+              <th class="p-2 text-start font-medium">{jour}</th>
             {/each}
           </tr>
         </thead>
@@ -408,7 +410,7 @@
                 <span class="ui-badge">{statuts[reservation.statut] ?? reservation.statut}</span>
               </div>
               <p class="text-sm text-encre-douce">
-                {reservation.debut} → {reservation.fin} · {t.nuits(reservation.nuits)} · {t.voyageurCount(reservation.voyageurs)} · {reservation.montant}
+                {reservation.debut} → {reservation.fin} · {tf(t.nuits, { n: reservation.nuits }, data.langue)} · {tf(t.voyageurCount, { n: reservation.voyageurs }, data.langue)} · {reservation.montant}
               </p>
               <div class="flex flex-wrap gap-3 text-sm">
                 <a class="ui-lien-action" href={reservation.lienVoyageur} target="_blank" rel="noreferrer">
@@ -419,7 +421,7 @@
                 </a>
               </div>
               <details class="pt-2">
-                <summary class="cursor-pointer text-sm text-encre-douce">{t.deplacer}</summary>
+                <summary class="inline-flex min-h-11 min-w-11 cursor-pointer items-center text-sm text-encre-douce">{t.deplacer}</summary>
                 <form method="POST" action="?/deplacer" class="mt-2 flex flex-wrap items-end gap-2">
                   <input type="hidden" name="reservationId" value={reservation.id} />
                   <input type="hidden" name="vue" value={data.vue} />

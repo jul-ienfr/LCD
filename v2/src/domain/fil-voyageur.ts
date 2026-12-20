@@ -1,13 +1,20 @@
 import { ErreurMetier } from "./erreurs";
 
 /** Tous les canaux qu'un fil peut contenir. */
-export type CanalFil = "email" | "sms" | "ota" | "whatsapp" | "interne";
+export type CanalFil =
+  | "email"
+  | "sms"
+  | "ota"
+  | "whatsapp"
+  | "guide"
+  | "interne";
 
 export const CANAUX_FIL: readonly CanalFil[] = [
   "email",
   "sms",
   "ota",
   "whatsapp",
+  "guide",
   "interne",
 ];
 
@@ -16,6 +23,7 @@ export const LIBELLES_CANAL_FIL: Record<CanalFil, string> = {
   sms: "SMS",
   ota: "Plateforme (OTA)",
   whatsapp: "WhatsApp",
+  guide: "Guide voyageur",
   interne: "Interne",
 };
 
@@ -199,6 +207,25 @@ export function appliquerOptout(
     sms: canal === "sms" ? false : consentements.sms,
     whatsapp: canal === "whatsapp" ? false : consentements.whatsapp,
   };
+}
+
+/** Délai de première réponse attendu sur un message entrant (SLA inbox). */
+export const SLA_REPONSE_HEURES = 4;
+
+/**
+ * Vrai quand le dernier message est entrant depuis plus de `seuilHeures` et
+ * que le fil n'est pas clos : l'équipe doit répondre. Le calcul est fait à
+ * l'affichage (pas de tâche planifiée) et ne dépend d'aucun cache.
+ */
+export function reponseEnRetard(
+  dernier: { sens: SensMessage; createdAt: Date } | null,
+  statut: StatutFil,
+  maintenant: Date = new Date(),
+  seuilHeures: number = SLA_REPONSE_HEURES,
+): boolean {
+  if (statut === "clos" || !dernier || dernier.sens !== "entrant") return false;
+  const seuilMs = Math.max(1, seuilHeures) * 60 * 60 * 1000;
+  return maintenant.getTime() - dernier.createdAt.getTime() >= seuilMs;
 }
 
 export function canalValide(canal: string): canal is CanalFil {

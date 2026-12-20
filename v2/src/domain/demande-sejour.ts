@@ -49,6 +49,36 @@ export function messageDemandeValide(message?: string | null): boolean {
   return !message || message.trim().length <= 4000;
 }
 
+export interface MotifRefusStat {
+  motif: string;
+  nombre: number;
+}
+
+/**
+ * Motifs de refus les plus fréquents d'une période. Seules les demandes
+ * refusées comptent ; un motif absent ou vide va dans « sans motif ».
+ * Le regroupement ignore la casse et les espaces superflus.
+ */
+export function motifsRefusFrequents(
+  demandes: readonly Pick<DemandeSejour, "statut" | "motifRefus">[],
+): MotifRefusStat[] {
+  const compteurs = new Map<string, { motif: string; nombre: number }>();
+  for (const demande of demandes) {
+    if (demande.statut !== "refusee") continue;
+    const motif = (demande.motifRefus ?? "").trim().replace(/\s+/g, " ");
+    const cle = motif.toLowerCase();
+    const existant = compteurs.get(cle);
+    if (existant) {
+      existant.nombre += 1;
+    } else {
+      compteurs.set(cle, { motif, nombre: 1 });
+    }
+  }
+  return [...compteurs.values()].sort(
+    (a, b) => b.nombre - a.nombre || a.motif.localeCompare(b.motif),
+  );
+}
+
 /**
  * Une demande arrive d'un formulaire public : elle est donc traitée comme
  * non fiable. Seules des valeurs bornées sont acceptées, et les dates sont

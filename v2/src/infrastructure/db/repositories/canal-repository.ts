@@ -21,6 +21,8 @@ function versDomaine(row: typeof canaux.$inferSelect): Canal {
     actif: row.actif,
     exportActif: row.exportActif,
     bufferJours: row.bufferJours,
+    prixMode: row.prixMode as Canal["prixMode"],
+    prixValeur: row.prixValeur,
     notes: row.notes,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -100,6 +102,8 @@ export class DrizzleCanalRepository implements CanalRepository {
             actif: data.actif,
             exportActif: data.exportActif,
             bufferJours: data.bufferJours,
+            prixMode: data.prixMode ?? "regle",
+            prixValeur: data.prixValeur ?? 0,
             notes: data.notes,
           })
           .returning();
@@ -145,6 +149,8 @@ export class DrizzleCanalRepository implements CanalRepository {
             actif: data.actif,
             exportActif: data.exportActif,
             bufferJours: data.bufferJours,
+            prixMode: data.prixMode,
+            prixValeur: data.prixValeur,
             notes: data.notes,
             updatedAt: new Date(),
           })

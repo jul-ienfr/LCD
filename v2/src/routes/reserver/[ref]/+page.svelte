@@ -2,10 +2,7 @@
   import EntetePublique from "@/lib/components/entete-publique.svelte";
   import Alerte from "@/lib/components/ui/alerte.svelte";
   import FilAriane from "@/lib/components/ui/fil-ariane.svelte";
-  import {
-    traductionsReservation,
-    type TraductionsReservation,
-  } from "@/lib/i18n/public/reservation";
+  import type { TraductionsReservation } from "@/lib/i18n/public/reservation";
   import type { ActionData, PageData } from "./$types";
 
   /**
@@ -16,7 +13,7 @@
    */
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const t = $derived(traductionsReservation(data.langue));
+  const t = $derived(data.t);
 
   const LIBELLES_TYPE: Record<string, keyof TraductionsReservation> = {
     acompte: "echeanceTypeAcompte",
@@ -37,11 +34,13 @@
 
   function libelleType(code: string, secours: string): string {
     const cle = LIBELLES_TYPE[code];
-    return cle ? t[cle] : secours;
+    const valeur = cle ? t[cle] : null;
+    return typeof valeur === "string" ? valeur : secours;
   }
   function libelleStatut(code: string, secours: string): string {
     const cle = LIBELLES_STATUT[code];
-    return cle ? t[cle] : secours;
+    const valeur = cle ? t[cle] : null;
+    return typeof valeur === "string" ? valeur : secours;
   }
   function classe(statut: string): string {
     if (statut === "paye") return "ui-badge ui-badge--accent";
@@ -66,6 +65,7 @@
 <EntetePublique
   nom="LCD"
   langue={data.langue}
+  t={data.tCommun}
   retourHref="/"
   retourLibelle={t.retourAccueil}
 />
@@ -133,14 +133,14 @@
         {#if data.reservation.logement}
           <div class="flex items-baseline justify-between gap-4">
             <dt class="text-encre-douce">{t.resumeLogement}</dt>
-            <dd class="text-right font-semibold">
+            <dd class="text-end font-semibold">
               {data.reservation.logement}
             </dd>
           </div>
         {/if}
         <div class="flex items-baseline justify-between gap-4">
           <dt class="text-encre-douce">{t.resumeDates}</dt>
-          <dd class="text-right font-semibold">
+          <dd class="text-end font-semibold">
             {t.dateDu}
             {data.reservation.debut}
             {t.dateAu}
@@ -153,12 +153,12 @@
         </div>
         <div class="flex items-baseline justify-between gap-4">
           <dt class="text-encre-douce">{t.totalSejour}</dt>
-          <dd class="text-right font-semibold">{data.reservation.montant}</dd>
+          <dd class="text-end font-semibold">{data.reservation.montant}</dd>
         </div>
         {#if data.taxe}
           <div class="flex items-baseline justify-between gap-4">
             <dt class="text-encre-douce">{t.taxeDueAvant}</dt>
-            <dd class="text-right font-semibold">{data.taxe.montant}</dd>
+            <dd class="text-end font-semibold">{data.taxe.montant}</dd>
           </div>
         {/if}
       </dl>
@@ -192,17 +192,35 @@
               >{libelleStatut(echeance.statut, echeance.statutLibelle)}</span
             >
             {#if echeance.payable}
-              {#if data.paiementEnLigne}
-                <form method="POST" action="?/payer">
-                  <input type="hidden" name="tenant" value={data.slug} />
-                  <input type="hidden" name="echeance" value={echeance.id} />
-                  <button
-                    class="ui-bouton ui-bouton--primaire ui-bouton--petit"
-                    type="submit"
-                  >
-                    {t.payer}
-                  </button>
-                </form>
+              {#if data.paiementEnLigne || data.paiementCrypto}
+                <div class="flex flex-wrap items-center gap-2">
+                  {#if data.paiementEnLigne}
+                    <form method="POST" action="?/payer">
+                      <input type="hidden" name="tenant" value={data.slug} />
+                      <input type="hidden" name="echeance" value={echeance.id} />
+                      <input type="hidden" name="fournisseur" value="stripe" />
+                      <button
+                        class="ui-bouton ui-bouton--primaire ui-bouton--petit"
+                        type="submit"
+                      >
+                        {t.payer}
+                      </button>
+                    </form>
+                  {/if}
+                  {#if data.paiementCrypto}
+                    <form method="POST" action="?/payer">
+                      <input type="hidden" name="tenant" value={data.slug} />
+                      <input type="hidden" name="echeance" value={echeance.id} />
+                      <input type="hidden" name="fournisseur" value="btcpay" />
+                      <button
+                        class="ui-bouton ui-bouton--secondaire ui-bouton--petit"
+                        type="submit"
+                      >
+                        {t.payerCrypto}
+                      </button>
+                    </form>
+                  {/if}
+                </div>
               {:else}
                 <p class="text-sm text-encre-douce">{t.paiementIndisponible}</p>
               {/if}

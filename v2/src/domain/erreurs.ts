@@ -73,6 +73,7 @@ export type CodeErreurMetier =
   | "PHOTO_INVALIDE"
   | "ANNONCE_INVALIDE"
   | "RGPD_INVALIDE"
+  | "LITIGE_INVALIDE"
   | "SINISTRE_INVALIDE"
   | "DISPATCH_INVALIDE"
   | "MESSAGE_INVALIDE"
@@ -93,6 +94,7 @@ export type CodeErreurMetier =
   | "SITE_INVALIDE"
   | "AUTOMATISATION_INVALIDE"
   | "CONSENTEMENT_REQUIS"
+  | "MODELE_REQUIS"
   | "SUIVI_INVALIDE"
   | "CANAL_INDISPONIBLE"
   | "RECOMMANDATION_INVALIDE"
@@ -109,7 +111,28 @@ export type CodeErreurMetier =
   | "GROUPE_INTROUVABLE"
   // Wi-Fi invité des box opérateur (Freebox, Livebox).
   | "WIFI_INVITE_INVALIDE"
-  | "WIFI_BOX_INDISPONIBLE";
+  | "WIFI_BOX_INDISPONIBLE"
+  // Agent local de l'appartement : file de commandes.
+  | "COMMANDE_INVALIDE"
+  | "COMMANDE_INCONNUE"
+  | "WIFI_BOX_ABSENTE"
+  | "WIFI_PRINCIPAL_INDISPONIBLE"
+  // Remboursement d'un paiement (T046).
+  | "REMBOURSEMENT_MANUEL"
+  | "REMBOURSEMENT_REFUSE"
+  // Import d'annonce (spec 009, US3).
+  | "IMPORT_NON_AUTORISE"
+  | "IMPORT_ILLISIBLE"
+  | "IMPORT_DOUBLON"
+  // Conformité 2026 (spec 011, US4) : enregistrement STR et facturation électronique.
+  | "ENREGISTREMENT_INVALIDE"
+  | "ENREGISTREMENT_PUBLICATION"
+  | "FACTURE_INTROUVABLE"
+  | "FACTURE_NON_EMISSIBLE"
+  | "TRANSITION_ELECTRONIQUE_INVALIDE"
+  | "EMISSION_ELECTRONIQUE_ECHEC"
+  | "FACTURATION_INVALIDE"
+  | "FACTURE_ENTRANTE_INVALIDE";
 
 /**
  * Erreur métier : porte un code stable, indépendant du framework HTTP.

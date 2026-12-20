@@ -19,6 +19,7 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { auditLogs } from "@/infrastructure/db/schema";
 import { filtrerParPerimetre, exigerGestionLogement } from "@/domain/perimetre";
 import { creerTokenCalendrier } from "@/lib/calendrier-token";
+import { centimesDepuisSaisie } from "@/lib/format";
 import { env } from "@/lib/env";
 import { traductionsCanaux } from "@/lib/i18n-canaux";
 import { logErreur } from "@/lib/logger";
@@ -27,6 +28,8 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { formaterDateHeure } from "@/lib/i18n/formater";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 function creerSynchroniseur(flux: DrizzleFluxIcsRepository) {
   return new SynchroniserFluxIcs(
@@ -36,11 +39,38 @@ function creerSynchroniseur(flux: DrizzleFluxIcsRepository) {
   );
 }
 
+/**
+ * Prix du canal saisi en pourcentage (`regle`) ou en euros (`fixe`).
+ * En base : points de base pour l'ajustement, centimes pour le prix fixe.
+ */
+function prixCanalDepuisFormulaire(donnees: FormData): {
+  prixMode: string;
+  prixValeur: number;
+} {
+  const prixMode =
+    String(donnees.get("prixMode") ?? "regle") === "fixe" ? "fixe" : "regle";
+  const brut = String(donnees.get("prixValeur") ?? "0").replace(",", ".");
+  if (prixMode === "fixe") {
+    return {
+      prixMode,
+      prixValeur: centimesDepuisSaisie(brut) ?? 0,
+    };
+  }
+  const pourcentage = Number(brut);
+  return {
+    prixMode,
+    prixValeur: Number.isFinite(pourcentage)
+      ? Math.round(pourcentage * 100)
+      : 0,
+  };
+}
+
 function erreurAction(
   contexte: string,
   erreur: unknown,
   tenantId: string,
   logementId: string,
+  t: ReturnType<typeof traductionsCanaux>,
 ) {
   if (erreur instanceof ErreurMetier) {
     return fail(400, { ok: false, message: erreur.message });
@@ -48,7 +78,7 @@ function erreurAction(
   logErreur(contexte, erreur, { tenantId, logementId });
   return fail(500, {
     ok: false,
-    message: "Erreur inattendue pendant l’opération.",
+    message: t.msgErreurOperation,
   });
 }
 
@@ -57,7 +87,6 @@ export const load: PageServerLoad = async (event) => {
   const tenantId = tenantIdDeSession(session);
   const langue = langueRequete(event);
   const t = traductionsCanaux(langue);
-  const locale = langue === "fr" ? "fr-FR" : langue;
   const perimetre = await perimetreDeSession(session, tenantId);
   const logements = filtrerParPerimetre(
     perimetre,
@@ -81,7 +110,7 @@ export const load: PageServerLoad = async (event) => {
   const logement =
     logements.find((entree) => entree.id === event.url.searchParams.get("logement")) ??
     logements[0];
-  if (!logement) throw new Error("Aucun logement disponible.");
+  if (!logement) throw new Error(t.aucunLogementDisponible);
 
   const canalRepo = new DrizzleCanalRepository();
   const fluxRepo = new DrizzleFluxIcsRepository();
@@ -104,7 +133,7 @@ export const load: PageServerLoad = async (event) => {
         modeLibelle: libelleMode(ficheFournisseurActif.mode),
         externalPropertyId: affectation?.externalPropertyId ?? null,
         derniereSync: affectation?.derniereSync
-          ? affectation.derniereSync.toLocaleString("fr-FR")
+          ? formaterDateHeure(affectation.derniereSync, langue, "short")
           : null,
         dernierStatut: affectation?.dernierStatut ?? null,
         dernierMessage: affectation?.dernierMessage ?? null,
@@ -133,6 +162,9 @@ export const load: PageServerLoad = async (event) => {
       actif: canal.actif,
       exportActif: canal.exportActif,
       bufferJours: canal.bufferJours,
+      prixMode: canal.prixMode,
+      prixPct: canal.prixValeur / 100,
+      prixEuros: canal.prixValeur / 100,
       notes: canal.notes,
       nomCatalogue: fiche?.nom ?? canal.code,
       api: fiche?.api ?? "non",
@@ -146,10 +178,10 @@ export const load: PageServerLoad = async (event) => {
             dernierStatut: fluxCanal.dernierStatut,
             dernierMessage: fluxCanal.dernierMessage,
             derniereSync: fluxCanal.derniereSync
-              ? fluxCanal.derniereSync.toLocaleString(locale)
+              ? formaterDateHeure(fluxCanal.derniereSync, langue, "short")
               : null,
             prochainEssai: fluxCanal.prochainEssai
-              ? fluxCanal.prochainEssai.toLocaleString(locale)
+              ? formaterDateHeure(fluxCanal.prochainEssai, langue, "short")
               : t.desQuePossible,
             echecsConsecutifs: fluxCanal.echecsConsecutifs,
             intervalleMinutes: fluxCanal.intervalleMinutes,
@@ -193,13 +225,15 @@ export const actions = {
   creer: async (event) => {
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsCanaux(langue);
     const donnees = await event.request.formData();
     const logementId = String(donnees.get("logementId") ?? "");
     const logement = logementId
       ? await new DrizzleLogementRepository().trouverParId(tenantId, logementId)
       : null;
     if (!logement) {
-      return fail(400, { ok: false, message: "Logement introuvable." });
+      return fail(400, { ok: false, message: t.msgLogementIntrouvable });
     }
 
     try {
@@ -216,6 +250,7 @@ export const actions = {
         libelle: String(donnees.get("libelle") ?? ""),
         externalListingId: String(donnees.get("externalListingId") ?? ""),
         bufferJours: Number(donnees.get("bufferJours") ?? 0),
+        ...prixCanalDepuisFormulaire(donnees),
         exportActif: donnees.get("exportActif") === "on",
         notes: String(donnees.get("notes") ?? ""),
         url: String(donnees.get("url") ?? ""),
@@ -242,16 +277,24 @@ export const actions = {
 
       return {
         ok: true,
-        message: `Canal « ${canal.libelle} » ajouté.`,
+        message: tf(t.msgCanalAjoute, { nom: canal.libelle }, langue),
       };
     } catch (erreur) {
-      return erreurAction("planning.canaux.creer", erreur, tenantId, logementId);
+      return erreurAction(
+        "planning.canaux.creer",
+        erreur,
+        tenantId,
+        logementId,
+        t,
+      );
     }
   },
 
   modifier: async (event) => {
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsCanaux(langue);
     const donnees = await event.request.formData();
     const logementId = String(donnees.get("logementId") ?? "");
     const canalId = String(donnees.get("canalId") ?? "");
@@ -260,7 +303,7 @@ export const actions = {
       ? await repo.trouverParId(tenantId, canalId)
       : null;
     if (!canal || canal.logementId !== logementId) {
-      return fail(400, { ok: false, message: "Canal introuvable." });
+      return fail(400, { ok: false, message: t.msgCanalIntrouvable });
     }
 
     try {
@@ -276,6 +319,7 @@ export const actions = {
         actif: donnees.get("actif") === "on",
         exportActif: donnees.get("exportActif") === "on",
         bufferJours: Number(donnees.get("bufferJours") ?? 0),
+        ...prixCanalDepuisFormulaire(donnees),
         notes: String(donnees.get("notes") ?? ""),
       });
 
@@ -316,7 +360,7 @@ export const actions = {
 
       return {
         ok: true,
-        message: `Canal « ${modifie.libelle} » enregistré.`,
+        message: tf(t.msgCanalEnregistre, { nom: modifie.libelle }, langue),
       };
     } catch (erreur) {
       return erreurAction(
@@ -324,6 +368,7 @@ export const actions = {
         erreur,
         tenantId,
         logementId,
+        t,
       );
     }
   },
@@ -331,13 +376,15 @@ export const actions = {
   supprimer: async (event) => {
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsCanaux(langue);
     const donnees = await event.request.formData();
     const logementId = String(donnees.get("logementId") ?? "");
     const canalId = String(donnees.get("canalId") ?? "");
     const repo = new DrizzleCanalRepository();
     const canal = canalId ? await repo.trouverParId(tenantId, canalId) : null;
     if (!canal || canal.logementId !== logementId) {
-      return fail(400, { ok: false, message: "Canal introuvable." });
+      return fail(400, { ok: false, message: t.msgCanalIntrouvable });
     }
 
     // Deux étapes (FR-039) : sans `confirmation`, rien n'est supprimé.
@@ -363,13 +410,17 @@ export const actions = {
           payload: { logementId, libelle: canal.libelle },
         }),
       );
-      return { ok: true, message: `Canal « ${canal.libelle} » supprimé.` };
+      return {
+        ok: true,
+        message: tf(t.msgCanalSupprime, { nom: canal.libelle }, langue),
+      };
     } catch (erreur) {
       return erreurAction(
         "planning.canaux.supprimer",
         erreur,
         tenantId,
         logementId,
+        t,
       );
     }
   },
@@ -377,6 +428,8 @@ export const actions = {
   synchroniser: async (event) => {
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsCanaux(langue);
     const donnees = await event.request.formData();
     const logementId = String(donnees.get("logementId") ?? "");
     const canalId = String(donnees.get("canalId") ?? "");
@@ -384,7 +437,7 @@ export const actions = {
       ? await new DrizzleCanalRepository().trouverParId(tenantId, canalId)
       : null;
     if (!canal || canal.logementId !== logementId) {
-      return fail(400, { ok: false, message: "Canal introuvable." });
+      return fail(400, { ok: false, message: t.msgCanalIntrouvable });
     }
 
     const flux = (await new DrizzleFluxIcsRepository().listerParLogement(
@@ -394,7 +447,7 @@ export const actions = {
     if (!flux) {
       return fail(400, {
         ok: false,
-        message: "Ce canal n’a pas de flux iCal à synchroniser.",
+        message: t.msgSansFluxSync,
       });
     }
 
@@ -426,7 +479,7 @@ export const actions = {
 
       return {
         ok: true,
-        message: resultat.message || "Synchronisation terminée.",
+        message: resultat.message || t.msgSyncTerminee,
       };
     } catch (erreur) {
       return erreurAction(
@@ -434,6 +487,7 @@ export const actions = {
         erreur,
         tenantId,
         logementId,
+        t,
       );
     }
   },
@@ -441,6 +495,8 @@ export const actions = {
   supprimerFlux: async (event) => {
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsCanaux(langue);
     const donnees = await event.request.formData();
     const logementId = String(donnees.get("logementId") ?? "");
     const canalId = String(donnees.get("canalId") ?? "");
@@ -448,7 +504,7 @@ export const actions = {
       ? await new DrizzleCanalRepository().trouverParId(tenantId, canalId)
       : null;
     if (!canal || canal.logementId !== logementId) {
-      return fail(400, { ok: false, message: "Canal introuvable." });
+      return fail(400, { ok: false, message: t.msgCanalIntrouvable });
     }
 
     const flux = (await new DrizzleFluxIcsRepository().listerParLogement(
@@ -458,7 +514,7 @@ export const actions = {
     if (!flux) {
       return fail(400, {
         ok: false,
-        message: "Ce canal n’a pas de flux iCal à retirer.",
+        message: t.msgSansFluxRetirer,
       });
     }
 
@@ -487,7 +543,7 @@ export const actions = {
       );
       return {
         ok: true,
-        message: "Flux iCal retiré. Le canal reste configuré en export.",
+        message: t.msgFluxRetire,
       };
     } catch (erreur) {
       return erreurAction(
@@ -495,6 +551,7 @@ export const actions = {
         erreur,
         tenantId,
         logementId,
+        t,
       );
     }
   },

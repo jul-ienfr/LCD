@@ -8,10 +8,10 @@
    * `installerFileTerrain` (module client), ce composant ne fait que rendre
    * les zones et leurs modèles de message.
    */
-  import { traductionsPresta } from "@/lib/i18n-presta";
+  import type { TraductionsPresta } from "@/lib/i18n-presta";
+  import { formaterMessage } from "@/lib/i18n/message";
 
-  let { langue }: { langue: string } = $props();
-  const t = $derived(traductionsPresta(langue));
+  let { t }: { t: TraductionsPresta } = $props();
 </script>
 
 <div class="bandeau-terrain ui-noprint" data-terrain-bandeau hidden>
@@ -23,8 +23,8 @@
     data-terrain-file
     role="status"
     aria-label={t.terrainFileTitre}
-    data-modele-attente={t.terrainFileEnAttente(0).replace(/\d+/, "__N__")}
-    data-modele-synchronisee={t.terrainSynchronise(0).replace(/\d+/, "__N__")}
+    data-modele-attente={formaterMessage(t.terrainFileEnAttente, { n: 0 }).replace(/\d+/, "__N__")}
+    data-modele-synchronisee={formaterMessage(t.terrainSynchronise, { n: 0 }).replace(/\d+/, "__N__")}
     hidden
   ></p>
   <p

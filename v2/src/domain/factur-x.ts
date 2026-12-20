@@ -9,6 +9,8 @@ export interface FacturXOptions {
   vendeurNom: string;
   vendeurAdresse?: string | null;
   vendeurSiren?: string | null;
+  /** Code pays ISO à 2 lettres du vendeur ; défaut FR. */
+  pays?: string | null;
   tauxTvaBp: number;
   mentionsLegales?: string | null;
   mediation?: string | null;
@@ -36,11 +38,11 @@ function date102(dateIso: string): string {
   return dateIso.replaceAll("-", "");
 }
 
-function blocAdresse(adresse: string | null | undefined): string {
+function blocAdresse(adresse: string | null | undefined, pays: string): string {
   if (!adresse?.trim()) return "";
   return `          <ram:PostalTradeAddress>
             <ram:LineOne>${echapperXml(adresse.trim())}</ram:LineOne>
-            <ram:CountryID>FR</ram:CountryID>
+            <ram:CountryID>${echapperXml(pays)}</ram:CountryID>
           </ram:PostalTradeAddress>
 `;
 }
@@ -145,7 +147,7 @@ ${lignes}
     <ram:ApplicableHeaderTradeAgreement>
       <ram:SellerTradeParty>
         <ram:Name>${echapperXml(options.vendeurNom)}</ram:Name>
-${options.vendeurSiren ? `        <ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">${echapperXml(options.vendeurSiren)}</ram:ID></ram:SpecifiedLegalOrganization>\n` : ""}${blocAdresse(options.vendeurAdresse)}      </ram:SellerTradeParty>
+${options.vendeurSiren ? `        <ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">${echapperXml(options.vendeurSiren)}</ram:ID></ram:SpecifiedLegalOrganization>\n` : ""}${blocAdresse(options.vendeurAdresse, options.pays ?? "FR")}      </ram:SellerTradeParty>
       <ram:BuyerTradeParty>
         <ram:Name>${echapperXml(facture.clientNom)}</ram:Name>
       </ram:BuyerTradeParty>

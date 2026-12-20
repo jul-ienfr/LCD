@@ -21,6 +21,7 @@
 import { json } from "@sveltejs/kit";
 import type { ProfilHa } from "@/domain/ha/droits";
 import { logErreur } from "@/lib/logger";
+import { profilHaDepuisRole } from "@/lib/server/profil-ha";
 import { commanderDepuisLcd } from "@/lib/server/service-commande-ha";
 import {
   tenantIdDeSession,
@@ -30,15 +31,6 @@ import { verifierTokenVoyageur } from "@/lib/voyageur-token";
 import type { RequestHandler } from "./$types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Rôle de session → profil HA. `operateur` est l'alias de `hote`. */
-function profilDepuisRole(role: string | null | undefined): ProfilHa | null {
-  const brut = role ?? "";
-  if (brut === "super_admin" || brut === "admin") return "admin";
-  if (brut === "hote" || brut === "operateur") return "gestionnaire";
-  if (brut === "proprietaire") return "proprietaire";
-  return null;
-}
 
 export const POST: RequestHandler = async ({ request, locals, url }) => {
   let corps: Record<string, unknown>;
@@ -88,7 +80,7 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
       "proprietaire",
     ]);
     if (refus) return refus;
-    profil = profilDepuisRole(locals.session?.user.role);
+    profil = profilHaDepuisRole(locals.session?.user.role);
     if (!profil) return json({ erreur: "hors_role" }, { status: 403 });
     tenantId = tenantIdDeSession(locals.session!);
     acteur = locals.session?.user.email ?? locals.session?.user.id ?? "inconnu";

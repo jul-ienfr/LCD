@@ -18,8 +18,10 @@
     "/hote/compta/parametres",
     "/hote/compta/rapprochement",
     "/hote/compta/simulateur",
+    "/hote/conformite",
     "/hote/demandes",
     "/hote/demandes-extra",
+    "/hote/depenses",
     "/hote/design",
     "/hote/design/domaine",
     "/hote/dispatch",
@@ -30,26 +32,36 @@
     "/hote/factures",
     "/hote/fils",
     "/hote/formation",
+    "/hote/ha",
     "/hote/import",
+    "/hote/import/annonce",
     "/hote/installation",
     "/hote/integrations",
     "/hote/integrations/api",
     "/hote/integrations/nuki",
+    "/hote/intervenants",
     "/hote/inventaire",
     "/hote/logements",
     "/hote/menage",
+    "/hote/menage/photos-reference",
+    "/hote/menage/referentiel",
     "/hote/messages",
     "/hote/messages/fils",
     "/hote/missions",
+    "/hote/missions/tournee",
     "/hote/notifications",
     "/hote/objets-trouves",
     "/hote/onboarding",
     "/hote/onboarding/reservation-test",
+    "/hote/perimetre",
     "/hote/phrases",
     "/hote/planning",
     "/hote/planning/canaux",
     "/hote/planning/import",
     "/hote/police",
+    "/hote/portes",
+    "/hote/preferences",
+    "/hote/previsions",
     "/hote/prix",
     "/hote/prix/recommandations",
     "/hote/promotions",
@@ -58,6 +70,7 @@
     "/hote/rapports",
     "/hote/recherche",
     "/hote/reglages-groupe",
+    "/hote/reglages-groupe/configuration",
     "/hote/rgpd",
     "/hote/securite",
     "/hote/sinistres",
@@ -67,13 +80,20 @@
     "/hote/tourisme",
     "/hote/tranquillite",
     "/hote/utilisateurs",
+    "/hote/verifications-identite",
+    "/hote/zones",
     "/presta",
     "/supervision",
     "/supervision/apparence",
     "/supervision/apparence/apercu-composants",
     "/supervision/assistant",
+    "/supervision/espaces",
     "/supervision/fournisseurs",
+    "/supervision/journaux",
+    "/supervision/maintenance",
+    "/supervision/modules",
     "/supervision/voir-comme",
+    "/supervision/whatsapp",
     "/support"
   ],
   "authentifie": true,
@@ -171,6 +191,13 @@
       "seriousOrCritical": 0
     },
     {
+      "route": "/hote/conformite",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/conformite",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
       "route": "/hote/demandes",
       "status": 200,
       "finalUrl": "http://127.0.0.1:4173/hote/demandes",
@@ -185,9 +212,16 @@
       "seriousOrCritical": 0
     },
     {
+      "route": "/hote/depenses",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/depenses",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
       "route": "/hote/design",
       "status": 200,
-      "finalUrl": "http://127.0.0.1:4173/supervision/apparence",
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
       "violations": [],
       "seriousOrCritical": 0
     },
@@ -255,9 +289,23 @@
       "seriousOrCritical": 0
     },
     {
+      "route": "/hote/ha",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/ha",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
       "route": "/hote/import",
       "status": 200,
       "finalUrl": "http://127.0.0.1:4173/hote/import",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/hote/import/annonce",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/import/annonce",
       "violations": [],
       "seriousOrCritical": 0
     },
@@ -290,6 +338,13 @@
       "seriousOrCritical": 0
     },
     {
+      "route": "/hote/intervenants",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/intervenants",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
       "route": "/hote/inventaire",
       "status": 200,
       "finalUrl": "http://127.0.0.1:4173/hote/inventaire",
@@ -311,6 +366,20 @@
       "seriousOrCritical": 0
     },
     {
+      "route": "/hote/menage/photos-reference",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/menage/photos-reference",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/hote/menage/referentiel",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/menage/referentiel",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
       "route": "/hote/messages",
       "status": 200,
       "finalUrl": "http://127.0.0.1:4173/hote/messages",
@@ -328,6 +397,13 @@
       "route": "/hote/missions",
       "status": 200,
       "finalUrl": "http://127.0.0.1:4173/hote/missions",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/hote/missions/tournee",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/missions/tournee",
       "violations": [],
       "seriousOrCritical": 0
     },
@@ -356,6 +432,13 @@
       "route": "/hote/onboarding/reservation-test",
       "status": 200,
       "finalUrl": "http://127.0.0.1:4173/hote/onboarding/reservation-test",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/hote/perimetre",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/perimetre",
       "violations": [],
       "seriousOrCritical": 0
     },
@@ -391,6 +474,27 @@
       "route": "/hote/police",
       "status": 200,
       "finalUrl": "http://127.0.0.1:4173/hote/police",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/hote/portes",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/portes",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/hote/preferences",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/preferences",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/hote/previsions",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/previsions",
       "violations": [],
       "seriousOrCritical": 0
     },
@@ -447,6 +551,13 @@
       "route": "/hote/reglages-groupe",
       "status": 200,
       "finalUrl": "http://127.0.0.1:4173/hote/reglages-groupe",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/hote/reglages-groupe/configuration",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/reglages-groupe/configuration",
       "violations": [],
       "seriousOrCritical": 0
     },
@@ -514,6 +625,20 @@
       "seriousOrCritical": 0
     },
     {
+      "route": "/hote/verifications-identite",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/verifications-identite",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/hote/zones",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/hote/zones",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
       "route": "/presta",
       "status": 200,
       "finalUrl": "http://127.0.0.1:4173/presta",
@@ -523,42 +648,77 @@
     {
       "route": "/supervision",
       "status": 200,
-      "finalUrl": "http://127.0.0.1:4173/supervision",
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
       "violations": [],
       "seriousOrCritical": 0
     },
     {
       "route": "/supervision/apparence",
       "status": 200,
-      "finalUrl": "http://127.0.0.1:4173/supervision/apparence",
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
       "violations": [],
       "seriousOrCritical": 0
     },
     {
       "route": "/supervision/apparence/apercu-composants",
       "status": 200,
-      "finalUrl": "http://127.0.0.1:4173/supervision/apparence/apercu-composants",
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
       "violations": [],
       "seriousOrCritical": 0
     },
     {
       "route": "/supervision/assistant",
       "status": 200,
-      "finalUrl": "http://127.0.0.1:4173/supervision/assistant",
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/supervision/espaces",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
       "violations": [],
       "seriousOrCritical": 0
     },
     {
       "route": "/supervision/fournisseurs",
       "status": 200,
-      "finalUrl": "http://127.0.0.1:4173/supervision/fournisseurs",
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/supervision/journaux",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/supervision/maintenance",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/supervision/modules",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
       "violations": [],
       "seriousOrCritical": 0
     },
     {
       "route": "/supervision/voir-comme",
       "status": 200,
-      "finalUrl": "http://127.0.0.1:4173/supervision/voir-comme",
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
+      "violations": [],
+      "seriousOrCritical": 0
+    },
+    {
+      "route": "/supervision/whatsapp",
+      "status": 200,
+      "finalUrl": "http://127.0.0.1:4173/login?erreur=acces",
       "violations": [],
       "seriousOrCritical": 0
     },

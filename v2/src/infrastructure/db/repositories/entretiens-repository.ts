@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import type {
   CreerEntretienData,
   EntretiensRepository,
@@ -57,6 +57,32 @@ export class DrizzleEntretiensRepository implements EntretiensRepository {
         .where(and(eq(entretiens.tenantId, tenantId), eq(entretiens.ref, ref)))
         .limit(1);
       return row ? versDomaine(row) : null;
+    });
+  }
+
+  async listerParPeriode(
+    tenantId: string,
+    debut: string,
+    fin: string,
+    logementIds?: readonly string[],
+  ): Promise<Entretien[]> {
+    if (logementIds && logementIds.length === 0) return [];
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(entretiens)
+        .where(
+          and(
+            eq(entretiens.tenantId, tenantId),
+            gte(entretiens.date, debut),
+            lte(entretiens.date, fin),
+            logementIds && logementIds.length > 0
+              ? inArray(entretiens.logementId, [...logementIds])
+              : undefined,
+          ),
+        )
+        .orderBy(desc(entretiens.date), desc(entretiens.createdAt));
+      return rows.map(versDomaine);
     });
   }
 

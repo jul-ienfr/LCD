@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { formaterAvecOptions } from "@/lib/i18n/formater";
+  import { page } from "$app/state";
+  import { alternates } from "@/lib/i18n/alternates";
+  import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
   import EntetePublique from "@/lib/components/entete-publique.svelte";
   import Alerte from "@/lib/components/ui/alerte.svelte";
   import BarreActionMobile from "@/lib/components/ui/barre-action-mobile.svelte";
@@ -6,7 +10,7 @@
   import FilAriane from "@/lib/components/ui/fil-ariane.svelte";
   import IndicateurEtapes from "@/lib/components/ui/indicateur-etapes.svelte";
   import ResumePrix from "@/lib/components/ui/resume-prix.svelte";
-  import { traductionsReservation } from "@/lib/i18n/public/reservation";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import { srcsetLogement } from "@/lib/photos-logement";
   import type { ActionData, PageData } from "./$types";
 
@@ -23,23 +27,15 @@
    */
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const t = $derived(traductionsReservation(data.langue));
+  const t = $derived(data.t);
 
-  const LOCALES: Record<string, string> = {
-    fr: "fr-FR",
-    en: "en-GB",
-    it: "it-IT",
-    es: "es-ES",
-    de: "de-DE",
-    nl: "nl-NL",
-  };
-  const formatJour = $derived(
-    new Intl.DateTimeFormat(LOCALES[data.langue] ?? "fr-FR", {
+  function formatJour(date: Date): string {
+    return formaterAvecOptions(date, data.langue, {
       weekday: "short",
       day: "numeric",
       month: "short",
-    }),
-  );
+    });
+  }
 
   /**
    * Les `fail()` du serveur renvoient soit des erreurs par champ, soit une
@@ -65,6 +61,8 @@
         return t.erreurSejourTropLong;
       case "TARIF_MANQUANT":
         return t.erreurTarifManquant;
+      case "CAPACITE_DEPASSEE":
+        return t.erreurCapacite;
       case "DATES_INVALIDES":
       case "DATE_INVALIDE":
       case "PRIX_INVALIDE":
@@ -94,6 +92,8 @@
         return t.erreurVoyageurs;
       case "TARIF_MANQUANT":
         return t.erreurTarifManquant;
+      case "CAPACITE_DEPASSEE":
+        return t.erreurCapacite;
       case "SITE_INDISPONIBLE":
         return t.indisponibleTexte;
       case "VENTES_SUSPENDUES":
@@ -112,7 +112,7 @@
   /** Format court et lisible d'une nuit : la date ISO ne sert qu'au récapitulatif. */
   function jourCourt(date: string): string {
     const valeur = new Date(`${date}T12:00:00Z`);
-    return Number.isNaN(valeur.getTime()) ? date : formatJour.format(valeur);
+    return Number.isNaN(valeur.getTime()) ? date : formatJour(valeur);
   }
 
   /** Phrase d'estimation : construite d'un bloc, jamais coupée par un élément. */
@@ -126,14 +126,27 @@
   const lienListe = $derived(
     `/reserver?tenant=${encodeURIComponent(data.slug)}${suffixeLangue}`,
   );
+  /** Lien de pagination de la liste des logements : conserve tenant et langue. */
+  function lienPage(numero: number): string {
+    const parametrePage = numero > 1 ? `&page=${numero}` : "";
+    return `/reserver?tenant=${encodeURIComponent(data.slug)}${suffixeLangue}${parametrePage}`;
+  }
   const lienRecapitulatif = $derived(
     data.reservationOk
       ? `/reserver/${encodeURIComponent(data.reservationOk.ref)}?tenant=${encodeURIComponent(data.slug)}${suffixeLangue}`
       : lienListe,
   );
+
+  /** URL canonique : origine + chemin, sans paramètre de langue. */
+  const canonique = $derived(`${page.url.origin}${page.url.pathname}`);
+  const liensAlternates = $derived(alternates(canonique, LANGUES_PUBLIQUES));
 </script>
 
 <svelte:head>
+  <link rel="canonical" href={canonique} />
+  {#each liensAlternates.liens as lien (lien.hreflang)}
+    <link rel="alternate" hreflang={lien.hreflang} href={lien.href} />
+  {/each}
   <title>
     {data.indisponible
       ? `${t.indisponibleTitre} — LCD`
@@ -143,8 +156,9 @@
 </svelte:head>
 
 <EntetePublique
-  nom={data.tenant?.nom ?? "Réservation"}
+  nom={data.tenant?.nom ?? "LCD"}
   langue={data.langue}
+  t={data.tCommun}
   retourHref="/"
   retourLibelle={t.arianeAccueil}
 />
@@ -178,13 +192,21 @@
         class="ui-carte border-accent bg-accent-douce text-accent-fonce"
         role="status"
       >
-        <h2 class="text-lg font-semibold">{t.demandeEnregistree}</h2>
+        <h2 class="text-lg font-semibold">
+          {data.reservationOk.statut === "confirmee"
+            ? t.titreSejour
+            : t.demandeEnregistree}
+        </h2>
         <p class="mt-2 text-sm">
           {t.referenceTitre} :
           <strong>{data.reservationOk.ref}</strong> · {data.reservationOk.debut}
           → {data.reservationOk.fin} · {data.reservationOk.montant}
         </p>
-        <p class="mt-2 text-sm">{t.demandeEnregistreeTexte}</p>
+        <p class="mt-2 text-sm">
+          {data.reservationOk.statut === "confirmee"
+            ? t.sejourConfirme
+            : t.demandeEnregistreeTexte}
+        </p>
         <div class="mt-4 flex flex-wrap items-center gap-3">
           <a class="ui-bouton ui-bouton--primaire" href={lienRecapitulatif}>
             {t.voirRecapitulatif}
@@ -246,11 +268,16 @@
                   href={`/reserver?tenant=${encodeURIComponent(data.slug)}&logement=${logement.id}${suffixeLangue}`}
                 >
                   <div class="ui-photo aspect-[4/3] overflow-hidden bg-surface-2">
+                    <!-- Largeur réelle de la carte : contenu de la page moins les
+                         marges (px-6), une colonne sous 640 px, deux colonnes
+                         au-delà (gap-5), 478 px dans le conteneur max-w-5xl.
+                         Un `92vw` mobile surestimait la carte et imposait la
+                         variante 768 px (52 Ko au lieu de 39 Ko) sur le LCP. -->
                     <img
                       class="h-full w-full object-cover"
                       src={logement.photo}
                       srcset={srcsetLogement(logement.photo)}
-                      sizes="(min-width: 640px) 46vw, 92vw"
+                      sizes="(min-width: 1024px) 478px, (min-width: 640px) calc(50vw - 34px), calc(100vw - 3rem)"
                       alt={logement.nom}
                       width="1000"
                       height="750"
@@ -263,6 +290,9 @@
                     <h3 class="text-lg font-semibold">{logement.nom}</h3>
                     {#if logement.adresse}
                       <p class="text-sm text-encre-douce">{logement.adresse}</p>
+                    {/if}
+                    {#if logement.capaciteMax}
+                      <p class="text-sm text-encre-douce">{tf(t.capacite, { occupants: logement.capaciteMax }, data.langue)}</p>
                     {/if}
                     {#if logement.moyenne !== null}
                       <p class="text-sm">
@@ -279,12 +309,48 @@
               </li>
             {/each}
           </ul>
+          {#if data.pagesLogements > 1}
+            <nav
+              class="flex flex-wrap items-center justify-between gap-3 pt-2"
+              aria-label={t.paginationNom}
+            >
+              {#if data.pageLogements > 1}
+                <a
+                  class="ui-bouton ui-bouton--secondaire"
+                  href={lienPage(data.pageLogements - 1)}
+                  rel="prev"
+                >
+                  {t.pagePrecedente}
+                </a>
+              {:else}
+                <span class="hidden sm:block"></span>
+              {/if}
+              <p class="text-sm text-encre-douce" aria-current="page">
+                {tf(
+                  t.pagePosition,
+                  { page: data.pageLogements, total: data.pagesLogements },
+                  data.langue,
+                )}
+              </p>
+              {#if data.pageLogements < data.pagesLogements}
+                <a
+                  class="ui-bouton ui-bouton--secondaire"
+                  href={lienPage(data.pageLogements + 1)}
+                  rel="next"
+                >
+                  {t.pageSuivante}
+                </a>
+              {:else}
+                <span class="hidden sm:block"></span>
+              {/if}
+            </nav>
+          {/if}
         {/if}
       </section>
     {:else}
       <IndicateurEtapes
-        langue={data.langue}
         libelle={t.etapesNom}
+        enCours={data.tComposants.etapeEnCours}
         active={data.devis ? "coordonnees" : "dates"}
         etapes={[
           { id: "dates", libelle: t.etape1 },
@@ -327,6 +393,9 @@
                 <h3 class="text-lg font-semibold">{data.logement.nom}</h3>
                 {#if data.logement.adresse}
                   <p class="text-sm text-encre-douce">{data.logement.adresse}</p>
+                {/if}
+                {#if data.logement.capaciteMax}
+                  <p class="text-sm text-encre-douce">{tf(t.capacite, { occupants: data.logement.capaciteMax }, data.langue)}</p>
                 {/if}
               </div>
               <a class="ui-lien-action text-sm" href={lienListe}>{t.changerLogement}</a>
@@ -574,7 +643,7 @@
               <dl class="grid gap-2 text-sm">
                 <div class="flex items-baseline justify-between gap-4">
                   <dt class="text-encre-douce">{t.resumeDates}</dt>
-                  <dd class="text-right font-semibold">{phraseDates}</dd>
+                  <dd class="text-end font-semibold">{phraseDates}</dd>
                 </div>
                 <div class="flex items-baseline justify-between gap-4">
                   <dt class="text-encre-douce">{t.resumeVoyageurs}</dt>
@@ -582,7 +651,7 @@
                 </div>
                 <div class="flex items-baseline justify-between gap-4">
                   <dt class="text-encre-douce">{t.resumeLogement}</dt>
-                  <dd class="text-right font-semibold">{data.logement.nom}</dd>
+                  <dd class="text-end font-semibold">{data.logement.nom}</dd>
                 </div>
               </dl>
 
@@ -599,7 +668,14 @@
                 totalCentimes={data.devis.totalCentimes}
                 taxeCentimes={data.taxe?.montantCentimes}
                 langue={data.langue}
+                libelles={data.tComposants}
               />
+
+              {#if data.devis.supplementCentimes > 0}
+                <p class="text-xs text-encre-douce">
+                  {tf(t.supplementPersonnes, { montant: data.devis.supplement }, data.langue)}
+                </p>
+              {/if}
 
               {#if data.taxe}
                 <p class="text-xs text-encre-douce">
@@ -636,9 +712,19 @@
               <summary class="cursor-pointer font-medium">{t.detailNuits}</summary>
               <ul class="mt-3 divide-y divide-bordure">
                 {#each data.devis.lignes as ligne (ligne.date)}
-                  <li class="flex justify-between py-1.5">
-                    <span>{jourCourt(ligne.date)}</span>
-                    <span class="tabular-nums">{ligne.prix}</span>
+                  <li class="py-1.5">
+                    <div class="flex justify-between">
+                      <span>{jourCourt(ligne.date)}</span>
+                      <span class="tabular-nums">{ligne.prix}</span>
+                    </div>
+                    {#if ligne.detail.length > 0}
+                      <p class="text-xs text-encre-faine">{ligne.detail.join(" · ")}</p>
+                    {/if}
+                    {#if ligne.supplement}
+                      <p class="text-xs text-encre-faine">
+                        {tf(t.supplementLigne, { montant: ligne.supplement, incluses: ligne.incluses ?? 0 }, data.langue)}
+                      </p>
+                    {/if}
                   </li>
                 {/each}
               </ul>
@@ -649,7 +735,7 @@
       </div>
 
       {#if data.devis}
-        <BarreActionMobile langue={data.langue} libelle={t.actionMobileNom}>
+        <BarreActionMobile libelle={t.actionMobileNom}>
           {#snippet actions()}
             <div class="min-w-0 flex-1">
               <button

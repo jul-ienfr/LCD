@@ -52,3 +52,6 @@ backups/
 
 # Preuves de restauration (donnees de production)
 preuves/
+
+# Exports de relecture i18n (regenerables, hors git)
+/exports/i18n/

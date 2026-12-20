@@ -63,7 +63,13 @@ test("registre RGPD : complétude, persistance et traitement désactivé", async
   await page.getByRole("button", { name: "Enregistrer le registre" }).click();
   await expect(page.getByText("Registre enregistré.")).toBeVisible();
   await expect(page.getByText("À compléter")).toBeVisible();
+  // Laissez expirer la fenêtre anti-doublon de l'envoi précédent avant de
+  // resoumettre un contenu déjà vu : le garde-fou vise le rejeu immédiat,
+  // pas une correction après lecture du résultat.
+  await page.waitForTimeout(1_200);
 
+  // La restauration de saisie refusée (FR-041) peut réappliquer le DPO vidé
+  // par l'envoi précédent : on le resaisit explicitement avant de réactiver avis.
   await page.fill('input[name="dpoContact"]', "dpo@lcd.test");
   await page.locator('input[name="actif-avis"]').check();
   // Ce dernier envoi remet le formulaire exactement dans l'état du premier

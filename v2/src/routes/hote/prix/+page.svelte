@@ -1,13 +1,15 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsPrix } from "@/lib/i18n-prix";
+  
   import type { ActionData, PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
-  const t = $derived(traductionsPrix((data as { langue?: string }).langue ?? "fr"));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -20,10 +22,10 @@
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
         {t.surtitre}
       </p>
-      <h1 class="text-3xl font-semibold tracking-tight">{t.titre(data.moisLibelle)}</h1>
+      <h1 class="text-3xl font-semibold tracking-tight">{tf(t.titre, { mois: data.moisLibelle }, data.langue)}</h1>
       {#if data.logement}
         <p class="text-encre-douce">
-          {t.resume(data.logement.nom, data.logement.code, data.planNom, data.tarifs, data.restrictions)}
+          {tf(t.resume, { nom: data.logement.nom, code: data.logement.code, plan: data.planNom, tarifs: data.tarifs, restrictions: data.restrictions }, data.langue)}
         </p>
       {/if}
     </div>
@@ -52,14 +54,32 @@
                       : data.ok === "prix-plage"
                       ? t.okPrixPlage
                       : data.ok === "strategie"
-                        ? t.okStrategie(data.prix)
+                        ? tf(t.okStrategie, { prix: data.prix }, data.langue)
                       : data.ok === "plan-cree"
                       ? t.okPlanCree
                       : data.ok === "plan-modifie"
                         ? t.okPlanModifie
                         : data.ok === "plan-supprime"
                           ? t.okPlanSupprime
-                          : t.okDate(data.ok)}
+                          : data.ok === "saison"
+                            ? t.okSaison
+                            : data.ok === "saison-supprimee"
+                              ? t.okSaisonSupprimee
+                              : data.ok === "last-minute"
+                                ? t.okLastMinute
+                                : data.ok === "last-minute-supprime"
+                                  ? t.okLastMinuteSupprimee
+                                  : data.ok === "gap"
+                                    ? t.okGap
+                                    : data.ok === "gap-supprime"
+                                      ? t.okGapSupprimee
+                                      : data.ok === "remise"
+                                        ? t.okRemise
+                                        : data.ok === "remise-supprimee"
+                                          ? t.okRemiseSupprimee
+                                          : data.ok === "plancher"
+                                            ? t.okPlancher
+                                            : tf(t.okDate, { date: data.ok }, data.langue)}
       </p>
     {/if}
     {#if erreur}
@@ -74,7 +94,19 @@
                 ? t.errStrategie
               : erreur === "plan"
               ? t.errPlan
-              : erreur}
+              : erreur === "saison"
+                ? t.errSaison
+                : erreur === "last-minute"
+                  ? t.errLastMinute
+                  : erreur === "gap"
+                    ? t.errGap
+                    : erreur === "remise"
+                      ? t.errRemise
+                      : erreur === "plancher"
+                        ? t.errPlancher
+                        : erreur === "inattendu"
+                          ? t.erreurInattendue
+                          : erreur}
       </p>
     {/if}
 
@@ -83,7 +115,7 @@
       <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.courant}>{t.moisCourant}</a>
       <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.suivant}>{t.moisSuivant}</a>
 
-      <form class="ml-auto flex flex-wrap items-end gap-2" method="get" action="/hote/prix">
+      <form class="ms-auto flex flex-wrap items-end gap-2" method="get" action="/hote/prix">
         <input name="mois" type="hidden" value={data.mois} />
         <label class="space-y-1 text-sm">
           <span class="ui-label">{t.logement}</span>
@@ -135,14 +167,14 @@
               <span class="text-xs font-medium text-encre-faine">
                 {strategie.ajustement === 0
                   ? t.prixInchanges
-                  : t.ajustementMois(strategie.ajustement)}
+                  : tf(t.ajustementMois, { a: strategie.ajustement }, data.langue)}
               </span>
             </label>
           {/each}
         </div>
         <label class="flex min-h-11 min-w-11 items-start gap-2 text-sm text-encre-douce">
           <input class="mt-1" type="checkbox" name="appliquerAuxPrix" value="oui" />
-          <span>{t.appliquerAuxPrix(data.moisLibelle)}</span>
+          <span>{tf(t.appliquerAuxPrix, { mois: data.moisLibelle }, data.langue)}</span>
         </label>
         <button class="ui-bouton ui-bouton--primaire" type="submit">
           {t.enregistrerMode}
@@ -224,14 +256,14 @@
                 </p>
                 <p class="text-sm text-encre-douce">
                   {plan.code} · {plan.mode === "derive"
-                    ? t.derive(plan.ajustementPourcentage)
+                    ? tf(t.derive, { a: plan.ajustementPourcentage }, data.langue)
                     : t.prixIndependants} · {plan.externalRatePlanId
-                    ? t.ratePlanValue(plan.externalRatePlanId)
-                    : t.nonMappe} · {t.priorite(plan.priorite)}
+                    ? tf(t.ratePlanValue, { id: plan.externalRatePlanId }, data.langue)
+                    : t.nonMappe} · {tf(t.priorite, { n: plan.priorite }, data.langue)}
                 </p>
               </div>
               <details class="w-full">
-                <summary class="cursor-pointer text-sm text-encre-douce">
+                <summary class="inline-flex min-h-11 min-w-11 cursor-pointer items-center text-sm text-encre-douce">
                   {t.configurer}
                 </summary>
                 <form class="mt-2 flex flex-wrap items-end gap-2" method="POST" action="?/modifierPlan">
@@ -240,7 +272,7 @@
                   <input name="mois" type="hidden" value={data.mois} />
                   <label class="space-y-1 text-sm">
                     <span class="ui-label">{t.nom}</span>
-                    <input class="ui-champ" name="nom" value={plan.nom} required />
+                    <input class="ui-champ" name="nom" defaultValue={plan.nom} required />
                   </label>
                   <label class="space-y-1 text-sm">
                     <span class="ui-label">{t.mode}</span>
@@ -262,7 +294,7 @@
                       min="-90"
                       max="500"
                       step="1"
-                      value={plan.ajustementPourcentage}
+                      defaultValue={plan.ajustementPourcentage}
                     />
                   </label>
                   <label class="flex min-h-11 min-w-11 items-center gap-2 text-sm">
@@ -279,7 +311,7 @@
                     <input
                       class="ui-champ"
                       name="externalRatePlanId"
-                      value={plan.externalRatePlanId ?? ""}
+                      defaultValue={plan.externalRatePlanId ?? ""}
                       placeholder={t.optionnel}
                     />
                   </label>
@@ -292,7 +324,7 @@
                       min="0"
                       max="1000"
                       step="1"
-                      value={plan.priorite}
+                      defaultValue={plan.priorite}
                     />
                   </label>
                   <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">
@@ -375,7 +407,240 @@
 
     <section class="ui-carte space-y-4">
       <div>
-        <h2 class="text-lg font-semibold">{t.definirTitre(data.planNom)}</h2>
+        <h2 class="text-lg font-semibold">{t.saisonsTitre}</h2>
+        <p class="mt-1 text-sm text-encre-douce">
+          {t.saisonsDescription}
+        </p>
+      </div>
+
+      <ul class="divide-y divide-bordure text-sm">
+        {#each data.saisons as saison (saison.id)}
+          <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+            <div>
+              <p class="font-medium">{saison.nom} · {saison.prix}</p>
+              <p class="text-xs text-encre-faine">
+                {tf(t.saisonResume, {
+                  debut: saison.debut,
+                  fin: saison.fin,
+                  priorite: saison.priorite,
+                }, data.langue)}{saison.global ? ` · ${t.tousLogements}` : ""}
+              </p>
+            </div>
+            <ConfirmationAction
+              langue={data.langue}
+              action="supprimerSaison"
+              cible={saison.id}
+              libelle={t.supprimer}
+              champs={{
+                logementId: data.logement?.id ?? "",
+                saisonId: saison.id,
+                mois: data.mois,
+              }}
+            />
+          </li>
+        {:else}
+          <li class="py-2 text-sm text-encre-douce">{t.aucuneSaison}</li>
+        {/each}
+      </ul>
+
+      <form method="POST" action="?/saison" class="grid gap-3 border-t border-bordure pt-4 sm:grid-cols-3">
+        <input type="hidden" name="logementId" value={data.logement?.id ?? ""} />
+        <input type="hidden" name="mois" value={data.mois} />
+        <label class="space-y-2">
+          <span class="ui-label">{t.nomSaison}</span>
+          <input class="ui-champ" name="saisonNom" maxlength="80" required placeholder={t.nomSaisonExemple} />
+        </label>
+        <label class="space-y-2">
+          <span class="ui-label">{t.debut}</span>
+          <input class="ui-champ" name="saisonDebut" type="date" required />
+        </label>
+        <label class="space-y-2">
+          <span class="ui-label">{t.finExclue}</span>
+          <input class="ui-champ" name="saisonFin" type="date" required />
+        </label>
+        <label class="space-y-2">
+          <span class="ui-label">{t.prixNuitEuros}</span>
+          <input class="ui-champ" name="saisonPrixEuros" inputmode="decimal" required placeholder="180" />
+        </label>
+        <label class="space-y-2">
+          <span class="ui-label">{t.prioriteLabel}</span>
+          <input class="ui-champ" name="saisonPriorite" type="number" min="0" max="1000" step="1" value="0" />
+        </label>
+        <label class="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" name="global" />
+          <span>{t.tousLogements}</span>
+        </label>
+        <div class="sm:col-span-3">
+          <button class="ui-bouton ui-bouton--secondaire" type="submit">{t.ajouterSaison}</button>
+        </div>
+      </form>
+
+      <div class="border-t border-bordure pt-4">
+        <h3 class="text-sm font-semibold">{t.reglesLastMinute}</h3>
+        <ul class="mt-2 divide-y divide-bordure text-sm">
+          {#each data.reglesLastMinute as regle (regle.id)}
+            <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+              <p>
+                {tf(t.lastMinuteResume, {
+                  remise: regle.remisePct,
+                  jours: regle.joursAvant,
+                }, data.langue)}{regle.global ? ` · ${t.tousLogements}` : ""}{regle.actif ? "" : ` · ${t.inactive}`}
+              </p>
+              <ConfirmationAction
+                langue={data.langue}
+                action="supprimerLastMinute"
+                cible={regle.id}
+                libelle={t.supprimer}
+                champs={{
+                  logementId: data.logement?.id ?? "",
+                  regleId: regle.id,
+                  mois: data.mois,
+                }}
+              />
+            </li>
+          {:else}
+            <li class="py-2 text-sm text-encre-douce">{t.aucuneRegleLastMinute}</li>
+          {/each}
+        </ul>
+        <form method="POST" action="?/lastMinute" class="mt-3 grid gap-3 sm:grid-cols-4">
+          <input type="hidden" name="logementId" value={data.logement?.id ?? ""} />
+          <input type="hidden" name="mois" value={data.mois} />
+          <label class="space-y-2">
+            <span class="ui-label">{t.joursAvantArrivee}</span>
+            <input class="ui-champ" name="joursAvant" type="number" min="0" max="60" step="1" value="7" required />
+          </label>
+          <label class="space-y-2">
+            <span class="ui-label">{t.remisePct}</span>
+            <input class="ui-champ" name="remisePct" type="number" min="1" max="90" step="1" value="10" required />
+          </label>
+          <label class="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" name="global" />
+            <span>{t.tousLogements}</span>
+          </label>
+          <div class="flex items-end">
+            <button class="ui-bouton ui-bouton--secondaire" type="submit">{t.ajouterRegle}</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="border-t border-bordure pt-4">
+        <h3 class="text-sm font-semibold">{t.gapTitre}</h3>
+        <p class="mt-1 text-xs text-encre-douce">
+          {t.gapDescription}
+        </p>
+        <ul class="mt-2 divide-y divide-bordure text-sm">
+          {#each data.reglesGap as regle (regle.id)}
+            <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+              <p>
+                {tf(t.gapResume, {
+                  remise: regle.remisePct,
+                  nuits: regle.nuitsMax,
+                }, data.langue)}{regle.global ? ` · ${t.tousLogements}` : ""}{regle.actif ? "" : ` · ${t.inactive}`}
+              </p>
+              <ConfirmationAction
+                langue={data.langue}
+                action="supprimerGap"
+                cible={regle.id}
+                libelle={t.supprimer}
+                champs={{
+                  logementId: data.logement?.id ?? "",
+                  regleId: regle.id,
+                  mois: data.mois,
+                }}
+              />
+            </li>
+          {:else}
+            <li class="py-2 text-sm text-encre-douce">{t.aucuneRegleGap}</li>
+          {/each}
+        </ul>
+        <form method="POST" action="?/gap" class="mt-3 grid gap-3 sm:grid-cols-4">
+          <input type="hidden" name="logementId" value={data.logement?.id ?? ""} />
+          <input type="hidden" name="mois" value={data.mois} />
+          <label class="space-y-2">
+            <span class="ui-label">{t.trouMaxNuits}</span>
+            <input class="ui-champ" name="nuitsMax" type="number" min="1" max="14" step="1" value="1" required />
+          </label>
+          <label class="space-y-2">
+            <span class="ui-label">{t.remisePct}</span>
+            <input class="ui-champ" name="remisePct" type="number" min="1" max="90" step="1" value="20" required />
+          </label>
+          <label class="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" name="global" />
+            <span>{t.tousLogements}</span>
+          </label>
+          <div class="flex items-end">
+            <button class="ui-bouton ui-bouton--secondaire" type="submit">{t.ajouterGap}</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="border-t border-bordure pt-4">
+        <h3 class="text-sm font-semibold">{t.remiseSejourTitre}</h3>
+        <ul class="mt-2 divide-y divide-bordure text-sm">
+          {#each data.remisesSejour as regle (regle.id)}
+            <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+              <p>
+                {tf(t.remiseSejourResume, {
+                  remise: regle.remisePct,
+                  nuits: regle.nuitsMin,
+                }, data.langue)}{regle.global ? ` · ${t.tousLogements}` : ""}{regle.actif ? "" : ` · ${t.inactive}`}
+              </p>
+              <ConfirmationAction
+                langue={data.langue}
+                action="supprimerRemise"
+                cible={regle.id}
+                libelle={t.supprimer}
+                champs={{
+                  logementId: data.logement?.id ?? "",
+                  regleId: regle.id,
+                  mois: data.mois,
+                }}
+              />
+            </li>
+          {:else}
+            <li class="py-2 text-sm text-encre-douce">{t.aucuneRemiseSejour}</li>
+          {/each}
+        </ul>
+        <form method="POST" action="?/remiseSejour" class="mt-3 grid gap-3 sm:grid-cols-4">
+          <input type="hidden" name="logementId" value={data.logement?.id ?? ""} />
+          <input type="hidden" name="mois" value={data.mois} />
+          <label class="space-y-2">
+            <span class="ui-label">{t.aPartirDeNuits}</span>
+            <input class="ui-champ" name="nuitsMin" type="number" min="2" max="60" step="1" value="7" required />
+          </label>
+          <label class="space-y-2">
+            <span class="ui-label">{t.remisePct}</span>
+            <input class="ui-champ" name="remisePct" type="number" min="1" max="90" step="1" value="10" required />
+          </label>
+          <label class="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" name="global" />
+            <span>{t.tousLogements}</span>
+          </label>
+          <div class="flex items-end">
+            <button class="ui-bouton ui-bouton--secondaire" type="submit">{t.ajouterRemise}</button>
+          </div>
+        </form>
+      </div>
+
+      <form method="POST" action="?/plancher" class="grid gap-3 border-t border-bordure pt-4 sm:grid-cols-3">
+        <input type="hidden" name="logementId" value={data.logement?.id ?? ""} />
+        <input type="hidden" name="mois" value={data.mois} />
+        <label class="space-y-2">
+          <span class="ui-label">{t.plancherLabel}</span>
+          <input class="ui-champ" name="plancherEuros" inputmode="decimal" value={data.plancherEuros} />
+        </label>
+        <div class="flex items-end">
+          <button class="ui-bouton ui-bouton--secondaire" type="submit">{t.enregistrerPlancher}</button>
+        </div>
+        <p class="self-end text-xs text-encre-faine">
+          {t.plancherAide}
+        </p>
+      </form>
+    </section>
+
+    <section class="ui-carte space-y-4">
+      <div>
+        <h2 class="text-lg font-semibold">{tf(t.definirTitre, { plan: data.planNom }, data.langue)}</h2>
         <p class="mt-1 text-sm text-encre-douce">{t.definirDescription}</p>
       </div>
       <form class="flex flex-wrap items-end gap-3" method="POST" action="?/definir">
@@ -404,7 +669,7 @@
 
     <section class="ui-carte space-y-4">
       <div>
-        <h2 class="text-lg font-semibold">{t.plageTitre(data.planNom)}</h2>
+        <h2 class="text-lg font-semibold">{tf(t.plageTitre, { plan: data.planNom }, data.langue)}</h2>
         <p class="mt-1 text-sm text-encre-douce">{t.plageDescription}</p>
       </div>
       <form class="flex flex-wrap items-end gap-3" method="POST" action="?/definirPrixPlage">
@@ -448,7 +713,7 @@
 
     <section class="ui-carte space-y-4">
       <div>
-        <h2 class="text-lg font-semibold">{t.reglesTitre(data.planNom)}</h2>
+        <h2 class="text-lg font-semibold">{tf(t.reglesTitre, { plan: data.planNom }, data.langue)}</h2>
         <p class="mt-1 text-sm text-encre-douce">{t.reglesDescription}</p>
       </div>
       <form class="flex flex-wrap items-end gap-3" method="POST" action="?/restriction">
@@ -524,7 +789,7 @@
         <thead>
           <tr class="border-b border-bordure bg-fond">
             {#each data.jours as jour (jour)}
-              <th class="p-2 text-left font-medium">{jour}</th>
+              <th class="p-2 text-start font-medium">{jour}</th>
             {/each}
           </tr>
         </thead>

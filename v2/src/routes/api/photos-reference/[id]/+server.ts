@@ -5,8 +5,12 @@ import { logErreur } from "@/lib/logger";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
 import { stockageFichiers } from "@/lib/server/stockage";
 import type { RequestHandler } from "./$types";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
-export const GET: RequestHandler = async ({ params, locals }) => {
+export const GET: RequestHandler = async ({ params, locals, request, url, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   const refus = verifierAccesApi(locals.session, ["admin", "hote"]);
   if (refus) return refus;
 
@@ -15,7 +19,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     tenantId,
     params.id,
   );
-  if (!photo) error(404, "Photo introuvable");
+  if (!photo) error(404, tApi.photoIntrouvable);
 
   try {
     const octets = await stockageFichiers().get(photo.chemin);
@@ -30,6 +34,6 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     });
   } catch (erreur) {
     logErreur("api.photos-reference.lire", erreur, { photoId: photo.id });
-    error(404, "Photo indisponible");
+    error(404, tApi.photoIndisponible);
   }
 };

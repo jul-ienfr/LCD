@@ -16,6 +16,8 @@ import { logErreur } from "@/lib/logger";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 function texte(donnees: FormData, cle: string): string {
   return String(donnees.get(cle) ?? "").trim();
@@ -49,6 +51,9 @@ function erreurAction(
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsReglagesGroupe(langueRequete(event));
+  const tNav = traductionsNavigation(langueRequete(event));
   const session = requireRole(event, ["admin"]);
   const tenantId = tenantIdDeSession(session);
   const repo = new DrizzleConfigurationGroupeeRepository();
@@ -57,7 +62,7 @@ export const load: PageServerLoad = async (event) => {
     repo.listerVersions(tenantId, 10),
   ]);
 
-  return {
+  return { t, tNav,
     langue: langueRequete(event),
     email: session.user.email ?? null,
     logements,
@@ -103,7 +108,7 @@ export const actions = {
         message:
           modifies === 0
             ? t.apercuAucunChangement
-            : t.apercuModifies(modifies),
+            : tf(t.apercuModifies, { n: modifies }, langueRequete(event)),
         apercu: resultat.lignes,
       };
     } catch (error) {

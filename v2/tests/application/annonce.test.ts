@@ -20,6 +20,9 @@ class MemoireConformites implements AnnoncesConformiteRepository {
       ) ?? null
     );
   }
+  async listerParTenant(tenantId: string) {
+    return this.items.filter((c) => c.tenantId === tenantId);
+  }
   async enregistrer(
     data: EnregistrerConformiteData,
   ): Promise<ConformiteAnnonce> {

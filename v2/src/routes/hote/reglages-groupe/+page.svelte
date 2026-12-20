@@ -1,11 +1,13 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsReglagesGroupe } from "@/lib/i18n-reglages-groupe";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  const t = $derived(traductionsReglagesGroupe(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -25,11 +27,11 @@
 
   {#if data.ok === "applique"}
     <p class="ui-alerte ui-alerte--ok" role="status">
-      {t.okApplique(data.nombre ?? t.nombreDefautApplique)}
+      {tf(t.okApplique, { n: data.nombre ?? t.nombreDefautApplique }, data.langue)}
     </p>
   {:else if data.ok === "restaure"}
     <p class="ui-alerte ui-alerte--ok" role="status">
-      {t.okRestaure(data.nombre ?? t.nombreDefautRestaure)}
+      {tf(t.okRestaure, { n: data.nombre ?? t.nombreDefautRestaure }, data.langue)}
     </p>
   {:else if data.ok === "aucun"}
     <p class="ui-alerte ui-alerte--alerte" role="status">
@@ -111,11 +113,7 @@
                 <span>
                   <span class="font-medium">{logement.nom}</span>
                   <span class="mt-1 block text-xs text-encre-faine">
-                    {t.resumeReglages(
-                      logement.bufferJours,
-                      logement.cutoffJours,
-                      logement.strategiePrix,
-                    )}
+                    {tf(t.resumeReglages, { buffer: logement.bufferJours, cutoff: logement.cutoffJours, strategie: logement.strategiePrix }, data.langue)}
                   </span>
                 </span>
               </label>
@@ -144,7 +142,7 @@
       <h2 class="text-xl font-semibold">{t.diffTitre}</h2>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div role="region" tabindex="0" aria-label={tNav.tableauDefilant}  class="overflow-x-auto rounded-carte border border-bordure bg-surface">
-        <table class="w-full min-w-[760px] text-left text-sm">
+        <table class="w-full min-w-[760px] text-start text-sm">
           <thead
             class="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine"
           >
@@ -160,18 +158,10 @@
               <tr class="border-b border-bordure last:border-0">
                 <td class="p-3 font-medium">{ligne.nom}</td>
                 <td class="p-3 text-xs text-encre-douce">
-                  {t.resumeReglages(
-                    ligne.avant.bufferJours,
-                    ligne.avant.cutoffJours,
-                    ligne.avant.strategiePrix,
-                  )}
+                  {tf(t.resumeReglages, { buffer: ligne.avant.bufferJours, cutoff: ligne.avant.cutoffJours, strategie: ligne.avant.strategiePrix }, data.langue)}
                 </td>
                 <td class="p-3 text-xs">
-                  {t.resumeReglages(
-                    ligne.apres.bufferJours,
-                    ligne.apres.cutoffJours,
-                    ligne.apres.strategiePrix,
-                  )}
+                  {tf(t.resumeReglages, { buffer: ligne.apres.bufferJours, cutoff: ligne.apres.cutoffJours, strategie: ligne.apres.strategiePrix }, data.langue)}
                 </td>
                 <td class="p-3">
                   {#if ligne.modifie}
@@ -202,7 +192,7 @@
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div role="region" tabindex="0" aria-label={tNav.tableauDefilant}  class="overflow-x-auto rounded-carte border border-bordure bg-surface">
-        <table class="w-full min-w-[720px] text-left text-sm">
+        <table class="w-full min-w-[720px] text-start text-sm">
           <thead
             class="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine"
           >

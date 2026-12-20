@@ -1,13 +1,14 @@
-<script lang="ts">
-  import type { ActionData, PageData } from "./$types";
-  import { traductionsVoyageurs } from "@/lib/i18n-voyageurs";
 
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  import type { ActionData, PageData } from "./$types";
+  
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
 
-  const t = $derived(traductionsVoyageurs(data.langue));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -48,7 +49,7 @@
 
     <section class="ui-carte">
       <h2 class="text-lg font-semibold">{t.preparerTitre}</h2>
-      <form method="POST" action="?/preparer" class="mt-4 space-y-3">
+      <form method="POST" action={`?/preparer&logement=${encodeURIComponent(data.logement.id)}`} class="mt-4 space-y-3">
         <input type="hidden" name="logementId" value={data.logement.id} />
         <input type="hidden" name="ref" value={data.ref} />
         <div class="grid gap-3 sm:grid-cols-3">
@@ -72,7 +73,7 @@
     </section>
 
     <section class="space-y-3">
-      <h2 class="text-lg font-semibold">{t.messagesDe(data.logement.nom, data.messages.length)}</h2>
+      <h2 class="text-lg font-semibold">{tf(t.messagesDe, { nom: data.logement.nom, n: data.messages.length }, data.langue)}</h2>
       {#if data.messages.length === 0}
         <p class="ui-carte border-dashed text-encre-douce">{t.aucunMessage}</p>
       {:else}
@@ -87,7 +88,7 @@
               <div class="mt-3 flex flex-wrap items-center gap-3">
                 <span class="text-xs text-encre-faine">{message.date}</span>
                 {#if message.statut === "brouillon"}
-                  <form method="POST" action="?/envoyer">
+                  <form method="POST" action={`?/envoyer&logement=${encodeURIComponent(data.logement.id)}`}>
                     <input type="hidden" name="logementId" value={data.logement.id} />
                     <input type="hidden" name="id" value={message.id} />
                     <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">

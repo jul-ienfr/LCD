@@ -195,7 +195,7 @@ export default async function PageLegales({
           sont l’exécution du contrat, l’obligation légale (comptabilité,
           fiscalité) et l’intérêt légitime (sécurité, prévention de la fraude).
         </p>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-encre-douce">
+        <ul className="list-disc space-y-1 ps-5 text-sm text-encre-douce">
           <li>
             Factures et pièces comptables : conservées 10 ans (obligation
             légale).

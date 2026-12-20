@@ -23,15 +23,20 @@ import { echecSaisie } from "@/lib/server/saisie";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { formaterAvecOptions } from "@/lib/i18n/formater";
 
 const LIMITE = 50;
-const formateurDate = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "short",
-  timeStyle: "medium",
-  timeZone: "Europe/Paris",
-});
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const formateurDate = {
+    format: (d: Date) =>
+      formaterAvecOptions(d, langue, {
+        dateStyle: "short",
+        timeStyle: "medium",
+        timeZone: "Europe/Paris",
+      }),
+  };
   const session = requireRole(event, ["admin"]);
   const tenantId = tenantIdDeSession(session);
   const params = event.url.searchParams;
@@ -81,7 +86,6 @@ export const load: PageServerLoad = async (event) => {
   const queryExport = new URLSearchParams({ jours: String(jours) });
   if (recherche) queryExport.set("q", recherche);
   if (famille) queryExport.set("famille", famille);
-  const langue = langueRequete(event);
   const t = traductionsAudit(langue);
 
   return {
@@ -112,6 +116,7 @@ export const load: PageServerLoad = async (event) => {
     lienSuivant: pageCourante < pages ? lien(pageCourante + 1) : null,
     exportUrl: `/api/exports/audit?${queryExport.toString()}`,
     t,
+    langue,
     retention: env.AUDIT_RETENTION_JOURS,
     anciennes,
     confirmationPurge: CONFIRMATION_PURGE_AUDIT,
@@ -125,6 +130,7 @@ export const actions = {
   purger: async (event) => {
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
+    const t = traductionsAudit(langueRequete(event));
     const donnees = await event.request.formData();
     const jours = env.AUDIT_RETENTION_JOURS;
 
@@ -157,7 +163,7 @@ export const actions = {
         return echecSaisie(donnees, error.message);
       }
       logErreur("audit.purger", error, { tenantId });
-      return echecSaisie(donnees, "La purge a échoué.", { statut: 500 });
+      return echecSaisie(donnees, t.purgeEchouee, { statut: 500 });
     }
   },
 } satisfies Actions;

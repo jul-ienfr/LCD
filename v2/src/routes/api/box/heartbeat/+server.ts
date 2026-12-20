@@ -3,6 +3,8 @@ import { timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
 import { DrizzleParametresSiteRepository } from "@/infrastructure/db/repositories/parametres-site-repository";
 import type { RequestHandler } from "./$types";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 function tokenValide(recu: string): boolean {
   const attendu = env.BOX_TOKEN;
@@ -10,10 +12,12 @@ function tokenValide(recu: string): boolean {
   return timingSafeEqual(Buffer.from(recu), Buffer.from(attendu));
 }
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, url, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   if (!env.BOX_TOKEN) {
     return json(
-      { ok: false, erreur: "Heartbeat box non configuré (BOX_TOKEN)." },
+      { ok: false, erreur: tApi.heartbeatBoxNonConfigure },
       { status: 503 },
     );
   }
@@ -24,7 +28,7 @@ export const POST: RequestHandler = async ({ request }) => {
     : "";
   const recu = request.headers.get("x-box-token") ?? porteur;
   if (!tokenValide(recu)) {
-    return json({ ok: false, erreur: "Jeton invalide." }, { status: 401 });
+    return json({ ok: false, erreur: tApi.jetonInvalide }, { status: 401 });
   }
 
   await new DrizzleParametresSiteRepository().ecrire(

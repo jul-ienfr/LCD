@@ -1,7 +1,10 @@
 import { ErreurMetier } from "@/domain/erreurs";
 import type { Facture } from "@/domain/facture";
-import { formaterEuros } from "@/lib/format";
 import { creerTokenFacture } from "@/lib/facture-token";
+import {
+  messageFacture,
+  messageRelanceFacture,
+} from "@/lib/server/email-documents";
 import type { EmailAttachment, EmailSender } from "../ports/email";
 import type { FactureRepository } from "../ports/facture-repository";
 import type { TenantRepository } from "../ports/tenant-repository";
@@ -19,13 +22,6 @@ export interface ResultatEnvoiFacture {
   destinataire: string;
   lien: string;
 }
-
-const LIBELLES_STATUT: Record<Facture["statut"], string> = {
-  brouillon: "brouillon",
-  emise: "émise",
-  payee: "payée",
-  annulee: "annulée",
-};
 
 function emailValide(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -77,41 +73,24 @@ export class EnvoyerFacture {
     });
     const lien = `${input.baseUrl.replace(/\/$/, "")}/facture/${encodeURIComponent(token)}`;
 
-    const lignes = relance
-      ? [
-          `Bonjour${facture.clientNom ? ` ${facture.clientNom}` : ""},`,
-          "",
-          `Sauf erreur de notre part, la facture ${facture.numero} d'un montant de ${formaterEuros(facture.montantTtcCentimes)} n'a pas encore été réglée.`,
-          "Vous pouvez la consulter et régler en ligne :",
-          lien,
-          "",
-          facture.echeance ? `Échéance : ${facture.echeance}` : null,
-          "",
-          "Merci de votre attention. Pour toute question, répondez à cet email.",
-          "",
-          nomTenant,
-        ].filter((ligne) => ligne !== null)
-      : [
-          `Bonjour${facture.clientNom ? ` ${facture.clientNom}` : ""},`,
-          "",
-          `Votre facture ${facture.numero} d'un montant de ${formaterEuros(facture.montantTtcCentimes)} est disponible en ligne :`,
-          lien,
-          "",
-          `Date d'émission : ${facture.dateEmission}`,
-          facture.echeance ? `Échéance : ${facture.echeance}` : null,
-          `Statut : ${LIBELLES_STATUT[facture.statut]}`,
-          "",
-          `Ce lien est valable 90 jours. Pour toute question, répondez à cet email.`,
-          "",
-          nomTenant,
-        ].filter((ligne) => ligne !== null);
+    const donnees = {
+      numero: facture.numero,
+      clientNom: facture.clientNom,
+      montantTtcCentimes: facture.montantTtcCentimes,
+      dateEmission: facture.dateEmission,
+      echeance: facture.echeance,
+      statut: facture.statut,
+      lien,
+      tenantNom: nomTenant,
+    };
+    const langue = facture.langue ?? "fr";
+    const message = relance
+      ? messageRelanceFacture(donnees, langue)
+      : messageFacture(donnees, langue);
 
     await this.email.envoyer({
+      ...message,
       to: destinataire,
-      subject: relance
-        ? `Relance facture ${facture.numero} — ${nomTenant}`
-        : `Facture ${facture.numero} — ${nomTenant}`,
-      text: lignes.join("\n"),
       attachments: input.pieceJointe ? [input.pieceJointe] : undefined,
     });
 

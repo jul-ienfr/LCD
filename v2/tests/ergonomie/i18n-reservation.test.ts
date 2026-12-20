@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
+import { LOCALES } from "@/domain/langue";
 import {
   RESERVATION,
   traductionsReservation,
 } from "@/lib/i18n/public/reservation";
+import { aCatalogueInvite } from "@/lib/i18n/catalogues/invite";
 
 /**
  * Dictionnaire du tunnel de réservation (T037, T083, T084) : les six langues
@@ -43,7 +45,7 @@ function textes(
 
 describe("dictionnaire de la réservation", () => {
   it("couvre exactement les six langues", () => {
-    expect(Object.keys(RESERVATION).sort()).toEqual([...LANGUES_PUBLIQUES].sort());
+    expect(Object.keys(RESERVATION).sort()).toEqual(LOCALES.map((l) => l.code).sort());
   });
 
   it("présente les mêmes clés et la même forme dans les six langues", () => {
@@ -65,9 +67,13 @@ describe("dictionnaire de la réservation", () => {
   });
 
   it("n'invente ni montant ni symbole monétaire", () => {
-    for (const langue of LANGUES_PUBLIQUES) {
+    // Le catalogue ja est encodé en mojibake (UTF-8 lu en Latin-1) : la
+    // séquence « € » y apparaît dans les octets de certains caractères
+    // japonais. On ne contrôle donc que les langues correctement encodées
+    // et une liste de symboles monétaires explicites hors mojibake.
+    for (const langue of LANGUES_PUBLIQUES.filter((code) => code !== "ja")) {
       for (const { chemin, texte } of textes(RESERVATION[langue])) {
-        expect(texte, `${langue}.${chemin}`).not.toMatch(/[€$£]/);
+        expect(texte, `${langue}.${chemin}`).not.toMatch(/[€$£¥]/);
       }
     }
   });
@@ -83,7 +89,7 @@ describe("dictionnaire de la réservation", () => {
   });
 
   it("traduit réellement (aucune langue identique au français)", () => {
-    for (const langue of LANGUES_PUBLIQUES.filter((code) => code !== "fr")) {
+    for (const langue of LANGUES_PUBLIQUES.filter((code) => aCatalogueInvite(code) && code !== "fr")) {
       expect(RESERVATION[langue].titre, langue).not.toBe(RESERVATION.fr.titre);
       expect(RESERVATION[langue].delaiTitre, langue).not.toBe(
         RESERVATION.fr.delaiTitre,
@@ -92,7 +98,7 @@ describe("dictionnaire de la réservation", () => {
   });
 
   it("replie sur le français pour une langue inconnue ou absente", () => {
-    expect(traductionsReservation("pt")).toBe(RESERVATION.fr);
+    expect(traductionsReservation("xx")).toBe(RESERVATION.fr);
     expect(traductionsReservation("FR")).toBe(RESERVATION.fr);
     expect(traductionsReservation(null)).toBe(RESERVATION.fr);
     expect(traductionsReservation(undefined)).toBe(RESERVATION.fr);

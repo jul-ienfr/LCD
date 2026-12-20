@@ -73,7 +73,7 @@ export function FormulaireWebhook({
                 value={evenement}
               />
               <span>{LIBELLES_EVENEMENT_WEBHOOK[evenement]}</span>
-              <code className="ml-auto text-xs text-encre-faine">
+              <code className="ms-auto text-xs text-encre-faine">
                 {evenement}
               </code>
             </label>

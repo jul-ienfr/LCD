@@ -21,41 +21,26 @@ import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant
 import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
 import { requireSuperAdmin } from "@/lib/server/session";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsModules } from "@/lib/i18n-staff";
 import type { Actions, PageServerLoad } from "./$types";
 
-const LIBELLES: Record<FlagTenant, { nom: string; detail: string }> = {
-  distribution: {
-    nom: "Distribution",
-    detail: "Channel manager, synchronisation des canaux, webhooks sortants.",
-  },
-  site_paiement: {
-    nom: "Site et paiement",
-    detail: "Site public du tenant, réservation directe, Stripe.",
-  },
-  inbox: {
-    nom: "Messagerie",
-    detail: "Fils voyageurs, messages automatiques, traductions.",
-  },
-  pricing: {
-    nom: "Pricing",
-    detail: "Recommandations de prix, import PriceLabs.",
-  },
-  reporting: {
-    nom: "Rapports",
-    detail: "Relevés propriétaires, exports, tableau de bord.",
-  },
-  api: {
-    nom: "API partenaires",
-    detail: "Clés API v1 et intégrations machine à machine.",
-  },
-  integrations: {
-    nom: "Intégrations",
-    detail: "Serrures connectées, box terrain, fournisseurs.",
-  },
+/** Clés du catalogue staff (`supervisionModules`) pour chaque module. */
+const CLES_MODULE: Record<FlagTenant, { nom: string; detail: string }> = {
+  distribution: { nom: "distributionNom", detail: "distributionDetail" },
+  site_paiement: { nom: "sitePaiementNom", detail: "sitePaiementDetail" },
+  inbox: { nom: "inboxNom", detail: "inboxDetail" },
+  pricing: { nom: "pricingNom", detail: "pricingDetail" },
+  reporting: { nom: "reportingNom", detail: "reportingDetail" },
+  api: { nom: "apiNom", detail: "apiDetail" },
+  integrations: { nom: "integrationsNom", detail: "integrationsDetail" },
 };
 
 export const load: PageServerLoad = async (event) => {
   requireSuperAdmin(event);
+  const langue = langueRequete(event);
+  const t = traductionsModules(langue);
   const repo = new DrizzleTenantRepository();
   const tenants = await new DrizzleSupervisionRepository().listerTenants();
   const espaces = [];
@@ -68,11 +53,13 @@ export const load: PageServerLoad = async (event) => {
     });
   }
   return {
+    tNav: traductionsNavigation(langue),
+    t,
     espaces,
     flags: FLAGS_TENANT.map((flag) => ({
       cle: flag,
-      nom: LIBELLES[flag].nom,
-      detail: LIBELLES[flag].detail,
+      nom: t[CLES_MODULE[flag].nom as keyof typeof t],
+      detail: t[CLES_MODULE[flag].detail as keyof typeof t],
       /** Chemins réellement fermés par la désactivation de ce module. */
       ferme: ROUTES_MODULES.filter((entree) => entree.module === flag).map(
         (entree) => entree.prefixe,
@@ -84,10 +71,11 @@ export const load: PageServerLoad = async (event) => {
 export const actions = {
   enregistrer: async (event) => {
     const session = requireSuperAdmin(event);
+    const t = traductionsModules(langueRequete(event));
     const donnees = await event.request.formData();
     const tenantId = String(donnees.get("tenantId") ?? "");
     if (!tenantId) {
-      return fail(400, { erreur: "Espace manquant." });
+      return fail(400, { erreur: t.espaceManquant });
     }
     const flags: Record<string, boolean> = {};
     for (const flag of FLAGS_TENANT) {
@@ -95,7 +83,7 @@ export const actions = {
     }
     const valides = validerFlags(flags);
     if (!valides) {
-      return fail(400, { erreur: "Flags invalides." });
+      return fail(400, { erreur: t.flagsInvalides });
     }
     try {
       await new DrizzleTenantRepository().ecrireFlags(tenantId, valides);
@@ -114,7 +102,7 @@ export const actions = {
       return { ok: true };
     } catch (erreur) {
       logErreur("supervision.modules.enregistrer", erreur, { tenantId });
-      return fail(500, { erreur: "Enregistrement impossible." });
+      return fail(500, { erreur: t.enregistrementImpossible });
     }
   },
 } satisfies Actions;

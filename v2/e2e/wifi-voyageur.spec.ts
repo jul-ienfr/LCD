@@ -43,15 +43,15 @@ test("Wi-Fi voyageur : QR, lien iPhone et profil", async ({ page }) => {
   await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
 
   await page.goto("/hote/planning");
-  const choix = page.locator('form[action="?/creer"] select[name="logementId"]');
+  const choix = page.locator('form[action^="?/creer"] select[name="logementId"]');
   await choix.selectOption({ label: `${nom} (${code})` });
   const logementId = await choix.inputValue();
-  await page.fill('form[action="?/creer"] input[name="ref"]', ref);
-  await page.fill('form[action="?/creer"] input[name="clientNom"]', "Client E2E");
-  await page.fill('form[action="?/creer"] input[name="debut"]', debut);
-  await page.fill('form[action="?/creer"] input[name="fin"]', fin);
-  await page.fill('form[action="?/creer"] input[name="montantEuros"]', "420");
-  await page.click('form[action="?/creer"] button[type="submit"]');
+  await page.fill('form[action^="?/creer"] input[name="ref"]', ref);
+  await page.fill('form[action^="?/creer"] input[name="clientNom"]', "Client E2E");
+  await page.fill('form[action^="?/creer"] input[name="debut"]', debut);
+  await page.fill('form[action^="?/creer"] input[name="fin"]', fin);
+  await page.fill('form[action^="?/creer"] input[name="montantEuros"]', "420");
+  await page.click('form[action^="?/creer"] button[type="submit"]');
   await expect(page.getByText(ref).first()).toBeVisible();
 
   await page.goto(`/hote/logements/${logementId}`);

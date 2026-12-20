@@ -22,10 +22,10 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsPhrases } from "@/lib/i18n-phrases";
+import { traductionsCommunication } from "@/lib/i18n-communication";
 
-const EXEMPLE: VariablesPhrase = {
-  voyageur: "Camille",
-  logement: "le logement",
+const EXEMPLE = {
   debut: "01/12/2026",
   fin: "05/12/2026",
   heure: "15:00",
@@ -43,20 +43,23 @@ function retour(logementId: string, suffixe: string): never {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsPhrases(langue);
+  const tCommunication = traductionsCommunication(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const logements = filtrerParPerimetre(
       await perimetreDeSession(session, tenantId),
       await new DrizzleLogementRepository().listerParTenant(tenantId),
     );
-  const langue = langueRequete(event);
   const logement =
     logements.find(
       (entree) => entree.id === event.url.searchParams.get("logement"),
     ) ?? logements[0];
 
   if (!logement) {
-    return {
+    return { t,
       langue,
       vide: true,
       logements: [],
@@ -65,7 +68,11 @@ export const load: PageServerLoad = async (event) => {
       phrases: [],
       enEdition: null,
       modeles: [],
-      exemple: EXEMPLE,
+      exemple: {
+        ...EXEMPLE,
+        voyageur: tCommunication.aVoyageurPlaceholder,
+        logement: t.exempleLogement,
+      },
       ok: event.url.searchParams.get("ok"),
       erreur: event.url.searchParams.get("erreur"),
     };
@@ -78,9 +85,13 @@ export const load: PageServerLoad = async (event) => {
   const enEdition = phrases.find(
     (phrase) => phrase.id === event.url.searchParams.get("phrase"),
   );
-  const exemple: VariablesPhrase = { ...EXEMPLE, logement: logement.nom };
+  const exemple: VariablesPhrase = {
+    ...EXEMPLE,
+    voyageur: tCommunication.aVoyageurPlaceholder,
+    logement: logement.nom,
+  };
 
-  return {
+  return { t,
     langue,
     vide: false,
     logements: logements.map((entree) => ({

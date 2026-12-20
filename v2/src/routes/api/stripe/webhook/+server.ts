@@ -6,6 +6,8 @@ import { env } from "@/lib/env";
 import { logErreur } from "@/lib/logger";
 import { traiterAvecTrace } from "@/lib/server/evenements-stripe";
 import type { RequestHandler } from "./$types";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 /**
  * Webhook Stripe (spec 006, FR-024) : chaque événement signé est tracé par
@@ -15,9 +17,11 @@ import type { RequestHandler } from "./$types";
  *    « stripe:evenements-echec » au prochain contrôle ;
  *  - erreur transitoire : réponse 500, Stripe redélivre avec backoff.
  */
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, url, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   if (!env.STRIPE_SECRET_KEY || !env.STRIPE_WEBHOOK_SECRET) {
-    return json({ ok: false, erreur: "Stripe non configuré." }, { status: 503 });
+    return json({ ok: false, erreur: tApi.stripeNonConfigure }, { status: 503 });
   }
 
   const payload = await request.text();
@@ -32,7 +36,7 @@ export const POST: RequestHandler = async ({ request }) => {
   } catch (error) {
     logErreur("webhookStripe", error, {});
     return json(
-      { ok: false, erreur: "Webhook Stripe invalide." },
+      { ok: false, erreur: tApi.webhookStripeInvalide },
       { status: 400 },
     );
   }
@@ -52,7 +56,7 @@ export const POST: RequestHandler = async ({ request }) => {
     }
     logErreur("webhookStripe", error, { evenementId: evenement.evenementId });
     return json(
-      { ok: false, erreur: "Traitement du webhook en échec." },
+      { ok: false, erreur: tApi.traitementWebhookEchec },
       { status: 500 },
     );
   }

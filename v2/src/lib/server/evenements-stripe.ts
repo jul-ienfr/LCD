@@ -48,6 +48,7 @@ export interface ResultatTraceStripe {
 
 function objetIdDepuis(evenement: EvenementPaiement): string | null {
   if (evenement.type === "litige") return evenement.litige.id;
+  if (evenement.type === "empreinte") return evenement.paymentIntentId;
   return evenement.sessionId || null;
 }
 

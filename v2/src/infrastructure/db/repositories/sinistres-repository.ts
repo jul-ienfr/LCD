@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import type {
   CreerSinistreData,
   SinistresRepository,
@@ -94,6 +94,32 @@ export class DrizzleSinistresRepository implements SinistresRepository {
           and(
             eq(sinistres.tenantId, tenantId),
             eq(sinistres.logementId, logementId),
+          ),
+        )
+        .orderBy(desc(sinistres.date), desc(sinistres.createdAt));
+      return rows.map(versDomaine);
+    });
+  }
+
+  async listerParPeriode(
+    tenantId: string,
+    debut: string,
+    fin: string,
+    logementIds?: readonly string[],
+  ): Promise<Sinistre[]> {
+    if (logementIds && logementIds.length === 0) return [];
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(sinistres)
+        .where(
+          and(
+            eq(sinistres.tenantId, tenantId),
+            gte(sinistres.date, debut),
+            lte(sinistres.date, fin),
+            logementIds && logementIds.length > 0
+              ? inArray(sinistres.logementId, [...logementIds])
+              : undefined,
           ),
         )
         .orderBy(desc(sinistres.date), desc(sinistres.createdAt));

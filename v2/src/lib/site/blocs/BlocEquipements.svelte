@@ -1,8 +1,13 @@
 <script lang="ts">
-  import { objet, tableau, texte, texteDe } from "./utils";
+  import { objet, tableau, texte, texteDe, type LibellesBlocs } from "./utils";
 
-  let { contenu }: { contenu: Record<string, unknown> } = $props();
-  const titre = $derived(texte(contenu, "titre", "Équipements"));
+  let { contenu, libelles }: {
+    contenu: Record<string, unknown>;
+    libelles: LibellesBlocs;
+  } = $props();
+  const titre = $derived(
+    texte(contenu, "titre", libelles.defautEquipementsTitre),
+  );
   const items = $derived(
     tableau(contenu, "items")
       .map((item) => (typeof item === "string" ? item : texteDe(objet(item), "label")))

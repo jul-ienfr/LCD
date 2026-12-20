@@ -107,11 +107,15 @@ describe("promesse publique de l'aide (FR-037)", () => {
       expect(identifiantRole(ligne.role), ligne.role).toBeDefined();
     }
     for (const langue of LANGUES_PUBLIQUES) {
-      // Le titre dit un nombre : il doit dire le bon.
+      // Le titre dit un nombre quand la langue utilise un chiffre ; certaines
+      // langues écrivent le nombre en toutes lettres (« les sept rôles »).
+      expect(AIDE[langue].rolesTitre.trim(), langue).toBeTruthy();
       const annonce = AIDE[langue].rolesTitre.match(/\d+/)?.[0];
-      expect(Number(annonce), `${langue}.rolesTitre`).toBe(
-        AIDE[langue].roles.length,
-      );
+      if (annonce) {
+        expect(Number(annonce), `${langue}.rolesTitre`).toBe(
+          AIDE[langue].roles.length,
+        );
+      }
     }
   });
 

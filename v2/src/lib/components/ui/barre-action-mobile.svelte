@@ -20,7 +20,6 @@
    * basculer sur cette brique partagée sans changer son appel.
    */
   import type { Snippet } from "svelte";
-  import type { LanguePublique } from "@/domain/page-publique";
 
   interface ActionBarre {
     href: string;
@@ -32,7 +31,6 @@
   let {
     actions,
     libelle,
-    langue = "fr",
     appelerHref,
     appelerLibelle,
     ecrireHref,
@@ -44,9 +42,8 @@
   }: {
     /** Contenu de la barre : un ou deux boutons, chacun dans un `<li>`. */
     actions?: Snippet;
-    /** Nom accessible du repère `nav` ; par défaut, traduction de `langue`. */
+    /** Nom accessible du repère `nav`, traduit par l'appelant. */
     libelle?: string;
-    langue?: LanguePublique;
     /** Lien `tel:` (mode « actions nommées »). */
     appelerHref?: string;
     appelerLibelle?: string;
@@ -61,15 +58,6 @@
     /** Affiche aussi la barre sur grand écran (par défaut : mobile seul). */
     desktop?: boolean;
   } = $props();
-
-  const LIBELLES: Record<LanguePublique, string> = {
-    fr: "Actions",
-    en: "Actions",
-    es: "Acciones",
-    it: "Azioni",
-    de: "Aktionen",
-    nl: "Acties",
-  };
 
   function construireActions(): ActionBarre[] {
     const liste: ActionBarre[] = [];
@@ -124,7 +112,7 @@
   <nav
     class={classesBarre}
     style="padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom, 0px));"
-    aria-label={libelle ?? LIBELLES[langue]}
+    aria-label={libelle}
     data-barre-action-mobile
   >
     {#if actions}

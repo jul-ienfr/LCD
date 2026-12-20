@@ -56,8 +56,12 @@ import { withTenant } from "@/infrastructure/db/client";
 import { logErreur } from "@/lib/logger";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
 import type { RequestHandler } from "./$types";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, request, url, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   const session = locals.session;
   const refus = verifierAccesApi(session, ["admin"]);
   if (refus) return refus;
@@ -388,7 +392,7 @@ export const GET: RequestHandler = async ({ locals }) => {
     });
   } catch (error) {
     logErreur("api.exports.tenant", error, { tenantId });
-    return new Response("Export impossible.", { status: 500 });
+    return new Response(tApi.exportImpossible, { status: 500 });
   }
 }
 

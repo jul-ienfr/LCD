@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { texte } from "./utils";
+  import { texte, type LibellesBlocs } from "./utils";
 
-  let { contenu }: { contenu: Record<string, unknown> } = $props();
-  const titre = $derived(texte(contenu, "titre", "Nous trouver"));
+  let { contenu, libelles }: {
+    contenu: Record<string, unknown>;
+    libelles: LibellesBlocs;
+  } = $props();
+  const titre = $derived(texte(contenu, "titre", libelles.defautCarteTitre));
   const adresse = $derived(texte(contenu, "adresse"));
   const lien = $derived(texte(contenu, "lien"));
   const latitude = $derived(texte(contenu, "latitude"));
@@ -21,7 +24,7 @@
     {#if adresse}<p class="mt-2 text-sm opacity-80">{adresse}</p>{/if}
     {#if lienCarte}
       <a class="mt-4 inline-flex text-sm font-semibold underline" href={lienCarte} rel="noreferrer noopener" target="_blank">
-        Ouvrir la carte
+        {libelles.defautCarteOuvrir}
       </a>
     {/if}
   </section>

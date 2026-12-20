@@ -12,11 +12,14 @@ import {
   InviterAvisVoyageur,
 } from "@/application/use-cases/gerer-avis-voyageur";
 import { ErreurMetier } from "@/domain/erreurs";
+import { normaliserCode } from "@/domain/langue";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleAvisVoyageurRepository } from "@/infrastructure/db/repositories/avis-voyageur-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
+import { catalogueInvite } from "@/lib/i18n/catalogues/invite";
+import { PSEUDO_LOCALE } from "@/lib/i18n/pseudo-locale";
 import { logErreur } from "@/lib/logger";
 import { echecSaisie } from "@/lib/server/saisie";
 import { verifierTokenVoyageur } from "@/lib/voyageur-token";
@@ -31,14 +34,37 @@ function texte(donnees: FormData, nom: string): string {
 export const load: PageServerLoad = async ({ params, url }) => {
   // Règle 11 : vérifier la signature HMAC AVANT toute lecture du payload.
   const payload = verifierTokenVoyageur(params.token);
-  if (!payload) return { indisponible: "invalide" as const };
+  // Recette uniquement : `en-XA` n'existe pas dans un build de production.
+  const langueParam = import.meta.env.DEV && url.searchParams.get("lang") === PSEUDO_LOCALE
+    ? PSEUDO_LOCALE
+    : normaliserCode(url.searchParams.get("lang"));
+  if (!payload) {
+    const langue = langueParam ?? "fr";
+    return {
+      indisponible: "invalide" as const,
+      langue,
+      t: catalogueInvite(langue).voyageur,
+      titreIndisponible:
+        catalogueInvite(langue).facturePublique.indisponibleTitre,
+    };
+  }
 
   const reservation = await new DrizzleReservationRepository().trouverParId(
     payload.tenantId,
     payload.reservationId,
   );
+  // Langue du voyageur : `?lang=` prioritaire, puis la langue persistée sur la
+  // réservation, puis le français.
+  const langue =
+    langueParam ?? normaliserCode(reservation?.langue ?? null) ?? "fr";
+  const catalogue = catalogueInvite(langue);
   if (!reservation || reservation.logementId !== payload.logementId) {
-    return { indisponible: "reservation" as const };
+    return {
+      indisponible: "reservation" as const,
+      langue,
+      t: catalogue.voyageur,
+      titreIndisponible: catalogue.facturePublique.indisponibleTitre,
+    };
   }
 
   const avisRepo = new DrizzleAvisVoyageurRepository();
@@ -66,6 +92,9 @@ export const load: PageServerLoad = async ({ params, url }) => {
 
   return {
     indisponible: null,
+    langue,
+    t: catalogue.voyageur,
+    titreIndisponible: catalogue.facturePublique.indisponibleTitre,
     token: params.token,
     logementNom: logement?.nom ?? null,
     voyageur: reservation.clientNom,

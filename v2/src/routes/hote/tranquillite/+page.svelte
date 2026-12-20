@@ -1,4 +1,6 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
   import {
@@ -6,16 +8,16 @@
     SEUIL_DB_NUIT,
     TYPES_PREUVE,
   } from "@/domain/preuve-tranquillite";
-  import { traductionsTranquillite } from "@/lib/i18n-tranquillite";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
 
-  const t = $derived(traductionsTranquillite(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 
   const classesType: Record<string, string> = {
     db: "ui-badge ui-badge--accent",
@@ -158,7 +160,7 @@
           ></textarea>
         </label>
         <p class="text-xs text-encre-douce">
-          {t.seuils(SEUIL_DB_JOUR, SEUIL_DB_NUIT)}
+          {tf(t.seuils, { jour: SEUIL_DB_JOUR, nuit: SEUIL_DB_NUIT }, data.langue)}
         </p>
         <button class="ui-bouton ui-bouton--primaire" type="submit">
           {t.enregistrer}
@@ -168,7 +170,7 @@
 
     <section class="space-y-3">
       <h2 class="text-lg font-semibold">
-        {t.carnetDe(logement.nom, data.recentes)}
+        {tf(t.carnetDe, { nom: logement.nom, n: data.recentes }, data.langue)}
       </h2>
       {#if data.preuves.length === 0}
         <p
@@ -179,7 +181,7 @@
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div role="region" tabindex="0" aria-label={tNav.tableauDefilant}  class="overflow-x-auto rounded-2xl border border-bordure bg-surface">
-          <table class="ui-tableau w-full min-w-[720px] text-left text-sm">
+          <table class="ui-tableau w-full min-w-[720px] text-start text-sm">
             <thead>
               <tr>
                 <th>{t.date}</th>

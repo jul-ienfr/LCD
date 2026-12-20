@@ -105,6 +105,64 @@ describe("Stripe : empreinte, capture, remboursement", () => {
     expect((options.body as URLSearchParams).get("amount")).toBe("7500");
   });
 
+  it("demande l'autorisation étendue sur l'empreinte", async () => {
+    fetchMock.mockResolvedValue(
+      reponseJson({
+        id: "pi_ext",
+        client_secret: "pi_ext_secret",
+        status: "requires_capture",
+      }),
+    );
+
+    await creerPaiementStripe().creerEmpreinte?.({
+      ref: "CAU-EXT",
+      montantCentimes: 50_000,
+      devise: "EUR",
+      autorisationEtendue: true,
+    });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const corps = options.body as URLSearchParams;
+    expect(
+      corps.get(
+        "payment_method_options[card][request_extended_authorization]",
+      ),
+    ).toBe("if_available");
+  });
+
+  it("crée une session d'empreinte hébergée à capture manuelle", async () => {
+    fetchMock.mockResolvedValue(
+      reponseJson({
+        id: "cs_ext",
+        url: "https://checkout.stripe.test/cs_ext",
+        status: "open",
+      }),
+    );
+
+    const session = await creerPaiementStripe().creerSessionEmpreinte?.({
+      ref: "CAU-1",
+      montantCentimes: 50_000,
+      devise: "EUR",
+      successUrl: "https://lcd.test/ok",
+      cancelUrl: "https://lcd.test/annule",
+      autorisationEtendue: true,
+    });
+
+    expect(session).toEqual({
+      id: "cs_ext",
+      url: "https://checkout.stripe.test/cs_ext",
+    });
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/checkout/sessions");
+    const corps = options.body as URLSearchParams;
+    expect(corps.get("payment_intent_data[capture_method]")).toBe("manual");
+    expect(
+      corps.get(
+        "payment_intent_data[payment_method_options][card][request_extended_authorization]",
+      ),
+    ).toBe("if_available");
+  });
+
   it("refuse un identifiant de capture invalide", async () => {
     await expect(
       creerPaiementStripe().capturerEmpreinte?.("charge_123"),

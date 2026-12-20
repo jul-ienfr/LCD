@@ -23,7 +23,8 @@ describe("guide-voyageur : langues et sections", () => {
   it("accepte les langues du guide et refuse les autres", () => {
     expect(langueGuideValide("fr")).toBe(true);
     expect(langueGuideValide("nl")).toBe(true);
-    expect(langueGuideValide("pt")).toBe(false);
+    expect(langueGuideValide("pt")).toBe(true);
+    expect(langueGuideValide("xx")).toBe(false);
     expect(langueGuideValide("")).toBe(false);
   });
 
@@ -71,11 +72,11 @@ describe("guide-voyageur : validation de contenu", () => {
 
   it("refuse une langue inconnue", () => {
     const erreurs = validerContenuSection({
-      langue: "pt" as never,
+      langue: "xx" as never,
       titre: "t",
       corps: "c",
     });
-    expect(erreurs).toContain("Langue inconnue : pt.");
+    expect(erreurs).toContain("Langue inconnue : xx.");
   });
 });
 

@@ -1,11 +1,13 @@
-<script lang="ts">
-  import { traductionsConformite } from "@/lib/i18n-conformite";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
-  const t = $derived(traductionsConformite((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -23,7 +25,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 class="text-lg font-semibold">{t.fProgression}</h2>
       <p class="text-sm font-medium" aria-live="polite">
-        {t.fResume(data.globale.faites, data.globale.total, data.globale.pourcentage)}
+        {tf(t.fResume, { faites: data.globale.faites, total: data.globale.total, pourcentage: data.globale.pourcentage }, data.langue)}
       </p>
     </div>
     <div aria-hidden="true" class="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-2">
@@ -40,7 +42,7 @@
 
   {#if data.ok}
     <p role="status" class="ui-alerte ui-alerte--ok">
-      {t.fOk(data.module, data.pourcentage)}
+      {tf(t.fOk, { module: data.libelleModule ? ` (${data.libelleModule})` : "", pourcentage: data.pourcentage ? ` · ${data.pourcentage} %` : "" }, data.langue)}
     </p>
   {/if}
   {#if erreur}
@@ -82,7 +84,7 @@
             {/each}
           </ul>
           <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p class="text-xs text-encre-faine">{t.pourcentageModule(module.avancement.pourcentage)}</p>
+            <p class="text-xs text-encre-faine">{tf(t.pourcentageModule, { n: module.avancement.pourcentage }, data.langue)}</p>
             <button class="ui-bouton ui-bouton--secondaire" type="submit">{t.enregistrerProgression}</button>
           </div>
         </form>

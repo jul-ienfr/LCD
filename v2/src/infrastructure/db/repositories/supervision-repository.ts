@@ -1,4 +1,5 @@
-import { and, count, desc, eq, gte, ilike } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, ne, sum } from "drizzle-orm";
+import { FLAGS_TENANT } from "@/domain/modules-tenant";
 import { dbAdmin, sqlAdmin } from "../client";
 import {
   auditLogs,
@@ -17,6 +18,13 @@ export interface LigneSupervision {
   reservations: number;
   utilisateurs: number;
   audits24h: number;
+  /** Réservations créées sur 30 jours, hors annulations. */
+  reservations30j: number;
+  /** Montant total de ces réservations, en centimes. */
+  gmv30jCentimes: number;
+  /** Modules ouverts (un flag true ferme le module). */
+  modulesActifs: number;
+  modulesFermes: number;
 }
 
 export interface SituationSupervision {
@@ -27,6 +35,8 @@ export interface SituationSupervision {
     reservations: number;
     utilisateurs: number;
     audits24h: number;
+    reservations30j: number;
+    gmv30jCentimes: number;
   };
 }
 
@@ -72,6 +82,7 @@ export class DrizzleSupervisionRepository {
       .from(tenants)
       .orderBy(tenants.nom);
     const depuis = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const depuisGmv = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const lignes: LigneSupervision[] = [];
     for (const tenant of lignesTenants) {
       const [logementsCount] = await dbAdmin
@@ -95,6 +106,24 @@ export class DrizzleSupervisionRepository {
             gte(auditLogs.createdAt, depuis),
           ),
         );
+      const [gmv30j] = await dbAdmin
+        .select({
+          n: count(),
+          total: sum(reservations.montantCentimes),
+        })
+        .from(reservations)
+        .where(
+          and(
+            eq(reservations.tenantId, tenant.id),
+            gte(reservations.createdAt, depuisGmv),
+            ne(reservations.statut, "annulee"),
+            ne(reservations.statut, "brouillon"),
+          ),
+        );
+      const flags = (tenant.flags ?? {}) as Record<string, boolean>;
+      const modulesFermes = FLAGS_TENANT.filter(
+        (flag) => flags[flag] === true,
+      ).length;
       lignes.push({
         tenantId: tenant.id,
         slug: tenant.slug,
@@ -104,6 +133,10 @@ export class DrizzleSupervisionRepository {
         reservations: Number(reservationsCount?.n ?? 0),
         utilisateurs: Number(utilisateursCount?.n ?? 0),
         audits24h: Number(auditsCount?.n ?? 0),
+        reservations30j: Number(gmv30j?.n ?? 0),
+        gmv30jCentimes: Number(gmv30j?.total ?? 0),
+        modulesActifs: FLAGS_TENANT.length - modulesFermes,
+        modulesFermes,
       });
     }
 
@@ -121,6 +154,14 @@ export class DrizzleSupervisionRepository {
           0,
         ),
         audits24h: lignes.reduce((total, ligne) => total + ligne.audits24h, 0),
+        reservations30j: lignes.reduce(
+          (total, ligne) => total + ligne.reservations30j,
+          0,
+        ),
+        gmv30jCentimes: lignes.reduce(
+          (total, ligne) => total + ligne.gmv30jCentimes,
+          0,
+        ),
       },
     };
   }

@@ -19,9 +19,11 @@ import {
   filtrerParLogement,
   filtrerParPerimetre,
   logementsVisibles,
+  niveauAccesValide,
   niveauEffectif,
   peutGererLogement,
   peutVoirLogement,
+  porteeLogementsValide,
   perimetreRestreint,
   perimetreTenant,
   resumerPerimetre,
@@ -175,6 +177,21 @@ describe("refus explicites", () => {
   });
 });
 
+describe("validateurs de saisie", () => {  it("accepte les deux portées connues et refuse le reste", () => {
+    expect(porteeLogementsValide("tenant")).toBe(true);
+    expect(porteeLogementsValide("restreinte")).toBe(true);
+    expect(porteeLogementsValide("totale")).toBe(false);
+    expect(porteeLogementsValide("")).toBe(false);
+  });
+
+  it("accepte les deux niveaux d'accès connus et refuse le reste", () => {
+    expect(niveauAccesValide("lecture")).toBe(true);
+    expect(niveauAccesValide("gestion")).toBe(true);
+    expect(niveauAccesValide("admin")).toBe(false);
+    expect(niveauAccesValide("GESTION")).toBe(false);
+  });
+});
+
 describe("resoudrePortee", () => {
   it("ne restreint jamais un administrateur", () => {
     expect(resoudrePortee("admin", "restreinte")).toEqual({
@@ -201,5 +218,36 @@ describe("resumerPerimetre", () => {
     expect(resumerPerimetre(perimetreRestreint([]))).toBe(
       "0 logement autorisé",
     );
+  });
+});
+
+describe("filtres et lecture", () => {
+  it("filtre les objets porteurs d'un logementId, sans élargir", () => {
+    const elements = [{ logementId: "log-1" }, { logementId: "log-2" }];
+    expect(filtrerParLogement(perimetreTenant(), elements)).toHaveLength(2);
+    expect(
+      filtrerParLogement(
+        perimetreRestreint([direct("log-1", "lecture")]),
+        elements,
+      ),
+    ).toEqual([{ logementId: "log-1" }]);
+  });
+
+  it("autorise la lecture d'un logement du périmètre, refuse les autres", () => {
+    expect(() =>
+      exigerLectureLogement(perimetreTenant(), "log-1"),
+    ).not.toThrow();
+    expect(() =>
+      exigerLectureLogement(
+        perimetreRestreint([direct("log-1", "lecture")]),
+        "log-1",
+      ),
+    ).not.toThrow();
+    expect(() =>
+      exigerLectureLogement(
+        perimetreRestreint([direct("log-1", "lecture")]),
+        "log-2",
+      ),
+    ).toThrow(ErreurMetier);
   });
 });

@@ -1,11 +1,13 @@
-<script lang="ts">
-  import { traductionsFactures } from "@/lib/i18n-factures";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
+  
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  const t = $derived(traductionsFactures((data as { langue?: string }).langue ?? "fr"));
-  const statuts = $derived(traductionsStatuts((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
+  const statuts = $derived(data.statuts);
 </script>
 
 <svelte:head>
@@ -16,8 +18,8 @@
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-2">
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">{t.espace}</p>
-      <h1 class="text-3xl font-semibold tracking-tight">{t.titre(data.moisLabel)}</h1>
-      <p class="text-encre-douce">{t.resume(data.factures.length, data.totalMois)}</p>
+      <h1 class="text-3xl font-semibold tracking-tight">{tf(t.titre, { mois: data.moisLabel }, data.langue)}</h1>
+      <p class="text-encre-douce">{tf(t.resume, { n: data.factures.length, total: data.totalMois }, data.langue)}</p>
     </div>
     <a class="ui-lien-action inline-flex min-h-11 items-center text-sm" href="/hote">{t.retour}</a>
   </header>
@@ -43,7 +45,7 @@
   {#if data.aRelancer > 0}
     <section class="ui-carte space-y-3">
       <p class="text-sm text-alerte">
-        {t.aRelancer(data.aRelancer)}
+        {tf(t.aRelancer, { n: data.aRelancer }, data.langue)}
       </p>
       <p class="text-xs text-encre-douce">{t.aRelancerAide}</p>
       <form method="POST" action="?/relancer">
@@ -128,7 +130,7 @@
         </label>
         <label class="ui-champ-groupe">
           <span class="ui-label">{t.tva}</span>
-          <input class="ui-champ" name="tvaEuros" inputmode="decimal" placeholder={`Auto (${data.tauxTva} %)`} />
+          <input class="ui-champ" name="tvaEuros" inputmode="decimal" placeholder={tf(t.autoTaux, { taux: data.tauxTva }, data.langue)} />
         </label>
         <label class="ui-champ-groupe">
           <span class="ui-label">{t.taxeSejour}</span>

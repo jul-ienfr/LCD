@@ -79,6 +79,25 @@ describe("v2-ci : build avant tests et couverture mesurée", () => {
     expect(iBuild).toBeLessThan(iTests);
   });
 
+  it("migre la base avant les tests d'intégration (sinon portes-repository échoue)", () => {
+    // `db:test-migrations` ne migre qu'une base jetable puis la supprime :
+    // sans `db:migrate` sur la base du service, les tests qui parlent à
+    // PostgreSQL échouent sur un schéma absent (relation "tenants").
+    const steps = web.steps ?? [];
+    const iMigrate = indexEtape(steps, /npm run db:migrate/);
+    const iTests = indexEtape(steps, /npm run test:coverage/);
+    expect(iMigrate).toBeGreaterThanOrEqual(0);
+    expect(iTests).toBeGreaterThanOrEqual(0);
+    expect(iMigrate).toBeLessThan(iTests);
+  });
+
+  it("la suite e2e n'essaie pas d'envoyer un vrai e-mail (aucun SMTP en CI)", () => {
+    // Sans cet interrupteur, `EMAIL_ENABLED` vaut `true` par défaut et les
+    // parcours « envoyer un message / une facture » échouent sur
+    // `ECONNREFUSED 127.0.0.1:1025`. La suite e2e vit dans le job `release`.
+    expect(job(workflow, "release").env?.EMAIL_ENABLED).toBe("false");
+  });
+
   it("la couverture est mesurée avec un seuil de 100 % (SC-013)", () => {
     const config = readFileSync(new URL("vitest.config.mts", racineV2), "utf8");
     expect(config).toContain("thresholds");
@@ -88,6 +107,20 @@ describe("v2-ci : build avant tests et couverture mesurée", () => {
     expect(config).toMatch(/branches:\s*100/);
     expect(config).toContain("src/domain");
     expect(config).toContain("src/application");
+  });
+
+  it("la CI bloque sur les contrôles i18n (spec 010, FR-016)", () => {
+    const scripts = (web.steps ?? [])
+      .map((etape) => etape.run ?? "")
+      .join("\n");
+    for (const script of ["i18n:parite", "i18n:etat", "i18n:emails", "i18n:placeholders"]) {
+      expect(scripts).toContain(`npm run ${script}`);
+    }
+    // La parité passe avant le build : une clé manquante échoue tôt.
+    const iParite = indexEtape(web.steps ?? [], /npm run i18n:parite/);
+    const iBuild = indexEtape(web.steps ?? [], /npm run build/);
+    expect(iParite).toBeGreaterThanOrEqual(0);
+    expect(iParite).toBeLessThan(iBuild);
   });
 
   it("le job release rejoue les tests après le build", () => {
@@ -414,5 +447,39 @@ describe("mises à jour de dépendances proposées automatiquement (FR-011)", ()
       expect(paths).toContain("v2/**");
       expect(paths).toContain(".github/workflows/**");
     }
+  });
+});
+
+describe("garde-fou Archify en CI (spec 011, FR-018)", () => {
+  const workflow = lireWorkflow("v2-ci.yml");
+  const archify = job(workflow, "archify");
+
+  it("le job archify rejoue le diagnostic sur v2/src avec la baseline versionnée", () => {
+    const scripts = (archify.steps ?? []).map((etape) => etape.run ?? "").join("\n");
+    expect(scripts).toContain("code-analysis check v2/src");
+    expect(scripts).toContain("--baseline .archify/code-analysis-baseline.json");
+    expect(scripts).toContain("--fail-on warning");
+    expect(scripts).toContain("--new-only");
+    // Le checkout CI ne contient que les fichiers suivis : pas de `--compare`
+    // vers un dossier `.archify/code-analysis-*/` ignoré (l'option exige un
+    // fichier existant, sinon exit 2). Sans comparaison, chaque constat non
+    // accepté par la baseline compte comme nouveau et fait échouer le job.
+    const commandes = scripts
+      .split("\n")
+      .filter((ligne) => !ligne.trim().startsWith("#"))
+      .join("\n");
+    expect(commandes).not.toContain("--compare");
+  });
+
+  it("la baseline versionnée existe et n'accepte aucun cycle", () => {
+    const baseline = JSON.parse(
+      readFileSync(
+        new URL("../.archify/code-analysis-baseline.json", racineV2),
+        "utf8",
+      ),
+    ) as { accepted?: { code?: string }[] };
+    const codes = (baseline.accepted ?? []).map((entree) => entree.code ?? "");
+    expect(codes.length).toBeGreaterThan(0);
+    expect(codes.some((code) => code.includes("cycle"))).toBe(false);
   });
 });

@@ -21,6 +21,7 @@
  *    plus récente ou une valeur hors bornes est refusé avec la liste des
  *    erreurs, jamais appliqué à moitié.
  */
+import { LANGUES_PUBLIQUES } from "./page-publique";
 
 /** Version du format de fichier, incrémentée à chaque changement de forme. */
 export const FORMAT_CONFIGURATION = "lcd-configuration";
@@ -114,7 +115,9 @@ export interface ResultatValidation {
 }
 
 const STRATEGIES_PRIX = ["remplissage", "equilibre", "revenu"] as const;
-const LANGUES = ["fr", "en", "es", "it", "de"] as const;
+/** Langues de guide acceptées à l'import : tout le registre public. */
+const LANGUES = LANGUES_PUBLIQUES;
+const LONGUEUR_CODE_LANGUE = Math.max(...LANGUES.map((langue) => langue.length));
 
 function objet(valeur: unknown): Record<string, unknown> | null {
   return valeur && typeof valeur === "object" && !Array.isArray(valeur)
@@ -308,7 +311,7 @@ export function validerConfiguration(brut: unknown): ResultatValidation {
         const buffer = entier(l!.bufferJours, 0, 7);
         const cutoff = entier(l!.cutoffJours, 0, 365);
         const strategie = texte(l!.strategiePrix, 20);
-        const langue = texte(l!.guideLangueDefaut, 5);
+        const langue = texte(l!.guideLangueDefaut, LONGUEUR_CODE_LANGUE);
         if (buffer === null) {
           erreurs.push(`logements[${index}].bufferJours : entier de 0 à 7 attendu.`);
         }

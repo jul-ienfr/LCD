@@ -3,13 +3,20 @@ import { APIError } from "better-auth/api";
 import { auth } from "@/lib/server/auth";
 import { env } from "@/lib/env";
 import { logErreur } from "@/lib/logger";
-import type { Actions } from "./$types";
+import { traductionsCompte } from "@/lib/i18n-staff";
+import { langueRequete } from "@/lib/server/langue";
+import type { Actions, PageServerLoad } from "./$types";
+
+export const load: PageServerLoad = (event) => ({
+  t: traductionsCompte(langueRequete(event)),
+});
 
 export const actions = {
   default: async (event) => {
+    const t = traductionsCompte(langueRequete(event));
     const donnees = await event.request.formData();
     const email = String(donnees.get("email") ?? "").trim().toLowerCase();
-    if (!email) return fail(400, { message: "Renseignez votre e-mail." });
+    if (!email) return fail(400, { message: t.messageEmailVide });
 
     try {
       await auth.api.requestPasswordReset({
@@ -27,8 +34,7 @@ export const actions = {
 
     return {
       ok: true,
-      message:
-        "Si un compte existe avec cette adresse, un e-mail de réinitialisation vient d’être envoyé (valable 1 heure).",
+      message: t.messageEmailEnvoye,
     };
   },
 } satisfies Actions;

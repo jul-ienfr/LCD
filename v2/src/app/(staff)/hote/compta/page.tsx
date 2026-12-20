@@ -206,12 +206,12 @@ export default async function PageCompta({
       <section className="overflow-x-auto rounded-2xl border border-bordure bg-surface">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead>
-            <tr className="border-b border-bordure bg-fond text-left">
+            <tr className="border-b border-bordure bg-fond text-start">
               <th className="p-3 font-medium">Logement</th>
-              <th className="p-3 text-right font-medium">Séjours</th>
-              <th className="p-3 text-right font-medium">CA réservations</th>
-              <th className="p-3 text-right font-medium">Factures</th>
-              <th className="p-3 text-right font-medium">TTC facturé</th>
+              <th className="p-3 text-end font-medium">Séjours</th>
+              <th className="p-3 text-end font-medium">CA réservations</th>
+              <th className="p-3 text-end font-medium">Factures</th>
+              <th className="p-3 text-end font-medium">TTC facturé</th>
             </tr>
           </thead>
           <tbody>
@@ -219,16 +219,16 @@ export default async function PageCompta({
               <tr className="border-b border-bordure" key={ligne.logement.id}>
                 <td className="p-3">
                   {ligne.logement.nom}
-                  <span className="ml-2 text-xs text-encre-faine">
+                  <span className="ms-2 text-xs text-encre-faine">
                     {ligne.logement.code}
                   </span>
                 </td>
-                <td className="p-3 text-right">{ligne.reservations}</td>
-                <td className="p-3 text-right">
+                <td className="p-3 text-end">{ligne.reservations}</td>
+                <td className="p-3 text-end">
                   {formaterEuros(ligne.ca)}
                 </td>
-                <td className="p-3 text-right">{ligne.factures}</td>
-                <td className="p-3 text-right">
+                <td className="p-3 text-end">{ligne.factures}</td>
+                <td className="p-3 text-end">
                   {formaterEuros(ligne.ttc)}
                 </td>
               </tr>
@@ -247,12 +247,12 @@ export default async function PageCompta({
           <div className="overflow-x-auto rounded-2xl border border-bordure bg-surface">
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
-                <tr className="border-b border-bordure bg-fond text-left">
+                <tr className="border-b border-bordure bg-fond text-start">
                   <th className="p-3 font-medium">Date</th>
                   <th className="p-3 font-medium">Facture</th>
                   <th className="p-3 font-medium">Mode</th>
                   <th className="p-3 font-medium">Référence</th>
-                  <th className="p-3 text-right font-medium">Montant</th>
+                  <th className="p-3 text-end font-medium">Montant</th>
                 </tr>
               </thead>
               <tbody>
@@ -282,7 +282,7 @@ export default async function PageCompta({
                       <td className="p-3">
                         {paiement.reference ?? paiement.ref}
                       </td>
-                      <td className="p-3 text-right">
+                      <td className="p-3 text-end">
                         {formaterEuros(paiement.montantCentimes)}
                       </td>
                     </tr>

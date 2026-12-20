@@ -141,7 +141,7 @@ describe("EnvoyerFacture", () => {
 
     const message = email.messages[0];
     expect(message?.subject).toContain("Relance facture FAC-2026-0200");
-    expect(message?.text).toContain("n'a pas encore été réglée");
+    expect(message?.text).toContain("pas encore été réglée");
     expect(message?.text).toContain("https://lcd.test/facture/");
   });
 

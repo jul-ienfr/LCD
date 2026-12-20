@@ -19,7 +19,7 @@ import { join } from "node:path";
 const BASE = process.env.BASE ?? "http://127.0.0.1:4173";
 const CHROME =
   process.env.CHROME_PATH ??
-  `${process.env.USERPROFILE}\\AppData\\Local\\ms-playwright\\chromium-1248\\chrome-win64\\chrome.exe`;
+  `${process.env.USERPROFILE}\\AppData\\Local\\ms-playwright\\chromium-1243\\chrome-win64\\chrome.exe`;
 const DOSSIER = ".artifacts/ergonomie/lighthouse";
 /** Profil Chrome préparé par `preparer-profil-hote.mjs` (session hôte). */
 const PROFIL = process.env.PROFIL ?? ".artifacts/profil-chrome-hote";

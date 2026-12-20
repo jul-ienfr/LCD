@@ -7,7 +7,9 @@ import { DrizzleFichesPoliceRepository } from "@/infrastructure/db/repositories/
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { langueDepuisParam } from "@/lib/i18n";
+import { catalogueInvite } from "@/lib/i18n/catalogues/invite";
 import { logErreur } from "@/lib/logger";
+import { langueRequetePublique } from "@/lib/server/langue";
 import { verifierTokenVoyageur } from "@/lib/voyageur-token";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -22,18 +24,20 @@ function retour(token: string, langue: string, suffixe: string): never {
   );
 }
 
-export const load: PageServerLoad = async ({ url }) => {
+export const load: PageServerLoad = async (event) => {
+  const { url } = event;
   const token = url.searchParams.get("t") ?? "";
-  const langue = langueDepuisParam(url.searchParams.get("lang") ?? undefined);
+  const langue = langueRequetePublique(event);
+  const t = catalogueInvite(langue).police;
   const payload = token ? verifierTokenVoyageur(token) : null;
-  if (!payload) return { indisponible: true, token, langue };
+  if (!payload) return { indisponible: true, token, langue, t };
 
   const reservation = await new DrizzleReservationRepository().trouverParId(
     payload.tenantId,
     payload.reservationId,
   );
   if (!reservation || reservation.logementId !== payload.logementId) {
-    return { indisponible: true, token, langue };
+    return { indisponible: true, token, langue, t };
   }
 
   const fiches = await new DrizzleFichesPoliceRepository().listerParReservation(
@@ -45,6 +49,7 @@ export const load: PageServerLoad = async ({ url }) => {
     indisponible: false,
     token,
     langue,
+    t,
     reservation: {
       ref: reservation.ref,
       debut: reservation.debut,

@@ -1,15 +1,21 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import { page } from "$app/state";
-  import { traductionsPortes } from "@/lib/i18n-portes";
+  
+  import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const t = $derived(traductionsPortes(data.langue));
+  const t = $derived(data.t);
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? null,
   );
   const succes = $derived((form as { ok?: string } | null)?.ok ?? null);
+  const jetonAffiche = $derived(
+    (form as { jeton?: string } | null)?.jeton ?? null,
+  );
 
   const libelleType: Record<string, string> = $derived({
     gache_immeuble: t.gacheImmeuble,
@@ -106,6 +112,72 @@
           {site.enLigne ? t.enLigne : t.horsLigne}
         </p>
       </header>
+
+      <div class="rounded-lg border border-bordure bg-surface-2 p-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 class="font-semibold">{t.agentTitre}</h3>
+          <p class="text-sm" class:font-medium={site.agent.actif}>
+            {site.agent.actif ? t.agentActif : t.agentInactif}
+          </p>
+        </div>
+        <p class="mt-1 text-sm text-encre-douce">{t.agentAide}</p>
+        {#if site.agent.actif}
+          <p class="mt-2 text-sm text-encre-douce">
+            {site.agent.prefixe ?? ""} ·
+            {site.agent.dernierContactLe
+              ? tf(t.agentDernierContact, { date: new Date(site.agent.dernierContactLe).toLocaleString() }, data.langue)
+              : t.agentJamaisContacte}
+          </p>
+        {/if}
+
+        {#if jetonAffiche && form?.ok === "okAgentJeton"}
+          <div class="mt-3 rounded-lg border border-accent/50 bg-accent-douce p-3">
+            <p class="font-medium">{t.agentJetonTitre}</p>
+            <p class="mt-1 text-sm">{t.agentJetonAide}</p>
+            <code class="mt-2 block break-all rounded bg-surface px-3 py-2 text-sm">{jetonAffiche}</code>
+          </div>
+        {/if}
+
+        <div class="mt-3 flex flex-wrap items-end gap-3">
+          <form method="POST" action="?/agentTransport" class="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="siteId" value={site.id} />
+            <label class="block">
+              <span class="text-sm font-medium">{t.agentTransport}</span>
+              <select name="transport" class="mt-1 min-h-11 rounded-lg border border-bordure px-3">
+                <option value="https" selected={site.agent.transport === "https"}>
+                  {t.agentTransportHttps}
+                </option>
+                <option value="wireguard" selected={site.agent.transport === "wireguard"}>
+                  {t.agentTransportWireguard}
+                </option>
+              </select>
+            </label>
+            <button type="submit" class="min-h-11 rounded-lg border border-bordure px-4 font-medium">
+              {t.enregistrer}
+            </button>
+          </form>
+
+          <form method="POST" action="?/agentJeton">
+            <input type="hidden" name="siteId" value={site.id} />
+            <button type="submit" class="min-h-11 rounded-lg border border-bordure px-4 font-medium">
+              {t.agentJetonBouton}
+            </button>
+          </form>
+
+          {#if site.agent.actif}
+            <ConfirmationAction
+              langue={data.langue}
+              action="agentRevoquer"
+              cible={site.id}
+              libelle={t.agentRevoquer}
+              champs={{ siteId: site.id }}
+            />
+          {/if}
+        </div>
+        {#if site.agent.actif}
+          <p class="mt-2 text-xs text-encre-douce">{t.agentRevoquerAide}</p>
+        {/if}
+      </div>
 
       <div class="space-y-3">
         <h3 class="font-semibold">{t.intercoms}</h3>
@@ -289,7 +361,7 @@
                     <div class="ui-alerte ui-alerte--danger space-y-2" role="group">
                       <p class="font-semibold">{t.ouvrirConfirmer}</p>
                       <p>
-                        {t.ouvrirQuestion(logementChoisi.nom, porte.code)}
+                        {tf(t.ouvrirQuestion, { logement: logementChoisi.nom, porte: porte.code }, data.langue)}
                       </p>
                       <p class="text-xs">{t.ouvrirAide}</p>
                       <div class="flex flex-wrap items-center gap-2">

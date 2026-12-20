@@ -8,6 +8,7 @@ import {
   CONSENTEMENTS_DEFAUT,
   memeContact,
   messageEstOptout,
+  reponseEnRetard,
   resumerMessagesParFils,
   validerFilVoyageur,
   type ConsentementsFil,
@@ -179,5 +180,27 @@ describe("résumé des messages par fil (FR-027)", () => {
       [message("fil-1"), { ...message("fil-1"), filId: null }],
     );
     expect(resume.get("fil-1")?.total).toBe(1);
+  });
+});
+
+describe("SLA de réponse de l'inbox", () => {
+  const maintenant = new Date("2026-12-06T12:00:00Z");
+  const entrant = (heures: number) => ({
+    sens: "entrant" as const,
+    createdAt: new Date(maintenant.getTime() - heures * 60 * 60 * 1000),
+  });
+
+  it("signale un message entrant sans réponse après 4 h", () => {
+    expect(reponseEnRetard(entrant(5), "ouvert", maintenant)).toBe(true);
+    expect(reponseEnRetard(entrant(4), "en_attente", maintenant)).toBe(true);
+    expect(reponseEnRetard(entrant(3), "ouvert", maintenant)).toBe(false);
+  });
+
+  it("ne signale ni un message sortant, ni un fil clos, ni un fil vide", () => {
+    expect(
+      reponseEnRetard({ sens: "sortant", createdAt: entrant(10).createdAt }, "ouvert", maintenant),
+    ).toBe(false);
+    expect(reponseEnRetard(entrant(10), "clos", maintenant)).toBe(false);
+    expect(reponseEnRetard(null, "ouvert", maintenant)).toBe(false);
   });
 });

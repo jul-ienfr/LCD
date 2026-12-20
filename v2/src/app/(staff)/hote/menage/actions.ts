@@ -83,6 +83,8 @@ export async function enregistrerMenageAction(formData: FormData) {
     const menage = await new EnregistrerMenage(
       new DrizzleMenagesRepository(),
       new DrizzleConsommablesRepository(),
+      new DrizzleReservationRepository(),
+      new DrizzleLogementRepository(),
     ).executer({
       tenantId,
       id,
@@ -90,6 +92,7 @@ export async function enregistrerMenageAction(formData: FormData) {
       notes: String(formData.get("notes") ?? ""),
       taches: tachesDepuisFormulaire(formData),
       qui: session.user.email,
+      maintenant: new Date(),
     });
 
     await withTenant(tenantId, (tx) =>

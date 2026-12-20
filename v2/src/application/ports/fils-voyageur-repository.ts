@@ -81,6 +81,8 @@ export interface MessageFil {
   id: string;
   tenantId: string;
   filId: string;
+  /** Logement rattaché, pour les agrégats par périmètre. */
+  logementId?: string | null;
   ref: string;
   canal: CanalFil;
   sens: SensMessage;

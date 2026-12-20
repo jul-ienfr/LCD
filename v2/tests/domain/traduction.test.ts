@@ -9,13 +9,14 @@ import {
 } from "@/domain/traduction";
 
 describe("domaine traduction", () => {
-  it("valide et normalise les six langues", () => {
+  it("valide et normalise les langues du registre", () => {
     for (const langue of ["fr", "en", "es", "it", "de", "nl"]) {
       expect(langueTraductionValide(langue)).toBe(true);
       expect(normaliserLangue(langue)).toBe(langue);
     }
-    expect(langueTraductionValide("pt")).toBe(false);
-    expect(normaliserLangue("PT")).toBe("fr");
+    expect(langueTraductionValide("pt")).toBe(true);
+    expect(normaliserLangue("PT")).toBe("pt");
+    expect(langueTraductionValide("xx")).toBe(false);
     expect(normaliserLangue(null)).toBe("fr");
   });
 

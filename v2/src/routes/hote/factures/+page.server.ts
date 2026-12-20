@@ -33,6 +33,7 @@ import { jourParis } from "@/lib/date-paris";
 import { env } from "@/lib/env";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { traductionsFactures } from "@/lib/i18n-factures";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 import { logErreur } from "@/lib/logger";
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import {
@@ -41,12 +42,17 @@ import {
 } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { formaterAvecOptions } from "@/lib/i18n/formater";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const statuts = traductionsStatuts(langue);
   const session = requireRole(event, ["admin", "hote", "comptable"]);
   const tenantId = tenantIdDeSession(session);
   const demandé = event.url.searchParams.get("mois");
@@ -94,15 +100,10 @@ export const load: PageServerLoad = async (event) => {
   const dateDefaut =
     mois === aujourdHui.slice(0, 7) ? aujourdHui : premier;
   const annee = Number(mois.slice(0, 4));
-
-  const langue = langueRequete(event);
   const t = traductionsFactures(langue);
-  const moisLabel = new Intl.DateTimeFormat(langue === "fr" ? "fr-FR" : langue, {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${mois}-01T12:00:00Z`));
+  const moisLabel = formaterAvecOptions(new Date(`${mois}-01T12:00:00Z`), langue, { month: "long", year: "numeric" });
 
-  return {
+  return { statuts,
     t,
     mois,
     moisLabel,
@@ -156,6 +157,8 @@ export const actions = {
   creer: async (event) => {
     const session = requireRole(event, ["admin", "hote", "comptable"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsFactures(langue);
 
     const donnees = await event.request.formData();
     const logementIdSaisi = texte(donnees, "logementId");
@@ -171,11 +174,11 @@ export const actions = {
     const taxeSaisie = texte(donnees, "taxeEuros");
     const tvaManuelle = tvaSaisie ? centimesDepuisSaisie(tvaSaisie) : null;
     if (tvaSaisie && tvaManuelle === null) {
-      return fail(400, { message: "TVA invalide (ex. 87,50)." });
+      return fail(400, { message: t.erreurTva });
     }
     const taxeManuelle = taxeSaisie ? centimesDepuisSaisie(taxeSaisie) : null;
     if (taxeSaisie && taxeManuelle === null) {
-      return fail(400, { message: "Taxe de séjour invalide (ex. 14)." });
+      return fail(400, { message: t.erreurTaxeSejour });
     }
 
     try {
@@ -187,7 +190,7 @@ export const actions = {
         );
         if (!reservation) {
           return fail(400, {
-            message: "Réservation introuvable pour ce logement.",
+            message: t.erreurReservation,
           });
         }
       }
@@ -204,7 +207,7 @@ export const actions = {
         logementId,
       );
       if (!logement) {
-        return fail(400, { message: "Logement introuvable pour ce tenant." });
+        return fail(400, { message: t.erreurLogement });
       }
 
       const nuits = reservation
@@ -212,20 +215,24 @@ export const actions = {
         : 0;
       const clientNom = clientNomSaisi || reservation?.clientNom || "";
       if (!clientNom) {
-        return fail(400, { message: "Le client est obligatoire." });
+        return fail(400, { message: t.erreurClient });
       }
       const designation =
         designationSaisie ||
         (reservation
-          ? `Séjour du ${reservation.debut} au ${reservation.fin}`
-          : "Séjour");
+          ? tf(
+              t.designationSejourDates,
+              { debut: reservation.debut, fin: reservation.fin },
+              langue,
+            )
+          : t.designationSejour);
       const quantite = quantiteSaisie
         ? Number(quantiteSaisie)
         : reservation
           ? Math.max(1, nuits)
           : 1;
       if (!Number.isInteger(quantite) || quantite <= 0) {
-        return fail(400, { message: "La quantité doit être un entier positif." });
+        return fail(400, { message: t.erreurQuantite });
       }
       let prixUnitaireCentimes =
         prixEuroSaisi !== "" ? centimesDepuisSaisie(prixEuroSaisi) : null;
@@ -235,7 +242,7 @@ export const actions = {
         );
       }
       if (prixUnitaireCentimes === null) {
-        return fail(400, { message: "Montants invalides (ex. 120 ou 120,50)." });
+        return fail(400, { message: t.erreurMontants });
       }
 
       const parametres = await new ObtenirParametresFiscaux(
@@ -277,6 +284,7 @@ export const actions = {
         numero,
         clientNom,
         clientEmail: texte(donnees, "clientEmail"),
+        langue: reservation?.langue ?? langue,
         dateEmission,
         echeance: texte(donnees, "echeance") || null,
         tvaCentimes,
@@ -321,16 +329,18 @@ export const actions = {
         "code" in error &&
         error.code === "23505"
       ) {
-        return fail(400, { message: "Ce numéro de facture existe déjà." });
+        return fail(400, { message: t.erreurNumeroExistant });
       }
       logErreur("factures.creer", error, { tenantId, numero });
-      return fail(500, { message: "Erreur inattendue. Réessayez." });
+      return fail(500, { message: t.erreurInattendue });
     }
   },
 
   relancer: async (event) => {
     const session = requireRole(event, ["admin", "hote", "comptable"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsFactures(langue);
     const donnees = await event.request.formData();
     const mois = texte(donnees, "mois") || moisCourant();
     const jour = jourParis();
@@ -346,7 +356,7 @@ export const actions = {
       // restreint ne relance pas des factures qu'il ne voit pas.
       exigerPorteeTenant(
         await perimetreDeSession(session, tenantId),
-        "Les relances de factures sont réservées aux comptes qui gèrent tout le parc.",
+        t.relanceReservee,
       );
       const resultat = await new RelancerFacturesEchues(
         new DrizzleFactureRepository(),
@@ -369,31 +379,28 @@ export const actions = {
 
       const parties: string[] = [];
       if (resultat.envoyees > 0) {
-        parties.push(`${resultat.envoyees} relance(s) envoyée(s)`);
+        parties.push(tf(t.relancesEnvoyees, { n: resultat.envoyees }, langue));
       }
       if (resultat.dejaRelancees > 0) {
-        parties.push(`${resultat.dejaRelancees} déjà relancée(s) aujourd’hui`);
+        parties.push(tf(t.relancesDeja, { n: resultat.dejaRelancees }, langue));
       }
       if (resultat.sansEmail > 0) {
-        parties.push(`${resultat.sansEmail} sans email valide`);
+        parties.push(tf(t.relancesSansEmail, { n: resultat.sansEmail }, langue));
       }
       if (resultat.echecs > 0) {
-        parties.push(`${resultat.echecs} échec(s) d’envoi`);
+        parties.push(tf(t.relancesEchecs, { n: resultat.echecs }, langue));
       }
 
       retour(
         parties.length > 0
-          ? `${parties.join(" · ")}.`
-          : "Aucune facture échue à relancer aujourd’hui.",
+          ? tf(t.relancesResume, { details: parties.join(" · ") }, langue)
+          : t.relancesAucune,
         resultat.echecs > 0,
       );
     } catch (error) {
       if (isRedirect(error)) throw error;
       logErreur("factures.relancer", error, { tenantId, jour });
-      retour(
-        "Les relances ont échoué. Vérifiez la configuration email (SMTP_URL, EMAIL_FROM).",
-        true,
-      );
+      retour(t.relancesEchecConfig, true);
     }
   },
 } satisfies Actions;

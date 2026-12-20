@@ -33,6 +33,9 @@ import {
   creerRateLimiter,
   type RateLimiter,
 } from "@/lib/server/rate-limit";
+import { langueRequeteApi } from "./langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 export const LIMITE_REQUETES_API = 120;
 export const FENETRE_API_MS = 60_000;
@@ -156,6 +159,8 @@ export async function authentifierApi(
   options: OptionsAuthApi = {},
 ): Promise<ResultatAuthApi> {
   const requestId = requestIdDe(requete);
+  const langue = langueRequeteApi(requete);
+  const t = traductionsApiInterne(langue);
   const cleClair = bearer(requete.request.headers.get("authorization"));
   if (!cleClair || !cleClair.startsWith("lcd_")) {
     return {
@@ -163,7 +168,7 @@ export async function authentifierApi(
       reponse: erreurApi(
         401,
         "non_autorise",
-        "En-tête Authorization Bearer avec une clé API requis.",
+        t.cleApiBearerRequis,
         requestId,
       ),
     };
@@ -174,7 +179,7 @@ export async function authentifierApi(
   if (!cle) {
     return {
       ok: false,
-      reponse: erreurApi(401, "non_autorise", "Clé API inconnue.", requestId),
+      reponse: erreurApi(401, "non_autorise", t.cleApiInconnue, requestId),
     };
   }
   if (!cleApiUtilisable(cle, options.maintenant)) {
@@ -183,7 +188,7 @@ export async function authentifierApi(
       reponse: erreurApi(
         401,
         "cle_invalide",
-        "Clé API expirée ou révoquée.",
+        t.cleApiExpireeRevoquee,
         requestId,
       ),
     };
@@ -198,7 +203,7 @@ export async function authentifierApi(
       reponse: erreurApi(
         403,
         "MODULE_DESACTIVE",
-        "Le module API partenaires est désactivé pour cet espace. Contactez l'administrateur de la plateforme.",
+        t.moduleApiDesactive,
         requestId,
       ),
     };
@@ -210,7 +215,7 @@ export async function authentifierApi(
       reponse: erreurApi(
         403,
         "scope_insuffisant",
-        `Scope requis : ${scope}.`,
+        tf(t.scopeRequis, { scope }, langue),
         requestId,
       ),
     };
@@ -223,7 +228,7 @@ export async function authentifierApi(
       reponse: erreurApi(
         429,
         "trop_de_requetes",
-        "Limite de 120 requêtes par minute atteinte.",
+        t.limiteRequetes,
         requestId,
         { "retry-after": String(Math.ceil(FENETRE_API_MS / 1000)) },
       ),

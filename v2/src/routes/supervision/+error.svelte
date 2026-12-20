@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import ErreurSurface from "@/lib/components/erreur-surface.svelte";
+
+  const t = $derived(page.data.tErreurs);
 </script>
 
 <ErreurSurface
-  surface="Supervision"
+  surface={t?.surfaceSupervision}
   accueil="/supervision"
-  accueilLibelle="Retour à la supervision"
+  accueilLibelle={t?.retourSupervision}
 />

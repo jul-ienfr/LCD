@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { formaterNombreAvecOptions } from "@/lib/i18n/formater";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   /**
    * Récapitulatif de prix (T021).
    *
@@ -6,8 +8,23 @@
    * JavaScript. Les montants sont formatés **côté serveur** avec
    * `Intl.NumberFormat` (devise et séparateurs de la langue), à partir de
    * centimes entiers — jamais de flottant, jamais de calcul dans le navigateur.
+   *
+   * Les étiquettes viennent du catalogue invité, résolu côté serveur et passées
+   * par la page (`libelles`, section `composants`) : aucun catalogue n'est
+   * importé ici et aucune table de langues locale n'existe plus (spec 010).
    */
   import type { LanguePublique } from "@/domain/page-publique";
+
+  /** Étiquettes de la section `composants` (messages ICU pour les pluriels). */
+  type LibellesResumePrix = {
+    resumePrixNuits: string;
+    resumePrixVoyageurs: string;
+    resumePrixPrixNuit: string;
+    resumePrixTaxe: string;
+    resumePrixTotal: string;
+    resumePrixInclus: string;
+    resumePrixDevis: string;
+  };
 
   let {
     nuits,
@@ -18,6 +35,7 @@
     inclusions = [],
     devise = "EUR",
     langue = "fr",
+    libelles,
   }: {
     /** Nombre de nuits du séjour. */
     nuits: number;
@@ -34,140 +52,68 @@
     /** Code ISO 4217 de la devise. */
     devise?: string;
     langue?: LanguePublique;
+    /** Étiquettes traduites (section `composants` du catalogue invité). */
+    libelles: LibellesResumePrix;
   } = $props();
 
-  const LOCALES: Record<LanguePublique, string> = {
-    fr: "fr-FR",
-    en: "en-GB",
-    es: "es-ES",
-    it: "it-IT",
-    de: "de-DE",
-    nl: "nl-NL",
-  };
-
-  const LIBELLES: Record<
-    LanguePublique,
-    {
-      nuits: (n: number) => string;
-      voyageurs: (n: number) => string;
-      prixNuit: string;
-      taxe: string;
-      total: string;
-      inclus: string;
-      devis: string;
-    }
-  > = {
-    fr: {
-      nuits: (n) => (n > 1 ? "Nuits" : "Nuit"),
-      voyageurs: (n) => (n > 1 ? "Voyageurs" : "Voyageur"),
-      prixNuit: "Prix par nuit",
-      taxe: "Taxe de séjour",
-      total: "Total",
-      inclus: "Compris dans le prix",
-      devis: "Montant indicatif, confirmé avant paiement.",
-    },
-    en: {
-      nuits: (n) => (n > 1 ? "Nights" : "Night"),
-      voyageurs: (n) => (n > 1 ? "Guests" : "Guest"),
-      prixNuit: "Price per night",
-      taxe: "Tourist tax",
-      total: "Total",
-      inclus: "Included in the price",
-      devis: "Indicative amount, confirmed before payment.",
-    },
-    es: {
-      nuits: (n) => (n > 1 ? "Noches" : "Noche"),
-      voyageurs: (n) => (n > 1 ? "Viajeros" : "Viajero"),
-      prixNuit: "Precio por noche",
-      taxe: "Tasa turística",
-      total: "Total",
-      inclus: "Incluido en el precio",
-      devis: "Importe orientativo, confirmado antes del pago.",
-    },
-    it: {
-      nuits: (n) => (n > 1 ? "Notti" : "Notte"),
-      voyageurs: (n) => (n > 1 ? "Viaggiatori" : "Viaggiatore"),
-      prixNuit: "Prezzo per notte",
-      taxe: "Tassa di soggiorno",
-      total: "Totale",
-      inclus: "Incluso nel prezzo",
-      devis: "Importo indicativo, confermato prima del pagamento.",
-    },
-    de: {
-      nuits: (n) => (n > 1 ? "Nächte" : "Nacht"),
-      voyageurs: (n) => (n > 1 ? "Gäste" : "Gast"),
-      prixNuit: "Preis pro Nacht",
-      taxe: "Kurtaxe",
-      total: "Gesamt",
-      inclus: "Im Preis enthalten",
-      devis: "Richtwert, vor der Zahlung bestätigt.",
-    },
-    nl: {
-      nuits: (n) => (n > 1 ? "Nachten" : "Nacht"),
-      voyageurs: (n) => (n > 1 ? "Gasten" : "Gast"),
-      prixNuit: "Prijs per nacht",
-      taxe: "Toeristenbelasting",
-      total: "Totaal",
-      inclus: "Inbegrepen in de prijs",
-      devis: "Indicatief bedrag, bevestigd vóór betaling.",
-    },
-  };
-
-  const mots = $derived(LIBELLES[langue]);
+  const libelleNuits = $derived(
+    tf(libelles.resumePrixNuits, { n: nuits }, langue),
+  );
+  const libelleVoyageurs = $derived(
+    tf(libelles.resumePrixVoyageurs, { n: voyageurs }, langue),
+  );
 
   /** Formateur tolérant : replie sur un nombre simple si la devise est invalide. */
-  function formateur(): Intl.NumberFormat {
-    const locale = LOCALES[langue];
+  const format = (centimes: number) => {
     try {
-      return new Intl.NumberFormat(locale, {
+      return formaterNombreAvecOptions(Math.round(centimes) / 100, langue, {
         style: "currency",
         currency: devise,
         maximumFractionDigits: 2,
       });
     } catch {
-      return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+      return formaterNombreAvecOptions(Math.round(centimes) / 100, langue, {
+        maximumFractionDigits: 2,
+      });
     }
-  }
-
-  const montant = $derived(formateur());
-  const format = (centimes: number) => montant.format(Math.round(centimes) / 100);
+  };
   const aTaxe = $derived(taxeCentimes !== undefined && taxeCentimes !== null);
 </script>
 
 <div class="space-y-4" lang={langue} data-resume-prix>
   <dl class="grid gap-2 text-sm">
     <div class="flex items-baseline justify-between gap-4">
-      <dt class="text-encre-douce">{mots.nuits(nuits)}</dt>
+      <dt class="text-encre-douce">{libelleNuits}</dt>
       <dd class="font-semibold tabular-nums">{nuits}</dd>
     </div>
     <div class="flex items-baseline justify-between gap-4">
-      <dt class="text-encre-douce">{mots.voyageurs(voyageurs)}</dt>
+      <dt class="text-encre-douce">{libelleVoyageurs}</dt>
       <dd class="font-semibold tabular-nums">{voyageurs}</dd>
     </div>
     <div class="flex items-baseline justify-between gap-4">
-      <dt class="text-encre-douce">{mots.prixNuit}</dt>
+      <dt class="text-encre-douce">{libelles.resumePrixPrixNuit}</dt>
       <dd class="font-semibold tabular-nums">{format(prixNuitCentimes)}</dd>
     </div>
     {#if aTaxe}
       <div class="flex items-baseline justify-between gap-4">
-        <dt class="text-encre-douce">{mots.taxe}</dt>
+        <dt class="text-encre-douce">{libelles.resumePrixTaxe}</dt>
         <dd class="font-semibold tabular-nums">{format(taxeCentimes ?? 0)}</dd>
       </div>
     {/if}
     <div
       class="flex items-baseline justify-between gap-4 border-t border-bordure pt-2"
     >
-      <dt class="font-semibold">{mots.total}</dt>
+      <dt class="font-semibold">{libelles.resumePrixTotal}</dt>
       <dd class="text-lg font-bold tabular-nums">{format(totalCentimes)}</dd>
     </div>
   </dl>
 
-  <p class="text-xs text-encre-faine">{mots.devis}</p>
+  <p class="text-xs text-encre-faine">{libelles.resumePrixDevis}</p>
 
   {#if inclusions.length > 0}
     <div class="space-y-2">
       <p class="text-xs font-bold uppercase tracking-widest text-encre-faine">
-        {mots.inclus}
+        {libelles.resumePrixInclus}
       </p>
       <ul class="space-y-1 text-sm text-encre-douce" role="list">
         {#each inclusions as inclusion, index (index)}

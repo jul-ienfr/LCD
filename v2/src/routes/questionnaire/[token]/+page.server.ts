@@ -3,7 +3,6 @@ import { DeposerQuestionnaire } from "@/application/use-cases/questionnaire";
 import { ErreurMetier } from "@/domain/erreurs";
 import {
   CRITERES_QUESTIONNAIRE,
-  LIBELLES_CRITERE,
   moyenneQuestionnaire,
   type CritereQuestionnaire,
 } from "@/domain/questionnaire";
@@ -12,21 +11,36 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleQuestionnairesRepository } from "@/infrastructure/db/repositories/questionnaires-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
+import { catalogueInvite } from "@/lib/i18n/catalogues/invite";
 import { logErreur } from "@/lib/logger";
+import { langueRequetePublique } from "@/lib/server/langue";
 import { echecSaisie } from "@/lib/server/saisie";
 import { verifierTokenVoyageur } from "@/lib/voyageur-token";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ params }) => {
+/** Clé du catalogue invité portant le libellé d'un critère. */
+const CLES_CRITERE: Record<CritereQuestionnaire, string> = {
+  accueil: "critereAccueil",
+  proprete: "critereProprete",
+  equipement: "critereEquipement",
+  literie: "critereLiterie",
+  communication: "critereCommunication",
+};
+
+export const load: PageServerLoad = async (event) => {
+  const { params } = event;
+  const langue = langueRequetePublique(event);
+  const section = catalogueInvite(langue);
+  const t = section.questionnaire;
   const payload = verifierTokenVoyageur(params.token);
-  if (!payload) return { indisponible: "invalide" as const };
+  if (!payload) return { indisponible: "invalide" as const, t };
 
   const reservation = await new DrizzleReservationRepository().trouverParId(
     payload.tenantId,
     payload.reservationId,
   );
   if (!reservation || reservation.logementId !== payload.logementId) {
-    return { indisponible: "reservation" as const };
+    return { indisponible: "reservation" as const, t };
   }
 
   const existant =
@@ -51,7 +65,7 @@ export const load: PageServerLoad = async ({ params }) => {
     },
     criteres: CRITERES_QUESTIONNAIRE.map((critere) => ({
       id: critere,
-      label: LIBELLES_CRITERE[critere],
+      label: section.questionnaire[CLES_CRITERE[critere] as keyof typeof t],
     })),
     existant: existant
       ? {
@@ -61,11 +75,14 @@ export const load: PageServerLoad = async ({ params }) => {
         }
       : null,
     ref: crypto.randomUUID(),
+    t,
   };
 };
 
 export const actions = {
-  default: async ({ params, request }) => {
+  default: async (event) => {
+    const { params, request } = event;
+    const t = catalogueInvite(langueRequetePublique(event)).questionnaire;
     const donnees = await request.formData();
     const payload = verifierTokenVoyageur(params.token);
     if (!payload) redirect(303, "/questionnaire/invalide?erreur=lien");
@@ -112,7 +129,7 @@ export const actions = {
     } catch (error) {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) {
-        return echecSaisie(donnees, error.message);
+        return echecSaisie(donnees, "invalide");
       }
       logErreur("questionnaire.deposer", error, {
         tenantId: payload.tenantId,

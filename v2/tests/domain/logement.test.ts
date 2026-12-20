@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  capaciteDepassee,
+  capaciteMaxValide,
   logementPubliable,
   peutPublierLogement,
   urlGuidePartenaireValide,
@@ -57,5 +59,24 @@ describe("publiabilité d’un logement", () => {
     expect(urlGuidePartenaireValide("javascript:alert(1)")).toBe(false);
     expect(urlGuidePartenaireValide("https://user:pass@guide.fr")).toBe(false);
     expect(urlGuidePartenaireValide("pas une url")).toBe(false);
+  });
+});
+
+describe("capacité maximale", () => {
+  it("accepte 1 à 20 voyageurs et l'absence de valeur", () => {
+    expect(capaciteMaxValide(null)).toBe(true);
+    expect(capaciteMaxValide(undefined)).toBe(true);
+    expect(capaciteMaxValide(1)).toBe(true);
+    expect(capaciteMaxValide(20)).toBe(true);
+    expect(capaciteMaxValide(0)).toBe(false);
+    expect(capaciteMaxValide(21)).toBe(false);
+    expect(capaciteMaxValide(4.5)).toBe(false);
+  });
+
+  it("détecte un dépassement seulement si la capacité est connue", () => {
+    expect(capaciteDepassee(4, 5)).toBe(true);
+    expect(capaciteDepassee(4, 4)).toBe(false);
+    expect(capaciteDepassee(null, 10)).toBe(false);
+    expect(capaciteDepassee(undefined, 10)).toBe(false);
   });
 });

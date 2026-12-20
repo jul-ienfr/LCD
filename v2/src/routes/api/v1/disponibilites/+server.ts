@@ -2,6 +2,10 @@
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { authentifierApi, erreurApi } from "@/lib/server/api-auth";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsPlanning } from "@/lib/i18n-planning";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 import {
   dateRequise,
   erreurInterne,
@@ -12,7 +16,11 @@ import type { RequestHandler } from "./$types";
 
 const FENETRE_MAX_JOURS = 366;
 
-export const GET: RequestHandler = async ({ request, url, locals }) => {
+export const GET: RequestHandler = async (event) => {
+  const { request, url, locals } = event;
+  const langue = langueRequete(event);
+  const t = traductionsPlanning(langue);
+  const tApi = traductionsApiInterne(langue);
   const auth = await authentifierApi({ request, url, locals }, "disponibilites:lire");
   if (!auth.ok) return auth.reponse;
 
@@ -22,6 +30,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
     auth.requestId,
     auth.headers,
     100,
+    langue,
   );
   if (logementId instanceof Response) return logementId;
   const debut = dateRequise(
@@ -30,9 +39,17 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
     auth.requestId,
     auth.headers,
     dateIsoValide,
+    langue,
   );
   if (debut instanceof Response) return debut;
-  const fin = dateRequise(url, "fin", auth.requestId, auth.headers, dateIsoValide);
+  const fin = dateRequise(
+    url,
+    "fin",
+    auth.requestId,
+    auth.headers,
+    dateIsoValide,
+    langue,
+  );
   if (fin instanceof Response) return fin;
 
   const nuits = nuitsEntre(debut, fin);
@@ -40,7 +57,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
     return erreurApi(
       400,
       "parametre_invalide",
-      `La fenÃªtre doit couvrir de 1 Ã  ${FENETRE_MAX_JOURS} nuits.`,
+      tf(tApi.fenetreNuits, { max: FENETRE_MAX_JOURS }, langue),
       auth.requestId,
       auth.headers,
     );
@@ -55,7 +72,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
       return erreurApi(
         404,
         "introuvable",
-        "Logement introuvable.",
+        t.calLogementIntrouvable,
         auth.requestId,
         auth.headers,
       );
@@ -91,7 +108,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
       auth.headers,
     );
   } catch (erreur) {
-    return erreurInterne(auth.requestId, auth.headers, erreur);
+    return erreurInterne(auth.requestId, auth.headers, erreur, langue);
   }
 };
 

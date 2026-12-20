@@ -20,6 +20,9 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { formaterMessage as tf } from "@/lib/i18n/message";
+import { formaterDateHeure } from "@/lib/i18n/formater";
 
 const TAILLE_MAX_ICS = 2_000_000;
 
@@ -39,6 +42,9 @@ function creerSynchroniseur(flux: DrizzleFluxIcsRepository) {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsPlanningImport(langueRequete(event));
+  const tNav = traductionsNavigation(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const perimetre = await perimetreDeSession(session, tenantId);
@@ -48,7 +54,7 @@ export const load: PageServerLoad = async (event) => {
   );
 
   if (logements.length === 0) {
-    return {
+    return { tNav,
       langue: langueRequete(event),
       t: traductionsPlanningImport(langueRequete(event)),
       vide: true,
@@ -68,7 +74,7 @@ export const load: PageServerLoad = async (event) => {
   const logement =
     logements.find((entree) => entree.id === event.url.searchParams.get("logement")) ??
     logements[0];
-  if (!logement) throw new Error("Aucun logement disponible.");
+  if (!logement) throw new Error(t.aucunLogementDisponible);
 
   const repo = new DrizzleFluxIcsRepository();
   const flux = await repo.listerParLogement(tenantId, logement.id);
@@ -81,21 +87,21 @@ export const load: PageServerLoad = async (event) => {
       actif: entree.actif,
       intervalleMinutes: entree.intervalleMinutes,
       derniereSync: entree.derniereSync
-        ? entree.derniereSync.toLocaleString("fr-FR")
+        ? formaterDateHeure(entree.derniereSync, langue, "short")
         : null,
       derniereTentative: entree.derniereTentative
-        ? entree.derniereTentative.toLocaleString("fr-FR")
+        ? formaterDateHeure(entree.derniereTentative, langue, "short")
         : null,
       prochainEssai: entree.prochainEssai
-        ? entree.prochainEssai.toLocaleString("fr-FR")
-        : "dès que possible",
+        ? formaterDateHeure(entree.prochainEssai, langue, "short")
+        : t.desQuePossible,
       dernierStatut: entree.dernierStatut,
       dernierMessage: entree.dernierMessage,
       echecsConsecutifs: entree.echecsConsecutifs,
       enRetard: fluxEnRetard(entree, maintenant),
       runs: (await repo.listerRuns(tenantId, entree.id, 5)).map((run) => ({
         id: run.id,
-        debut: run.debut.toLocaleString("fr-FR"),
+        debut: formaterDateHeure(run.debut, langue, "short"),
         statut: run.statut,
         statutHttp: run.statutHttp,
         dureeMs: run.dureeMs,
@@ -115,7 +121,7 @@ export const load: PageServerLoad = async (event) => {
   const abonnement = `${event.url.origin}/api/calendrier/${logement.id}?t=${encodeURIComponent(token)}`;
 
   const actifs = flux.filter((entree) => entree.actif);
-  return {
+  return { tNav,
     langue: langueRequete(event),
     t: traductionsPlanningImport(langueRequete(event)),
     vide: false,
@@ -212,18 +218,18 @@ export const actions = {
       );
 
       const morceaux = [
-        t.morceauReservations(resultat.crees),
-        t.morceauBlocages(resultat.blocages),
+        tf(t.morceauReservations, { n: resultat.crees }, langueRequete(event)),
+        tf(t.morceauBlocages, { n: resultat.blocages }, langueRequete(event)),
       ];
-      if (resultat.misAJour > 0) morceaux.push(t.morceauMaj(resultat.misAJour));
+      if (resultat.misAJour > 0) morceaux.push(tf(t.morceauMaj, { n: resultat.misAJour }, langueRequete(event)));
       morceaux.push(
-        t.morceauDeja(resultat.deja),
-        t.morceauConflits(resultat.conflits),
+        tf(t.morceauDeja, { n: resultat.deja }, langueRequete(event)),
+        tf(t.morceauConflits, { n: resultat.conflits }, langueRequete(event)),
       );
 
       return {
         ok: true,
-        message: t.msgImportTermine(morceaux.join(", ")),
+        message: tf(t.msgImportTermine, { morceaux: morceaux.join(", ") }, langueRequete(event)),
         resultat,
         logementId,
       };
@@ -418,7 +424,7 @@ export const actions = {
 
     return {
       ok: erreurs === 0,
-      message: t.msgSyncTout(reussis, erreurs, conflits),
+      message: tf(t.msgSyncTout, { reussis: reussis, erreurs: erreurs, conflits: conflits }, langueRequete(event)),
       resultat: null,
     };
   },

@@ -18,8 +18,16 @@ import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
 import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
+import { traductionsZones } from "@/lib/i18n-zones";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { formaterMessage as tf } from "@/lib/i18n/message";
+import { formaterAvecOptions } from "@/lib/i18n/formater";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const tz = traductionsZones(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote", "comptable"]);
   const tenantId = tenantIdDeSession(session);
   const moisParam = event.url.searchParams.get("mois");
@@ -86,15 +94,10 @@ export const load: PageServerLoad = async (event) => {
   const ttc = factures.reduce((total, facture) => total + facture.montantTtcCentimes, 0);
   const encaisse = totalPaiements(paiements);
   const parFacture = new Map(factures.map((facture) => [facture.id, facture]));
-
-  const langue = langueRequete(event);
   const t = traductionsCompta(langue);
-  const moisLibelle = new Intl.DateTimeFormat(langue === "fr" ? "fr-FR" : langue, {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${mois}-01T12:00:00Z`));
+  const moisLibelle = formaterAvecOptions(new Date(`${mois}-01T12:00:00Z`), langue, { month: "long", year: "numeric" });
 
-  return {
+  return { tz, tNav,
     t,
     langue,
     mois,
@@ -107,18 +110,18 @@ export const load: PageServerLoad = async (event) => {
     suivant: `/hote/compta?mois=${decalerMois(mois, 1)}${suffixeZone}`,
     courant: `/hote/compta?mois=${moisCourant()}${suffixeZone}`,
     kpis: [
-      { libelle: t.kpiCa, valeur: formaterEuros(caReservations), note: t.sejours(reservations.length) },
-      { libelle: t.kpiHt, valeur: formaterEuros(ht), note: t.nbFactures(factures.length) },
+      { libelle: t.kpiCa, valeur: formaterEuros(caReservations), note: tf(t.sejours, { n: reservations.length }, langueRequete(event)) },
+      { libelle: t.kpiHt, valeur: formaterEuros(ht), note: tf(t.nbFactures, { n: factures.length }, langueRequete(event)) },
       {
         libelle: t.kpiTva,
         valeur: formaterEuros(tva + taxe),
-        note: t.tvaEtTaxe(formaterEuros(tva), formaterEuros(taxe)),
+        note: tf(t.tvaEtTaxe, { tva: formaterEuros(tva), taxe: formaterEuros(taxe) }, langueRequete(event)),
       },
       { libelle: t.kpiTtc, valeur: formaterEuros(ttc), note: t.horsCa },
       {
         libelle: t.kpiEncaisse,
         valeur: formaterEuros(encaisse),
-        note: t.nbPaiements(paiements.length),
+        note: tf(t.nbPaiements, { n: paiements.length }, langueRequete(event)),
       },
     ],
     parLogement: logements.map((logement) => {

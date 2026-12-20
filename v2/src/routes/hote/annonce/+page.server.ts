@@ -10,6 +10,7 @@ import {
 import { ErreurMetier } from "@/domain/erreurs";
 import {
   logementPubliable,
+  motifRefusPublication,
   peutPublierLogement,
 } from "@/domain/logement";
 import { aujourdHuiIso } from "@/domain/objet-trouve";
@@ -25,6 +26,7 @@ import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { formaterDate } from "@/lib/i18n/formater";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "");
@@ -45,6 +47,8 @@ function avecParametres(
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsAnnonce(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const logements = filtrerParPerimetre(
@@ -73,6 +77,8 @@ export const load: PageServerLoad = async (event) => {
       publie: false,
       publiable: false,
       peutPublier: false,
+      motifRefus: null,
+      motifRefusTexte: null,
       ok: event.url.searchParams.get("ok"),
       copro: event.url.searchParams.get("copro"),
       archiveOk: event.url.searchParams.get("archive"),
@@ -88,6 +94,13 @@ export const load: PageServerLoad = async (event) => {
       logement.id,
     );
   const mentions = conformite?.mentions ?? mentionsParDefaut();
+  const motifRefus = motifRefusPublication(logement);
+  const motifRefusTexte =
+    motifRefus === "ENREGISTREMENT_MANQUANT"
+      ? t.motifRefusEnregistrementManquant
+      : motifRefus === "ENREGISTREMENT_INVALIDE"
+        ? t.motifRefusEnregistrementInvalide
+        : null;
 
   return {
     t: traductionsAnnonce(langueRequete(event)),
@@ -103,9 +116,7 @@ export const load: PageServerLoad = async (event) => {
       publication: logement.publication,
       coproVerifiee: logement.coproVerifiee,
       coproVerifieeLe: logement.coproVerifieeLe
-        ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(
-            logement.coproVerifieeLe,
-          )
+        ? formaterDate(logement.coproVerifieeLe, langue, "long")
         : null,
     },
     conformite: conformite
@@ -128,6 +139,8 @@ export const load: PageServerLoad = async (event) => {
     publie: logement.publication === "publiee",
     publiable: logementPubliable(logement),
     peutPublier: peutPublierLogement(logement),
+    motifRefus,
+    motifRefusTexte,
     ok: event.url.searchParams.get("ok"),
     copro: event.url.searchParams.get("copro"),
     archiveOk: event.url.searchParams.get("archive"),

@@ -1,18 +1,20 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import Alerte from "@/lib/components/ui/alerte.svelte";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsDispatch } from "@/lib/i18n-dispatch";
-  import { traductionsZones } from "@/lib/i18n-zones";
+  
+  
   import type { ActionData, PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
 
-  const t = $derived(traductionsDispatch(data.langue));
-  const tz = $derived(traductionsZones(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tz = $derived(data.tz);
+  const tNav = $derived(data.tNav);
 
   const classes: Record<string, string> = {
     proposee: "ui-badge ui-badge--alerte",
@@ -48,7 +50,7 @@
 
   <section class="space-y-3">
     <div class="flex flex-wrap items-end justify-between gap-3">
-      <h2 class="text-lg font-semibold">{t.missionsAVenir(data.missions.length)}</h2>
+      <h2 class="text-lg font-semibold">{tf(t.missionsAVenir, { n: data.missions.length }, data.langue)}</h2>
       {#if data.zones.length > 0}
         <form class="flex flex-wrap items-end gap-2" method="GET">
           <label class="space-y-1">
@@ -130,7 +132,7 @@
                         <input name="missionId" type="hidden" value={mission.id} />
                         <input name="ref" type="hidden" value={mission.refOffre} />
                         <select
-                          aria-label={t.prestatairePour(mission.ref)}
+                          aria-label={tf(t.prestatairePour, { ref: mission.ref }, data.langue)}
                           class="ui-champ text-xs"
                           name="prestataireId"
                           required
@@ -139,13 +141,13 @@
                           {#each mission.candidats as prestataire (prestataire.id)}
                             <option value={prestataire.id}>
                               {prestataire.nom}{prestataire.tarifHoraireCentimes !== null
-                                ? ` · ${t.tarifHoraire(prestataire.tarifHoraireCentimes)}`
+                                ? ` · ${tf(t.tarifHoraire, { centimes: prestataire.tarifHoraireCentimes }, data.langue)}`
                                 : ""}
                             </option>
                           {/each}
                         </select>
                         <input
-                          aria-label={t.messagePour(mission.ref)}
+                          aria-label={tf(t.messagePour, { ref: mission.ref }, data.langue)}
                           class="ui-champ text-xs"
                           name="message"
                           placeholder={t.messagePlaceholder}

@@ -1,6 +1,7 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
 import { CreerSessionPaiement } from "@/application/use-cases/creer-session-paiement";
 import { ObtenirParametresFiscaux } from "@/application/use-cases/parametres-fiscaux";
+import { normaliserCode, type CodeLocale } from "@/domain/langue";
 import { ErreurMetier } from "@/domain/erreurs";
 import { mediateurDepuisEnv, mentionMediation } from "@/domain/mediation";
 import { LIBELLES_MODE_PAIEMENT, resteAPayer, totalPaiements } from "@/domain/paiement";
@@ -10,28 +11,47 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzlePaiementRepository } from "@/infrastructure/db/repositories/paiement-repository";
 import { DrizzleParametresFiscauxRepository } from "@/infrastructure/db/repositories/parametres-fiscaux-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
+import { catalogueInvite } from "@/lib/i18n/catalogues/invite";
 import { env } from "@/lib/env";
 import { verifierTokenFacture } from "@/lib/facture-token";
 import { logErreur } from "@/lib/logger";
 import type { Actions, PageServerLoad } from "./$types";
 
-const LIBELLES_STATUT = {
-  brouillon: "Brouillon",
-  emise: "À régler",
-  payee: "Payée",
-  annulee: "Annulée",
-} as const;
+function statutDepuisFacture(
+  statut: string,
+  libelles: ReturnType<typeof catalogueInvite>["facturePublique"],
+): string {
+  if (statut === "payee") return libelles.statutPayee;
+  if (statut === "annulee") return libelles.statutAnnulee;
+  if (statut === "brouillon") return libelles.statutBrouillon;
+  return libelles.statutEmise;
+}
 
-export const load: PageServerLoad = async ({ params }) => {
+export const load: PageServerLoad = async ({ params, url }) => {
   const payload = verifierTokenFacture(params.token);
-  if (!payload) return { indisponible: "invalide" as const };
+  if (!payload) {
+    const langue = normaliserCode(url.searchParams.get("lang")) ?? "fr";
+    return {
+      indisponible: "invalide" as const,
+      langue,
+      t: catalogueInvite(langue).facturePublique,
+    };
+  }
 
   const facture = await new DrizzleFactureRepository().trouver(
     payload.tenantId,
     payload.factureId,
   );
+  // La langue du document suit celle figée à l'émission ; `?lang=` permet au
+  // client de relire la page dans une autre langue sans changer la facture.
+  const langue: CodeLocale =
+    normaliserCode(url.searchParams.get("lang")) ??
+    normaliserCode(facture?.langue ?? null) ??
+    "fr";
+  const t = catalogueInvite(langue).facturePublique;
+
   if (!facture || (facture.statut !== "emise" && facture.statut !== "payee")) {
-    return { indisponible: "facture" as const };
+    return { indisponible: "facture" as const, langue, t };
   }
 
   const [logement, tenant, fiscal, paiements] = await Promise.all([
@@ -57,12 +77,14 @@ export const load: PageServerLoad = async ({ params }) => {
 
   return {
     indisponible: null,
+    langue,
+    t,
     token: params.token,
     facture: {
       id: facture.id,
       numero: facture.numero,
       statut: facture.statut,
-      statutLibelle: LIBELLES_STATUT[facture.statut],
+      statutLibelle: statutDepuisFacture(facture.statut, t),
       dateEmission: facture.dateEmission,
       echeance: facture.echeance,
       clientNom: facture.clientNom,

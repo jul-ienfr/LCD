@@ -20,6 +20,9 @@ import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { logErreur } from "@/lib/logger";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { traductionsCommercial } from "@/lib/i18n-commercial";
 
 const STATUTS_PROSPECT: StatutProspect[] = [
   "nouveau",
@@ -37,6 +40,9 @@ const STATUTS_OFFRE: StatutOffre[] = [
 ];
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const statuts = traductionsStatuts(langue);
+  const t = traductionsCommercial(langue);
   const session = requireRole(event, ["commercial", "admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const prospect = await new DrizzleProspectRepository().trouverParId(
@@ -51,7 +57,7 @@ export const load: PageServerLoad = async (event) => {
   ]);
   const parLogement = new Map(logements.map((logement) => [logement.id, logement]));
 
-  return {
+  return { statuts, t, langue,
     prospect: {
       id: prospect.id,
       nom: prospect.nom,
@@ -83,7 +89,7 @@ export const actions = {
     const prospectId = String(donnees.get("prospectId") ?? "");
     const statut = String(donnees.get("statut") ?? "") as StatutProspect;
     if (!prospectId || !STATUTS_PROSPECT.includes(statut)) {
-      return fail(400, { ok: false, message: "Statut invalide." });
+      return fail(400, { ok: false, code: "erreurStatut" as const });
     }
     try {
       const prospect = await new ChangerStatutProspect(
@@ -99,11 +105,11 @@ export const actions = {
           payload: { statut: prospect.statut },
         }),
       );
-      return { ok: true, message: `Statut : ${prospect.statut}.` };
+      return { ok: true, code: "okStatutProspect" as const, statut: prospect.statut };
     } catch (error) {
-      if (error instanceof ErreurMetier) return fail(400, { ok: false, message: error.message });
+      if (error instanceof ErreurMetier) return fail(400, { ok: false, code: "metier" as const, message: error.message });
       logErreur("commercial.statutProspect", error, { tenantId, prospectId });
-      return fail(500, { ok: false, message: "Erreur inattendue." });
+      return fail(500, { ok: false, code: "erreurInattendueCourt" as const });
     }
   },
 
@@ -117,7 +123,7 @@ export const actions = {
       String(donnees.get("montantEuros") ?? ""),
     );
     if (montantCentimes === null) {
-      return fail(400, { ok: false, message: "Montant invalide (ex. 149 ou 1490,50)." });
+      return fail(400, { ok: false, code: "erreurMontant" as const });
     }
     try {
       if (logementId) {
@@ -125,7 +131,7 @@ export const actions = {
           tenantId,
           logementId,
         );
-        if (!logement) return fail(400, { ok: false, message: "Logement introuvable." });
+        if (!logement) return fail(400, { ok: false, code: "erreurLogementIntrouvable" as const });
       }
       const offre = await new CreerOffre(
         new DrizzleOffreRepository(),
@@ -148,11 +154,11 @@ export const actions = {
           payload: { prospectId, montantCentimes },
         }),
       );
-      return { ok: true, message: `Offre « ${offre.titre} » créée.` };
+      return { ok: true, code: "okOffreCreee" as const, titre: offre.titre };
     } catch (error) {
-      if (error instanceof ErreurMetier) return fail(400, { ok: false, message: error.message });
+      if (error instanceof ErreurMetier) return fail(400, { ok: false, code: "metier" as const, message: error.message });
       logErreur("commercial.creerOffre", error, { tenantId, prospectId });
-      return fail(500, { ok: false, message: "Erreur inattendue." });
+      return fail(500, { ok: false, code: "erreurInattendueCourt" as const });
     }
   },
 
@@ -163,7 +169,7 @@ export const actions = {
     const offreId = String(donnees.get("offreId") ?? "");
     const statut = String(donnees.get("statut") ?? "") as StatutOffre;
     if (!offreId || !STATUTS_OFFRE.includes(statut)) {
-      return fail(400, { ok: false, message: "Statut invalide." });
+      return fail(400, { ok: false, code: "erreurStatut" as const });
     }
     try {
       const offre = await new ChangerStatutOffre(
@@ -179,11 +185,11 @@ export const actions = {
           payload: { statut: offre.statut },
         }),
       );
-      return { ok: true, message: `Offre : ${offre.statut}.` };
+      return { ok: true, code: "okStatutOffre" as const, statut: offre.statut };
     } catch (error) {
-      if (error instanceof ErreurMetier) return fail(400, { ok: false, message: error.message });
+      if (error instanceof ErreurMetier) return fail(400, { ok: false, code: "metier" as const, message: error.message });
       logErreur("commercial.statutOffre", error, { tenantId, offreId });
-      return fail(500, { ok: false, message: "Erreur inattendue." });
+      return fail(500, { ok: false, code: "erreurInattendueCourt" as const });
     }
   },
 } satisfies Actions;

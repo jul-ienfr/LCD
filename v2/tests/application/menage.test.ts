@@ -53,6 +53,22 @@ class MemoireMenages implements MenagesRepository {
       (m) => m.tenantId === tenantId && m.logementId === logementId,
     );
   }
+  async listerParPeriode(
+    tenantId: string,
+    debut: string,
+    fin: string,
+    logementIds?: readonly string[],
+  ) {
+    return this.items.filter((m) => {
+      const date = String(m.date);
+      return (
+        m.tenantId === tenantId &&
+        date >= debut &&
+        date <= fin &&
+        (!logementIds || logementIds.includes(m.logementId))
+      );
+    });
+  }
   async mettreAJour(
     tenantId: string,
     id: string,

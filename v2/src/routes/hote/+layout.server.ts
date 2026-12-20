@@ -3,8 +3,12 @@ import { redirect } from "@sveltejs/kit";
 import { libelleRole } from "@/domain/utilisateur";
 import { apparencePourRequete } from "@/lib/server/apparence";
 import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsSupervision } from "@/lib/i18n-staff";
 import { lireApercu } from "@/lib/server/apercu";
 import { langueRequete } from "@/lib/server/langue";
+import { couvertureStaff } from "@/lib/i18n/catalogues/staff";
+import { LANGUES_STAFF } from "@/lib/langues-staff";
+import { langueInfo } from "@/domain/langue";
 import {
   destinationRole,
   estSuperAdmin,
@@ -50,7 +54,13 @@ export const load: LayoutServerLoad = async (event) => {
   return {
     apparence,
     langue,
+    languesStaff: LANGUES_STAFF.map((code) => ({
+      code,
+      nom: langueInfo(code).nom,
+      couverture: couvertureStaff(code),
+    })),
     tNav: traductionsNavigation(langue),
+    libelleDetail: traductionsSupervision(langue).colDetail,
     chemin: event.url.pathname,
     apercu: apercu
       ? { role: apercu.role, libelle: libelleRole(apercu.role) }

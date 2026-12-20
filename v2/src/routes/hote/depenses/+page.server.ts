@@ -22,6 +22,7 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { stockageFichiers } from "@/lib/server/stockage";
 import type { Actions, PageServerLoad } from "./$types";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 const TAILLE_MAX = 10 * 1024 * 1024;
 const TYPES_ACCEPTES = new Set([
@@ -40,9 +41,11 @@ function lien(suffixe: string): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote", "comptable"]);
   const tenantId = tenantIdDeSession(session);
-  const langue = langueRequete(event);
   const t = traductionsDepenses(langue);
 
   const moisParam = event.url.searchParams.get("mois");
@@ -73,7 +76,7 @@ export const load: PageServerLoad = async (event) => {
   const proprietaireNoms = new Map(proprietaires.map((p) => [p.id, p.name]));
   const total = depenses.reduce((somme, d) => somme + d.montantCentimes, 0);
 
-  return {
+  return { tNav,
     t,
     langue,
     mois,
@@ -112,6 +115,8 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
   creer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsDepenses(langue);
     const session = requireRole(event, ["admin", "hote", "comptable"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -138,13 +143,13 @@ export const actions = {
         if (fichier.size > TAILLE_MAX) {
           throw new ErreurMetier(
             "DEPENSE_INVALIDE",
-            "Justificatif limité à 10 Mo.",
+            t.errJustificatifTaille,
           );
         }
         if (!TYPES_ACCEPTES.has(fichier.type)) {
           throw new ErreurMetier(
             "DEPENSE_INVALIDE",
-            "Justificatif attendu en PDF, JPEG, PNG ou WebP.",
+            t.errJustificatifType,
           );
         }
         const nom = fichier.name.replace(/[^\w.\-]+/gu, "_").slice(0, 120);

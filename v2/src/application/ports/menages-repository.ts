@@ -19,6 +19,8 @@ export interface MettreAJourMenageData {
   statut: StatutMenage;
   notes: string;
   taches: TacheMenage[];
+  faitLe?: Date | null;
+  probleme?: string | null;
 }
 
 export interface EvaluerMenageData {
@@ -32,6 +34,13 @@ export interface MenagesRepository {
   trouverParRef(tenantId: string, ref: string): Promise<Menage | null>;
   trouverParId(tenantId: string, id: string): Promise<Menage | null>;
   listerParLogement(tenantId: string, logementId: string): Promise<Menage[]>;
+  /** Ménages datés dans `[debut, fin]`, pour les agrégats de coûts. */
+  listerParPeriode(
+    tenantId: string,
+    debut: string,
+    fin: string,
+    logementIds?: readonly string[],
+  ): Promise<Menage[]>;
   mettreAJour(
     tenantId: string,
     id: string,

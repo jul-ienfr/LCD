@@ -92,4 +92,46 @@ describe("adapter WhatsApp Cloud", () => {
     ).rejects.toThrow(/vide/);
     expect(espion.appels).toHaveLength(0);
   });
+
+  it("envoie un modèle approuvé hors fenêtre de 24 h", async () => {
+    const espion = fetchEspion({ messages: [{ id: "wamid.modele" }] });
+    const whatsapp = creer(espion.impl);
+
+    const resultat = await whatsapp.envoyerModele?.("+33612345678", {
+      nom: "reponse_hote",
+      langue: "fr",
+      parametres: ["Camille", "12 rue du Port"],
+    });
+
+    expect(resultat).toEqual({ externalId: "wamid.modele" });
+    const corps = JSON.parse(String(espion.appels[0]!.init?.body));
+    expect(corps).toMatchObject({
+      messaging_product: "whatsapp",
+      to: "+33612345678",
+      type: "template",
+      template: {
+        name: "reponse_hote",
+        language: { code: "fr" },
+        components: [
+          {
+            type: "body",
+            parameters: [
+              { type: "text", text: "Camille" },
+              { type: "text", text: "12 rue du Port" },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
+  it("refuse un modèle sans nom ou sans langue", async () => {
+    const espion = fetchEspion({ messages: [{ id: "x" }] });
+    const whatsapp = creer(espion.impl);
+
+    await expect(
+      whatsapp.envoyerModele?.("+33612345678", { nom: " ", langue: "fr" }),
+    ).rejects.toThrow(/modèle WhatsApp/);
+    expect(espion.appels).toHaveLength(0);
+  });
 });

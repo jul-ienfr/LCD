@@ -10,7 +10,6 @@
   import type { PageData } from "./$types";
   import { page } from "$app/state";
   import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
-  import { traductionsVitrine } from "@/lib/i18n/public/vitrine";
   import SelecteurLangue from "@/lib/components/ui/selecteur-langue.svelte";
   import BarreActionMobile from "@/lib/components/ui/barre-action-mobile.svelte";
   import { srcsetLogement } from "@/lib/photos-logement";
@@ -18,7 +17,7 @@
   let { data }: { data: PageData } = $props();
 
   const identite = $derived(data.apparence.identite);
-  const t = $derived(traductionsVitrine(data.langue));
+  const t = $derived(data.t);
   const aujourdhui = new Date().toISOString().slice(0, 10);
 
   /** URL canonique : origine + chemin, sans paramètre de langue. */
@@ -101,7 +100,7 @@
       class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4 md:px-8 md:py-5"
     >
       <a
-        class="flex min-h-11 items-center gap-2.5 rounded-full bg-surface/95 py-2 pl-2 pr-4 text-sm font-bold tracking-tight shadow-lg ui-verre"
+        class="flex min-h-11 items-center gap-2.5 rounded-full bg-surface/95 py-2 ps-2 pe-4 text-sm font-bold tracking-tight shadow-lg ui-verre"
         href="/"
         aria-current={page.url.pathname === "/" ? "page" : undefined}
       >
@@ -140,12 +139,24 @@
       </nav>
 
       <div class="flex items-center gap-2">
-        <SelecteurLangue
-          langue={data.langue}
-          libelle={t.choisirLangue}
-          chemin="/"
-          classes="hidden items-center gap-1 rounded-full bg-surface/90 px-2 py-1.5 shadow-lg ui-verre md:flex"
-        />
+        <details class="relative hidden md:block">
+          <summary
+            class="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-full bg-surface/90 px-4 py-1.5 text-sm font-semibold uppercase shadow-lg ui-verre [&::-webkit-details-marker]:hidden"
+          >
+            <span class="sr-only">{t.choisirLangue} : </span>{data.langue}
+            <span aria-hidden="true">▾</span>
+          </summary>
+          <div
+            class="absolute end-0 top-[calc(100%+0.6rem)] z-50 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-bordure bg-surface p-2 shadow-elevee"
+          >
+            <SelecteurLangue
+              langue={data.langue}
+              libelle={t.choisirLangue}
+              chemin="/"
+              classes="flex flex-wrap items-center gap-1"
+            />
+          </div>
+        </details>
         <a
           class="flex min-h-11 items-center rounded-full bg-surface px-5 text-sm font-semibold shadow-lg ui-verre hover:bg-surface-2"
           href="/reserver"
@@ -160,7 +171,7 @@
             ☰
           </summary>
           <div
-            class="absolute right-0 top-[calc(100%+0.6rem)] z-50 w-64 rounded-2xl border border-bordure bg-surface p-2 shadow-elevee"
+            class="absolute end-0 top-[calc(100%+0.6rem)] z-50 flex w-64 flex-col rounded-2xl border border-bordure bg-surface p-2 shadow-elevee"
           >
             <a
               class="ui-menu-lien"
@@ -377,7 +388,7 @@
             src="/photos/salon.webp"
             srcset={srcsetLogement("/photos/salon.webp")}
             sizes="(min-width: 768px) 46vw, 92vw"
-            alt={t.maisonsPhotos[0].alt}
+            alt={t.maisonsPhotos[0]?.alt}
             width="1000"
             height="750"
             loading="lazy"
@@ -387,9 +398,9 @@
             class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-5 text-white"
           >
             <span class="text-xs uppercase tracking-widest text-white/70"
-              >{t.maisonsPhotos[0].surtitre}</span
+              >{(t.maisonsPhotos[0] as { surtitre?: string }).surtitre ?? ""}</span
             >
-            <p class="mt-1 text-lg font-semibold">{t.maisonsPhotos[0].titre}</p>
+            <p class="mt-1 text-lg font-semibold">{(t.maisonsPhotos[0] as { titre?: string }).titre ?? ""}</p>
           </figcaption>
         </figure>
         <figure
@@ -400,7 +411,7 @@
             src="/photos/piscine.webp"
             srcset={srcsetLogement("/photos/piscine.webp")}
             sizes="(min-width: 768px) 46vw, 92vw"
-            alt={t.maisonsPhotos[1].alt}
+            alt={t.maisonsPhotos[1]?.alt}
             width="1000"
             height="750"
             loading="lazy"
@@ -410,9 +421,9 @@
             class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-5 text-white"
           >
             <span class="text-xs uppercase tracking-widest text-white/70"
-              >{t.maisonsPhotos[1].surtitre}</span
+              >{(t.maisonsPhotos[1] as { surtitre?: string }).surtitre ?? ""}</span
             >
-            <p class="mt-1 text-lg font-semibold">{t.maisonsPhotos[1].titre}</p>
+            <p class="mt-1 text-lg font-semibold">{(t.maisonsPhotos[1] as { titre?: string }).titre ?? ""}</p>
           </figcaption>
         </figure>
         <figure class="ui-photo group relative overflow-hidden rounded-3xl">
@@ -421,13 +432,13 @@
             src="/photos/chambre.webp"
             srcset={srcsetLogement("/photos/chambre.webp")}
             sizes="(min-width: 768px) 23vw, 92vw"
-            alt={t.maisonsPhotos[2].alt}
+            alt={t.maisonsPhotos[2]?.alt}
             width="1000"
             height="750"
             loading="lazy"
             decoding="async"
           />
-          <figcaption class="sr-only">{t.maisonsPhotos[2].alt}</figcaption>
+          <figcaption class="sr-only">{t.maisonsPhotos[2]?.alt}</figcaption>
         </figure>
         <figure class="ui-photo group relative overflow-hidden rounded-3xl">
           <img
@@ -435,13 +446,13 @@
             src="/photos/terrasse.webp"
             srcset={srcsetLogement("/photos/terrasse.webp")}
             sizes="(min-width: 768px) 23vw, 92vw"
-            alt={t.maisonsPhotos[3].alt}
+            alt={t.maisonsPhotos[3]?.alt}
             width="1000"
             height="750"
             loading="lazy"
             decoding="async"
           />
-          <figcaption class="sr-only">{t.maisonsPhotos[3].alt}</figcaption>
+          <figcaption class="sr-only">{t.maisonsPhotos[3]?.alt}</figcaption>
         </figure>
       </div>
     </section>
@@ -504,7 +515,7 @@
                     </p>
                   </div>
                   {#if adresse.prix}
-                    <p class="shrink-0 text-right text-sm">
+                    <p class="shrink-0 text-end text-sm">
                       <span class="font-semibold">{adresse.prix}</span>
                       <span class="block text-xs text-encre-faine"
                         >{t.adressesNuit}</span
@@ -624,13 +635,13 @@
       <div class="grid gap-4 md:grid-cols-3">
         {#each t.formules as formule (formule.nom)}
           <article
-            class="flex flex-col gap-4 rounded-3xl border bg-surface p-7 {formule.enAvant
+            class="flex flex-col gap-4 rounded-3xl border bg-surface p-7 {"enAvant" in formule && formule.enAvant
               ? 'border-accent shadow-elevee'
               : 'border-bordure'}"
           >
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-lg font-semibold">{formule.nom}</h3>
-              {#if formule.enAvant}
+              {#if "enAvant" in formule && formule.enAvant}
                 <span class="ui-badge ui-badge--accent"
                   >{t.formulePopulaire}</span
                 >
@@ -758,6 +769,9 @@
             <a class="ui-lien-action inline-flex min-h-11 items-center" href="/legales">{t.piedMentions}</a>
           </li>
           <li>
+            <a class="ui-lien-action inline-flex min-h-11 items-center" href="/conformite">{data.tCommun.piedConformite}</a>
+          </li>
+          <li>
             <a
               class="ui-lien-action inline-flex min-h-11 items-center"
               href="/retour?parcours=P-RESA">{t.piedAvis}</a
@@ -788,7 +802,7 @@
     </div>
   </footer>
 
-  <BarreActionMobile langue={data.langue}>
+  <BarreActionMobile libelle={data.tComposants.actions}>
     {#snippet actions()}
       <div class="min-w-0 flex-1">
         <a class="ui-bouton ui-bouton--primaire w-full" href="/reserver"

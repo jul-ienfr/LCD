@@ -11,6 +11,8 @@ import { exigerConfirmation } from "@/lib/server/confirmation";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsSuivi } from "@/lib/i18n-suivi";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
@@ -22,6 +24,9 @@ function nombre(donnees: FormData, nom: string): string | null {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const tNav = traductionsNavigation(langue);
+  const t = traductionsSuivi(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const repo = new DrizzleSuiviRepository();
@@ -33,8 +38,9 @@ export const load: PageServerLoad = async (event) => {
       new Date(Date.now() - 30 * 24 * 60 * 60 * 1_000).toISOString(),
     ),
   ]);
-  return {
-    langue: langueRequete(event),
+  return { tNav,
+    t,
+    langue,
     configuration: configuration ?? configurationSuiviVide(),
     evenements,
     resume,

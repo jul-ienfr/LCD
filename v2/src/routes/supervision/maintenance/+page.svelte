@@ -1,33 +1,32 @@
 <script lang="ts">
+  import { formaterDateHeure } from "@/lib/i18n/formater";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import NavSuperAdmin from "@/lib/components/nav-super-admin.svelte";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
+  const langue = $derived(data.langue);
+  const t = $derived(data.t);
 
-  const dateHeure = new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  const dateHeure = {
+    format: (d: Date) => formaterDateHeure(d, langue, "short"),
+  };
 </script>
 
 <svelte:head>
-  <title>Maintenance — Supervision</title>
+  <title>{t.titreMeta}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-4xl space-y-8 px-6 py-10">
   <header class="space-y-4">
-    <NavSuperAdmin actif="maintenance" />
+    <NavSuperAdmin actif="maintenance" libelles={data.tNav} />
     <div class="ui-entete space-y-2">
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-        Plateforme
+        {t.surtitre}
       </p>
-      <h1 class="text-3xl font-semibold tracking-tight">Mode maintenance</h1>
+      <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
       <p class="text-encre-douce">
-        Suspend le site proprement : chaque visiteur reçoit une page dédiée
-        (503), vos données restent intactes, et la réouverture se fait ici,
-        sans redéploiement. Vous restez connecté à la supervision pendant la
-        suspension, ainsi que les sauvegardes, les tâches planifiées et les
-        webhooks.
+        {t.intro}
       </p>
     </div>
   </header>
@@ -36,24 +35,23 @@
     <p class="ui-alerte ui-alerte--danger" role="alert">{form.erreur}</p>
   {:else if form?.ok}
     <p class="ui-alerte ui-alerte--succes" role="status">
-      {form.actif
-        ? "Maintenance activée : le site est suspendu pour les visiteurs."
-        : "Maintenance désactivée : le site est rouvert."}
+      {form.actif ? t.activee : t.desactivee}
     </p>
   {/if}
 
   {#if data.etat.actif}
     <section class="ui-carte space-y-4" aria-labelledby="etat-titre">
       <h2 id="etat-titre" class="text-lg font-semibold">
-        <span class="ui-badge ui-badge--danger">Maintenance active</span>
+        <span class="ui-badge ui-badge--danger">{t.etatActive}</span>
       </h2>
       <p class="text-sm text-encre-douce">
-        Depuis le
-        {data.etat.debutLe
-          ? dateHeure.format(new Date(data.etat.debutLe))
-          : "—"}
+        {tf(t.depuisLe, {
+          date: data.etat.debutLe
+            ? dateHeure.format(new Date(data.etat.debutLe))
+            : "—",
+        })}
         {#if data.etat.par}
-          · par {data.etat.par}
+          · {tf(t.par, { par: data.etat.par })}
         {/if}
       </p>
       {#if data.etat.message}
@@ -63,45 +61,42 @@
       {/if}
       <form method="POST" action="?/desactiver">
         <button class="ui-bouton ui-bouton--primaire" type="submit">
-          Rouvrir le site
+          {t.rouvrir}
         </button>
       </form>
     </section>
   {:else}
     <section class="ui-carte space-y-4" aria-labelledby="activer-titre">
       <h2 id="activer-titre" class="text-lg font-semibold">
-        Activer la maintenance
+        {t.activerTitre}
       </h2>
       <p class="text-sm text-encre-douce">
-        Les visiteurs verront la page de maintenance à chaque adresse. Le
-        message ci-dessous leur est affiché tel quel ; laissez vide pour le
-        texte par défaut.
+        {t.activerIntro}
       </p>
       <form method="POST" action="?/activer" class="space-y-4">
         <label class="ui-champ-groupe">
-          <span class="ui-label">Message affiché (optionnel)</span>
+          <span class="ui-label">{t.messageLabel}</span>
           <textarea
             class="ui-champ"
             name="message"
             rows="3"
             maxlength="500"
-            placeholder="Ex. : migration de la base de données, réouverture prévue vers 15 h."
+            placeholder={t.messagePlaceholder}
           ></textarea>
         </label>
         {#if data.confirmer}
           <p class="ui-alerte ui-alerte--attention" role="alert">
-            Le site va être suspendu pour tous les visiteurs. Cochez la case
-            pour confirmer.
+            {t.confirmerAlerte}
           </p>
         {/if}
         <label class="flex items-start gap-3 rounded-carte border border-bordure p-3">
           <input type="checkbox" name="confirmation" value="oui" class="mt-1" />
           <span class="text-sm">
-            Je confirme suspendre le site pour tous les visiteurs.
+            {t.confirmation}
           </span>
         </label>
         <button class="ui-bouton ui-bouton--danger" type="submit">
-          Activer la maintenance
+          {t.activer}
         </button>
       </form>
     </section>
@@ -109,19 +104,12 @@
 
   <section class="space-y-3" aria-labelledby="regles-titre">
     <h2 id="regles-titre" class="text-lg font-semibold">
-      Ce qui reste joignable pendant la suspension
+      {t.reglesTitre}
     </h2>
     <ul class="ui-carte space-y-2 text-sm text-encre-douce">
-      <li>La supervision (cette page) et la connexion des super-admins.</li>
-      <li>
-        Les sondes de santé (<code>/api/health</code>, <code>/api/ready</code>,
-        <code>/api/metrics</code>) : la supervision externe voit un site
-        vivant.
-      </li>
-      <li>
-        Les tâches planifiées (sauvegardes, purges, synchronisations) et les
-        webhooks entrants : aucune donnée n'est perdue.
-      </li>
+      <li>{t.regle1}</li>
+      <li>{t.regle2}</li>
+      <li>{t.regle3}</li>
     </ul>
   </section>
 </main>

@@ -18,6 +18,7 @@ export const SCOPES_API = [
   "prix:lire",
   "proprietaires:lire",
   "releves:lire",
+  "statistiques:lire",
 ] as const;
 
 export type ScopeApi = (typeof SCOPES_API)[number];
@@ -30,6 +31,7 @@ export const LIBELLES_SCOPE_API: Record<ScopeApi, string> = {
   "prix:lire": "Prix",
   "proprietaires:lire": "Propriétaires",
   "releves:lire": "Relevés propriétaires",
+  "statistiques:lire": "Statistiques",
 };
 
 export const PREFIXE_CLE_API = "lcd_";

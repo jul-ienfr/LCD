@@ -1,33 +1,32 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsMenage } from "@/lib/i18n-menage";
+  
 
   let { data }: { data: PageData } = $props();
 
-  const t = $derived(traductionsMenage(data.langue));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
-  <title>{t.titrePageDetail(data.menage.date)}</title>
+  <title>{tf(t.titrePageDetail, { date: data.menage.date }, data.langue)}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-3xl space-y-8 px-6 py-12">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-2">
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-        {t.espaceMenage(data.menage.ref)}
+        {tf(t.espaceMenage, { ref: data.menage.ref }, data.langue)}
       </p>
-      <h1 class="text-3xl font-semibold tracking-tight">{t.titreDetail(data.logement.nom)}</h1>
+      <h1 class="text-3xl font-semibold tracking-tight">{tf(t.titreDetail, { nom: data.logement.nom }, data.langue)}</h1>
       <p class="text-encre-douce">
-        {t.detailResume(data.menage.date, data.menage.statutLabel, data.avancement.faites, data.avancement.total, data.avancement.pourcentage)}
+        {tf(t.detailResume, { date: data.menage.date, statut: data.menage.statutLabel, faites: data.avancement.faites, total: data.avancement.total, pourcentage: data.avancement.pourcentage }, data.langue)}
       </p>
       {#if data.avancementParPiece.pieces.length > 0}
         <p class="text-sm text-encre-faine">
-          {t.piecesResume(
-            data.avancementParPiece.pieces.filter((piece) => piece.complete).length,
-            data.avancementParPiece.pieces.length,
-          )}
+          {tf(t.piecesResume, { completes: data.avancementParPiece.pieces.filter((piece) => piece.complete).length, total: data.avancementParPiece.pieces.length }, data.langue)}
         </p>
       {/if}
     </div>
@@ -36,7 +35,40 @@
     </a>
   </header>
 
-  {#if data.ok}
+  {#if data.menage.probleme}
+    <p role="alert" class="ui-alerte ui-alerte--alerte">
+      {data.menage.probleme} {t.problemeAide}
+    </p>
+  {/if}
+
+  <details class="rounded-2xl border border-bordure bg-surface p-4 text-sm">
+    <summary class="cursor-pointer font-medium">{t.signalerProbleme}</summary>
+    <p class="mt-1 text-encre-douce">{t.signalerAide}</p>
+    <form method="POST" action="?/signaler" class="mt-3 space-y-2">
+      <input type="hidden" name="id" value={data.menage.id} />
+      <label class="block space-y-1">
+        <span class="ui-label">{t.sujetProbleme}</span>
+        <input class="ui-champ" name="sujet" maxlength="120" required />
+      </label>
+      <label class="block space-y-1">
+        <span class="ui-label">{t.priorite}</span>
+        <select class="ui-champ" name="priorite">
+          {#each data.priorites as priorite (priorite.valeur)}
+            <option value={priorite.valeur}>{priorite.libelle}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="block space-y-1">
+        <span class="ui-label">{t.messageProbleme}</span>
+        <textarea class="ui-champ min-h-20" name="message" maxlength="4000" required></textarea>
+      </label>
+      <button class="ui-bouton ui-bouton--secondaire" type="submit">{t.envoyerProbleme}</button>
+    </form>
+  </details>
+
+  {#if data.ok === "probleme"}
+    <p class="ui-alerte ui-alerte--ok" role="status">{t.problemeSignale}</p>
+  {:else if data.ok && data.ok !== "photo" && data.ok !== "photo-supprimee"}
     <p class="ui-alerte ui-alerte--ok" role="status">{t.enregistre}</p>
   {/if}
   {#if data.evalue}
@@ -44,7 +76,7 @@
   {/if}
   {#if data.ok === "photo"}
     <p class="ui-alerte ui-alerte--ok" role="status">
-      {t.photoAjoutee(Number(data.evincees ?? 0))}
+      {tf(t.photoAjoutee, { n: Number(data.evincees ?? 0) }, data.langue)}
     </p>
   {/if}
   {#if data.ok === "photo-supprimee"}
@@ -75,7 +107,7 @@
                 {piece.piece === "" ? t.pieceGenerale : piece.piece}
                 {#if avancementPiece}
                   <span class="font-normal text-encre-faine">
-                    {t.pieceAvancement(avancementPiece.faites, avancementPiece.total)}
+                    {tf(t.pieceAvancement, { faites: avancementPiece.faites, total: avancementPiece.total }, data.langue)}
                     {#if avancementPiece.complete}· {t.pieceComplete}{/if}
                   </span>
                 {/if}
@@ -133,7 +165,7 @@
   <section class="ui-carte space-y-4">
     <div>
       <h2 class="text-lg font-semibold">{t.photosPreuve}</h2>
-      <p class="text-sm text-encre-douce">{t.photosAide(data.photoMaxMo)}</p>
+      <p class="text-sm text-encre-douce">{tf(t.photosAide, { maxMo: data.photoMaxMo }, data.langue)}</p>
       <p class="text-sm text-encre-douce">{t.piecesPhotoAide}</p>
     </div>
 

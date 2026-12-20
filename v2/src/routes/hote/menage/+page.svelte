@@ -1,12 +1,15 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterEuros } from "@/lib/i18n/formater";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsMenage } from "@/lib/i18n-menage";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const t = $derived(traductionsMenage(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -77,10 +80,7 @@
         <p class="text-3xl font-extrabold">
           {data.statistiques.coutMoyenCentimes === null
             ? "—"
-            : new Intl.NumberFormat("fr-FR", {
-                style: "currency",
-                currency: "EUR",
-              }).format(data.statistiques.coutMoyenCentimes / 100)}
+            : formaterEuros(data.statistiques.coutMoyenCentimes, data.langue)}
         </p>
       </article>
       <article class="ui-carte ui-kpi">
@@ -97,7 +97,7 @@
 
     <section class="ui-carte space-y-4">
       <h2 class="text-lg font-semibold">
-        {t.planifierMenage(data.logement.nom)}
+        {tf(t.planifierMenage, { nom: data.logement.nom }, data.langue)}
       </h2>
       <form method="POST" action="?/planifier" class="space-y-4">
         <input type="hidden" name="logementId" value={data.logement.id} />
@@ -135,8 +135,8 @@
         {#if data.referentiel}
           <p class="text-sm text-encre-douce">
             {data.referentiel.personnalise
-              ? t.referentielDuLogement(data.referentiel.pieces, data.referentiel.taches)
-              : t.referentielModele(data.referentiel.pieces, data.referentiel.taches)}
+              ? tf(t.referentielDuLogement, { pieces: data.referentiel.pieces, taches: data.referentiel.taches }, data.langue)
+              : tf(t.referentielModele, { pieces: data.referentiel.pieces, taches: data.referentiel.taches }, data.langue)}
             ·
             <a
               class="ui-lien-action"

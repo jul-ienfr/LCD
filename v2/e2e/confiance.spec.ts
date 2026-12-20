@@ -4,6 +4,7 @@ import {
   analyserAccessibilite,
   erreursUtiles,
   parcourirTunnel,
+  purgerLogementsDeTunnel,
   refuserSuivi,
   surveillerConsole,
   violationsGraves,
@@ -21,6 +22,10 @@ import {
 test.beforeEach(async ({ context }) => {
   await refuserSuivi(context);
 });
+
+// Le tunnel tourne sur un logement neuf créé par le test : le fichier le
+// supprime une fois ses vérifications terminées.
+test.afterAll(purgerLogementsDeTunnel);
 
 test("le refus du suivi est aussi simple que l'acceptation", async ({ page }) => {
   const reponse = await page.goto("/consentement");
@@ -91,6 +96,9 @@ test("le tunnel annonce inclusions, taxe et délai sans pression", async ({
 test("la confirmation rassure : référence, récapitulatif, contact et délai", async ({
   page,
 }, testInfo) => {
+  // Le site de démo est partagé : l'envoi peut balayer plusieurs créneaux déjà
+  // pris avant d'enregistrer la demande.
+  test.setTimeout(120_000);
   const erreurs = surveillerConsole(page);
   const sejour = await parcourirTunnel(page, { envoyer: true });
   const reference = sejour.reference ?? "";

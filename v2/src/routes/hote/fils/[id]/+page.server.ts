@@ -15,8 +15,12 @@ import { logErreur } from "@/lib/logger";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsFils } from "@/lib/i18n-fils";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsDetails(langue);
   const session = requireRole(event, ["admin", "hote", "operateur"]);
   const tenantId = tenantIdDeSession(session);
   const fil = await new DrizzleFilsInternesRepository().trouver(
@@ -24,8 +28,6 @@ export const load: PageServerLoad = async (event) => {
     event.params.id,
   );
   if (!fil) error(404, "Fil introuvable.");
-
-  const langue = langueRequete(event);
   return {
     t: traductionsDetails(langue),
     langue,
@@ -80,7 +82,7 @@ export const actions = {
       logErreur("fils.repondre", error, { tenantId, filId });
       return fail(500, {
         ok: false,
-        message: "Erreur inattendue pendant l’envoi.",
+        message: traductionsFils(langueRequete(event)).erreurEnvoi,
       });
     }
   },
@@ -122,7 +124,7 @@ export const actions = {
       logErreur("fils.basculer", error, { tenantId, filId });
       return fail(500, {
         ok: false,
-        message: "Erreur inattendue pendant le changement de statut.",
+        message: traductionsFils(langueRequete(event)).erreurChangementStatut,
       });
     }
   },

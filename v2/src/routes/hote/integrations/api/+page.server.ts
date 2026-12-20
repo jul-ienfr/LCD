@@ -16,23 +16,29 @@ import { exigerConfirmation } from "@/lib/server/confirmation";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsClesApi } from "@/lib/i18n-cles-api";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsClesApi(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const cles = await new DrizzleClesApiRepository().listerParTenant(tenantId);
+  const libelleScope = (scope: string) =>
+    (t.scopesLabels as Record<string, string>)[scope] ?? LIBELLES_SCOPE_API[scope as keyof typeof LIBELLES_SCOPE_API] ?? scope;
 
   return {
-    langue: langueRequete(event),
+    langue,
+    t,
     cles: cles.map((cle) => ({
       id: cle.id,
       nom: cle.nom,
       prefixe: cle.prefixe,
-      scopes: cle.scopes.map((scope) => LIBELLES_SCOPE_API[scope] ?? scope),
+      scopes: cle.scopes.map(libelleScope),
       creeLe: cle.creeLe.slice(0, 10),
       dernierUsageLe: cle.dernierUsageLe?.slice(0, 16).replace("T", " ") ?? null,
       expireLe: cle.expireLe?.slice(0, 10) ?? null,
@@ -41,7 +47,7 @@ export const load: PageServerLoad = async (event) => {
     })),
     scopes: SCOPES_API.map((scope) => ({
       id: scope,
-      libelle: LIBELLES_SCOPE_API[scope],
+      libelle: libelleScope(scope),
     })),
     ok: event.url.searchParams.get("ok"),
     erreur: event.url.searchParams.get("erreur"),
@@ -50,6 +56,8 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
   creer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsClesApi(langue);
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -95,7 +103,7 @@ export const actions = {
         return fail(400, { erreur: error.message });
       }
       logErreur("integrations.api.creer", error, { tenantId });
-      return fail(500, { erreur: "Création de la clé impossible." });
+      return fail(500, { erreur: t.erreurCreation });
     }
   },
 

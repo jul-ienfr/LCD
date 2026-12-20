@@ -28,6 +28,10 @@ import {
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { traductionsPrix } from "@/lib/i18n-prix";
 
 const STATUTS = ["proposee", "appliquee", "ignoree"] as const;
 
@@ -125,6 +129,10 @@ async function construireComparaisonRevPar(
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const tNav = traductionsNavigation(langue);
+  const t = traductionsPrix(langue);
+  const libellesStatuts = traductionsStatuts(langue);
   const session = requireRole(event, ["admin", "hote", "operateur"]);
   const tenantId = tenantIdDeSession(session);
   const aujourdHui = jourParis();
@@ -183,12 +191,13 @@ export const load: PageServerLoad = async (event) => {
       prixAppliqueCentimes: ligne.prixRecommandeCentimes,
     })),
   );
-  return {
+  return { tNav, t,
     aujourdHui,
     debut,
     fin,
     statut,
     statuts: STATUTS,
+    libellesStatuts,
     messageOk: event.url.searchParams.get("ok"),
     messageErreur: event.url.searchParams.get("erreur"),
     joursImportes: event.url.searchParams.get("jours"),

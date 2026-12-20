@@ -3,7 +3,7 @@
  *
  * Fournit les données brutes (réservations d'une période, mandats actifs par
  * logement) nécessaires aux calculs d'agrégats du domaine
- * (`calculerLigneReleve`, `calculerAggregats`, `calculerMixCanal`).
+ * (`calculerLigneReleve`, `calculerMixCanal`, `calculerIndicateurs`).
  *
  * Les calculs restent dans le domaine pur ; ce port ne fait que projeter les
  * données de la base. L'implémentation Drizzle vit dans
@@ -22,6 +22,18 @@ export interface ReservationPeriodeRapport {
   /** Statut de la réservation (`confirmee`, `annulee`, …). */
   statut: string;
   montantCentimes: number;
+  /** Nombre de voyageurs, pour la taille des groupes. */
+  voyageurs?: number;
+  /** Commission OTA connue pour cette réservation. */
+  commissionCanalCentimes?: number;
+  /** Frais de canal connus. */
+  fraisCanalCentimes?: number;
+  /** Date de création, pour le délai de réservation (lead time). */
+  createdAt?: Date | null;
+  /** Date de confirmation du départ, pour les départs en attente. */
+  departConfirmeLe?: Date | null;
+  /** Email du voyageur, pour les clients récurrents (jamais exposé). */
+  clientEmail?: string | null;
   /**
    * Source de la réservation (`direct`, `widget`, `promo:X`, `utm:…`,
    * `demande:X` ou `fournisseur:<code>`). Sert au mix canal.
@@ -37,6 +49,8 @@ export interface LogementAvecMandat {
   proprietaireNom: string;
   /** Email du propriétaire (null si absent) : destinataire des relevés. */
   proprietaireEmail: string | null;
+  /** Langue de l'e-mail propriétaire (préférence persistée, défaut fr). */
+  proprietaireLangue?: string;
   commissionBp: number;
   chargesMensuellesCentimes: number;
 }

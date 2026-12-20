@@ -35,13 +35,15 @@ function montantDemandeDepuisUrl(valeur: string | null): number | null {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsFactures(langue);
   const session = requireRole(event, ROLES);
   const tenantId = tenantIdDeSession(session);
   const facture = await new DrizzleFactureRepository().trouver(
     tenantId,
     event.params.id,
   );
-  if (!facture) error(404, "Facture introuvable");
+  if (!facture) error(404, t.factureIntrouvable);
 
   const [logement, tenant, paiements, reservation] = await Promise.all([
     new DrizzleLogementRepository().trouverParId(tenantId, facture.logementId),
@@ -78,7 +80,7 @@ export const load: PageServerLoad = async (event) => {
           ref: reservation.ref,
           debut: reservation.debut,
           fin: reservation.fin,
-          logement: logement?.nom ?? "Logement",
+          logement: logement?.nom ?? t.logement,
         }
       : null,
     paiements: paiements.map((paiement) => ({
@@ -94,7 +96,7 @@ export const load: PageServerLoad = async (event) => {
   });
 
   return {
-    t: traductionsFactures(langueRequete(event)),
+    t,
     facture: {
       id: facture.id,
       numero: facture.numero,

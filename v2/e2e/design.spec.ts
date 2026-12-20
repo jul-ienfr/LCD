@@ -43,7 +43,9 @@ async function publierIdentite(
 
   await page
     .getByPlaceholder("Ex. passage au thème Sable pour l’été")
-    .fill("E2E identité de marque");
+    // Motif unique : deux publications identiques à moins de 2 s seraient,
+    // à raison, vues comme un double envoi par le garde anti-doublon.
+    .fill(`E2E identité de marque ${Date.now()}`);
   await page.getByRole("button", { name: "Publier pour tout le site" }).click();
   await expect(page.getByRole("status")).toContainText("publiée pour tout le site");
   await page.waitForLoadState("networkidle");

@@ -13,6 +13,8 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 function nombre(centimes: number): string {
   return (centimes / 100).toFixed(2).replace(".", ",");
@@ -23,6 +25,8 @@ function champ(valeur: string): string {
 }
 
 export const GET: RequestHandler = async (event) => {
+  const langue = langueRequete(event);
+  const tApi = traductionsApiInterne(langue);
   const session = requireRole(event, ["proprietaire", "admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const { zoneId } = await resoudreFiltreZone(event.url, tenantId);
@@ -67,7 +71,7 @@ export const GET: RequestHandler = async (event) => {
   const premier = jours[0];
   const dernier = jours[jours.length - 1];
   if (!premier || !dernier) {
-    return new Response("Mois invalide", { status: 400 });
+    return new Response(tApi.moisInvalide, { status: 400 });
   }
 
   const reservations = (

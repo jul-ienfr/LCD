@@ -1,5 +1,5 @@
 /**
- * Adapter SFR — deux variantes de firmware, détectées ou forcées.
+ * Adapter SFR — trois variantes de firmware, détectées ou forcées.
  *
  * 1. **neufbox** (NB4/NB6 ADSL, une partie des NB6VAC) : API XML locale
  *    `http://<box>/api/1.0/` — `auth.getToken`, `auth.checkToken`, puis
@@ -14,32 +14,55 @@
  *    (`form_wlan_guest_encryption`, champ `wlan_guest_wpakey`).
  *    Protocole issu de Charles-HL/sfr-box-toolkit (lecture du HTML/JS servi
  *    par la box, aucun binaire désassemblé).
+ * 3. **fgw** (SFR Box 8 Fibre GR140IG, interface Angular « Fiber Gateway ») :
+ *    login Digest `HMAC-SHA256` sur nonce, puis API JSON
+ *    `fwmngt.cmd?request=wifi-settings` (lecture) et `PUT` du même chemin
+ *    (écriture), avec `guestNetwork` porté par le 2,4 GHz.
+ *    Protocole relevé sur la box réelle et recoupé avec le write-up public
+ *    Reykjavictor/sfr-box-8-fibre-gr140ig-writeup.
  *
- * `variante: "auto"` (défaut) essaie neufbox puis bascule sur NB6VAC.
- * Aucune des deux n'a d'expiration native : `expireLe` est suivi par LCD, et
+ * `variante: "auto"` (défaut) essaie neufbox, puis NB6VAC, puis FGW.
+ * Aucune variante n'a d'expiration native : `expireLe` est suivi par LCD, et
  * la révocation coupe le réseau invité.
  */
 import type {
   CleInvite,
   ConfigBoxWifi,
+  ReseauInvite,
   ReseauPrincipal,
   WifiInvitePort,
+  WifiInviteReadPort,
   WifiPrincipalPort,
 } from "@/application/ports/wifi-invite";
 import { ErreurMetier } from "@/domain/erreurs";
 import { genererCleInvite } from "@/domain/wifi-invite";
 
-export type VarianteSfr = "auto" | "neufbox" | "nb6vac";
+export type VarianteSfr = "auto" | "neufbox" | "nb6vac" | "fgw";
 
 export interface ConfigSfr extends ConfigBoxWifi {
   /** Base API neufbox ; par défaut `{baseUrl}/api/1.0`. */
   apiBase?: string;
   /** Force la variante ; `auto` détecte (défaut). */
   variante?: VarianteSfr;
+  /**
+   * Autorise le changement du réseau principal sur FGW. Désactivé par défaut :
+   * si l'uplink de la box est Wi-Fi, ce changement peut couper tout Internet,
+   * y compris le RJ45 derrière le routeur. À n'activer qu'en connaissance de
+   * cause, avec un plan de retour.
+   */
+  autoriserReseauPrincipal?: boolean;
   fetchImpl?: typeof fetch;
   /** Horloge injectable (tests). */
   maintenant?: () => Date;
 }
+
+/**
+ * Blocage local après un échec de connexion FGW : la box bloque elle-même
+ * pendant 10 minutes après quelques essais. Réessayer depuis LCD ne ferait
+ * qu'aggraver le verrouillage ; on attend donc sans rejouer le mot de passe.
+ */
+const echecsFgw = new Map<string, number>();
+const BLOCAGE_ECHEC_FGW_MS = 10 * 60_000;
 
 async function sha256Hex(valeur: string): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -179,7 +202,7 @@ function attributBool(balise: string, nom: string): boolean {
 
 export function creerWifiSfr(
   config: ConfigSfr,
-): WifiInvitePort & WifiPrincipalPort {
+): WifiInvitePort & WifiPrincipalPort & WifiInviteReadPort {
   const fetchImpl = config.fetchImpl ?? fetch;
   const racine = config.baseUrl.replace(/\/+$/u, "");
   const apiBase = (
@@ -188,7 +211,7 @@ export function creerWifiSfr(
   const utilisateur = config.adminUser?.trim() || "admin";
   const motDePasse = config.adminPassword?.trim() ?? "";
 
-  let varianteActive: "neufbox" | "nb6vac" | null =
+  let varianteActive: "neufbox" | "nb6vac" | "fgw" | null =
     config.variante && config.variante !== "auto" ? config.variante : null;
 
   // --- Variante neufbox (XML) -------------------------------------------
@@ -411,9 +434,358 @@ export function creerWifiSfr(
     await sessionWeb();
   }
 
+  // --- Variante FGW (Box 8 Fibre, API JSON) ------------------------------
+  //
+  // Login : `GET ss-json/fgw.nonce.json` → nonce, puis
+  // `GET index.html` avec `Authorization: Digest <sha256(hmac_usr + hmac_pass)>`
+  // où chaque HMAC-SHA256 est calculé sur le nonce à partir du SHA-256 hex du
+  // champ. La réponse pose le cookie de session et rend `X-XSRF-TOKEN`, exigé
+  // en en-tête de toute écriture.
+  let xsrfFgw: string | null = null;
+  let sessionFgw = false;
+
+  function memoriserCookieFgw(reponse: Response): void {
+    const brut =
+      typeof reponse.headers.getSetCookie === "function"
+        ? reponse.headers.getSetCookie()
+        : [reponse.headers.get("set-cookie") ?? ""].filter(Boolean);
+    for (const ligne of brut) {
+      const [paire] = ligne.split(";");
+      const index = paire?.indexOf("=") ?? -1;
+      if (paire && index > 0) {
+        cookies.set(paire.slice(0, index).trim(), paire.slice(index + 1).trim());
+      }
+    }
+  }
+
+  async function requeteFgw(
+    chemin: string,
+    init: RequestInit = {},
+  ): Promise<Response> {
+    const entetes: Record<string, string> = {
+      accept: "application/json, text/plain, */*",
+      ...(init.headers as Record<string, string> | undefined),
+    };
+    if (cookies.size > 0) entetes.cookie = enteteCookie();
+    if (xsrfFgw) entetes["x-xsrf-token"] = xsrfFgw;
+    const reponse = await fetchImpl(`${racine}/${chemin}`, {
+      ...init,
+      headers: entetes,
+      signal: AbortSignal.timeout(10_000),
+    });
+    memoriserCookieFgw(reponse);
+    return reponse;
+  }
+
+  async function lireJsonFgw(
+    chemin: string,
+    init: RequestInit = {},
+  ): Promise<unknown> {
+    const reponse = await requeteFgw(chemin, init);
+    const texte = await reponse.text();
+    if (reponse.status === 401 || reponse.status === 403) {
+      sessionFgw = false;
+      xsrfFgw = null;
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        "La box SFR (FGW) a refusé la session.",
+      );
+    }
+    if (!reponse.ok) {
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        `SFR FGW ${chemin} (${reponse.status}).`,
+      );
+    }
+    // Une page de login HTML signale une session expirée, pas du JSON.
+    if (/^\s*</u.test(texte)) {
+      sessionFgw = false;
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        "La box SFR (FGW) a rendu la page de connexion au lieu des données.",
+      );
+    }
+    try {
+      return JSON.parse(texte) as unknown;
+    } catch {
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        "Réponse SFR (FGW) illisible.",
+      );
+    }
+  }
+
+  async function sessionFgwPrete(): Promise<void> {
+    if (sessionFgw) return;
+    if (!motDePasse) {
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        "Mot de passe d’administration SFR absent.",
+      );
+    }
+    const cleBlocage = `${racine}|${utilisateur}`;
+    const bloqueJusqua = echecsFgw.get(cleBlocage);
+    if (bloqueJusqua && Date.now() < bloqueJusqua) {
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        "Connexion FGW temporairement bloquée après un échec : la box limite les tentatives. Vérifiez le mot de passe, puis attendez ou redémarrez l’agent.",
+      );
+    }
+
+    const nonceJson = (await lireJsonFgw("ss-json/fgw.nonce.json")) as {
+      nonce?: unknown;
+    } | null;
+    const nonce = typeof nonceJson?.nonce === "string" ? nonceJson.nonce : "";
+    if (!nonce) {
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        "La box SFR (FGW) n’a pas rendu de nonce de connexion.",
+      );
+    }
+    const hmacUsr = await hmacSha256Hex(nonce, await sha256Hex(utilisateur));
+    const hmacPass = await hmacSha256Hex(nonce, await sha256Hex(motDePasse));
+    const digest = await sha256Hex(hmacUsr + hmacPass);
+    const reponse = await requeteFgw("index.html", {
+      headers: { authorization: `Digest ${digest}` },
+    });
+    memoriserCookieFgw(reponse);
+    const texte = await reponse.text();
+    const jeton = reponse.headers.get("x-xsrf-token");
+    if (!reponse.ok || !jeton || /cpe-login/u.test(texte)) {
+      echecsFgw.set(cleBlocage, Date.now() + BLOCAGE_ECHEC_FGW_MS);
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        "La box SFR (FGW) a refusé les identifiants d’administration.",
+      );
+    }
+    echecsFgw.delete(cleBlocage);
+    xsrfFgw = jeton;
+    sessionFgw = true;
+  }
+
+  type ReseauFgw = {
+    ssid?: unknown;
+    password?: unknown;
+    enable?: unknown;
+    netAuth?: unknown;
+    encrypt?: unknown;
+  };
+
+  async function lireWifiFgw(): Promise<Record<string, unknown>> {
+    await sessionFgwPrete();
+    const data = (await lireJsonFgw(
+      "fwmngt.cmd?request=wifi-settings",
+    )) as Record<string, unknown> | null;
+    if (!data || typeof data !== "object") {
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        "Réglages Wi-Fi SFR (FGW) illisibles.",
+      );
+    }
+    return data;
+  }
+
+  function reseauFgw(
+    data: Record<string, unknown>,
+    genre: "privateNetwork" | "guestNetwork",
+  ): ReseauFgw | null {
+    const bande = data["2_4ghz"];
+    if (typeof bande !== "object" || bande === null) return null;
+    const reseau = (bande as Record<string, unknown>)[genre];
+    return typeof reseau === "object" && reseau !== null
+      ? (reseau as ReseauFgw)
+      : null;
+  }
+
+  function texteFgw(valeur: unknown): string | null {
+    return typeof valeur === "string" && valeur.trim()
+      ? valeur.trim()
+      : null;
+  }
+
+  /**
+   * Écrit un `PUT wifi-settings`. Le corps est construit à partir de la
+   * lecture courante et ne modifie QUE le réseau nommé : les autres réglages
+   * (bandes, WPS, SSID principal) sont renvoyés tels quels, sinon la box
+   * appliquerait des valeurs par défaut. Le mot de passe du réseau non touché
+   * n'est jamais envoyé s'il n'est pas lisible : la box le conserve alors.
+   */
+  async function ecrireWifiFgw(input: {
+    guest?: { enable: boolean; ssid?: string; password?: string };
+    principal?: { ssid: string; password?: string };
+  }): Promise<void> {
+    await sessionFgwPrete();
+    const courant = await lireWifiFgw();
+    const corps: Record<string, unknown> = { ...courant };
+    const bande = { ...(courant["2_4ghz"] as Record<string, unknown> | undefined) };
+    const guestCourant = reseauFgw(courant, "guestNetwork") ?? {};
+    const principalCourant = reseauFgw(courant, "privateNetwork") ?? {};
+
+    if (input.guest) {
+      bande.guestNetwork = {
+        ...guestCourant,
+        enable: input.guest.enable,
+        ...(input.guest.ssid !== undefined ? { ssid: input.guest.ssid } : {}),
+        ...(input.guest.password !== undefined
+          ? { password: input.guest.password }
+          : {}),
+        // WPA2-PSK / AES : valeurs de l'interface (common.netAuth / common.encrypt).
+        ...(input.guest.password !== undefined
+          ? { netAuth: 7, encrypt: 0, broadcastSSID: true }
+          : {}),
+      };
+    }
+
+    if (input.principal) {
+      if (!config.autoriserReseauPrincipal) {
+        throw new ErreurMetier(
+          "WIFI_BOX_INDISPONIBLE",
+          "Changement du réseau principal désactivé sur ce modèle (risque de coupure Internet).",
+        );
+      }
+      bande.privateNetwork = {
+        ...principalCourant,
+        ssid: input.principal.ssid,
+        ...(input.principal.password !== undefined
+          ? { password: input.principal.password }
+          : {}),
+        netAuth: 7,
+        encrypt: 0,
+        broadcastSSID: true,
+      };
+    }
+
+    corps["2_4ghz"] = bande;
+    const reponse = await requeteFgw("fwmngt.cmd?request=wifi-settings", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(corps),
+    });
+    if (!reponse.ok) {
+      const texte = await reponse.text();
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        `La box SFR (FGW) a refusé l’écriture Wi-Fi (${reponse.status}) : ${texte.slice(0, 160)}`,
+      );
+    }
+  }
+
+  async function creerCleFgw(input: { dureeHeures: number }): Promise<CleInvite> {
+    const ssid = config.ssidInvite?.trim() || "SFR_GUEST";
+    const cle = genererCleInvite();
+    await ecrireWifiFgw({
+      guest: { enable: true, ssid, password: cle },
+    });
+    const maintenant = config.maintenant?.() ?? new Date();
+    return {
+      // La clé est dans l'identifiant : au moment de révoquer l'ANCIENNE clé,
+      // l'adapter peut vérifier que la box porte bien encore celle-ci. Sinon
+      // (rotation déjà appliquée), il ne coupe pas le réseau invité — cela
+      // couperait la nouvelle clé que le voyageur vient de recevoir.
+      externalId: `fgw:${cle}`,
+      cle,
+      ssid,
+      expireLe: new Date(
+        maintenant.getTime() + input.dureeHeures * 3_600_000,
+      ).toISOString(),
+    };
+  }
+
+  async function revoquerFgw(externalId: string): Promise<void> {
+    const prefixe = "fgw:";
+    if (!externalId.startsWith(prefixe)) return;
+    const ancienne = externalId.slice(prefixe.length);
+    if (!ancienne) return;
+    const data = await lireWifiFgw();
+    const courante = texteFgw(
+      reseauFgw(data, "guestNetwork")?.password,
+    );
+    if (courante !== ancienne) return;
+    await ecrireWifiFgw({ guest: { enable: false } });
+  }
+
+  async function lirePrincipalFgw(): Promise<ReseauPrincipal | null> {
+    const data = await lireWifiFgw();
+    const principal = reseauFgw(data, "privateNetwork");
+    const ssid = texteFgw(principal?.ssid);
+    if (!ssid) return null;
+    return { ssid, cle: texteFgw(principal?.password) };
+  }
+
+  async function lireInviteFgw(): Promise<ReseauInvite | null> {
+    const data = await lireWifiFgw();
+    const guest = reseauFgw(data, "guestNetwork");
+    if (!guest) return null;
+    return {
+      actif: Boolean(guest.enable),
+      ssid: texteFgw(guest.ssid),
+      cleDefinie: Boolean(texteFgw(guest.password)),
+    };
+  }
+
+  async function changerPrincipalFgw(input: {
+    ssid: string;
+    cle: string;
+  }): Promise<ReseauPrincipal> {
+    if (!config.autoriserReseauPrincipal) {
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        "Changement du réseau principal désactivé sur ce modèle (risque de coupure Internet).",
+      );
+    }
+    await ecrireWifiFgw({
+      principal: { ssid: input.ssid, password: input.cle },
+    });
+    return input;
+  }
+
+  async function fgwDisponible(): Promise<boolean> {
+    // Sonde sans identifiant : la page de nonce n'existe que sur FGW.
+    try {
+      const reponse = await fetchImpl(`${racine}/ss-json/fgw.nonce.json`, {
+        signal: AbortSignal.timeout(3_000),
+      });
+      if (!reponse.ok) return false;
+      const corps = (await reponse.json()) as { nonce?: unknown } | null;
+      return typeof corps?.nonce === "string" && corps.nonce.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
   // --- Détection de variante --------------------------------------------
-  async function garantirVariante(): Promise<"neufbox" | "nb6vac"> {
+  async function garantirVariante(): Promise<"neufbox" | "nb6vac" | "fgw"> {
     if (varianteActive) return varianteActive;
+    // Sans mot de passe, aucune variante ne peut aboutir : on ne sonde même
+    // pas, pour ne pas ajouter de requêtes inutiles (ni de tentative comptée).
+    if (!motDePasse) {
+      throw new ErreurMetier(
+        "WIFI_BOX_INDISPONIBLE",
+        "Mot de passe d’administration SFR absent.",
+      );
+    }
+
+    // FGW d'abord : sa sonde (`ss-json/fgw.nonce.json`) est publique et ne
+    // consomme aucune tentative de connexion. Les deux autres variantes
+    // tentent chacune un mot de passe, et la box bloque au bout de quelques
+    // essais : c'est exactement ce qu'il ne faut pas provoquer sur une box en
+    // production.
+    if (await fgwDisponible()) {
+      try {
+        await sessionFgwPrete();
+        varianteActive = "fgw";
+        return varianteActive;
+      } catch {
+        // Le nonce répond mais le login échoue : identifiants probablement
+        // faux. On ne tente pas les autres variantes, qui échoueraient de la
+        // même façon en comptant, elles, une tentative de plus.
+        throw new ErreurMetier(
+          "WIFI_BOX_INDISPONIBLE",
+          "Box SFR (FGW) détectée, mais connexion refusée : vérifiez le mot de passe d’administration.",
+        );
+      }
+    }
+
     try {
       await sessionNeufbox();
       varianteActive = "neufbox";
@@ -428,7 +800,7 @@ export function creerWifiSfr(
           ? erreur
           : new ErreurMetier(
               "WIFI_BOX_INDISPONIBLE",
-              "Aucune interface SFR (neufbox ou NB6VAC) n’a répondu.",
+              "Aucune interface SFR (neufbox, NB6VAC ou FGW) n’a répondu.",
             );
       }
     }
@@ -575,7 +947,14 @@ export function creerWifiSfr(
 
     async estDisponible() {
       try {
-        await garantirVariante();
+        const variante = await garantirVariante();
+        // Variante forcée : `garantirVariante` ne teste pas la connexion.
+        // On vérifie donc le login FGW et la lecture des réglages ici pour ne
+        // pas annoncer disponible une box dont le mot de passe est faux.
+        if (variante === "fgw") {
+          await sessionFgwPrete();
+          await lireWifiFgw();
+        }
         return true;
       } catch {
         return false;
@@ -584,13 +963,18 @@ export function creerWifiSfr(
 
     async creerCle(input) {
       const variante = await garantirVariante();
+      if (variante === "fgw") return creerCleFgw(input);
       return variante === "neufbox"
         ? creerCleNeufbox(input)
         : creerCleWeb(input);
     },
 
-    async revoquerCle() {
+    async revoquerCle(input) {
       const variante = await garantirVariante();
+      if (variante === "fgw") {
+        await revoquerFgw(input.externalId);
+        return;
+      }
       if (variante === "neufbox") {
         const courant = await sessionNeufbox();
         await appelerXml("guest.disable", { token: courant }, true);
@@ -607,6 +991,7 @@ export function creerWifiSfr(
 
     async lireReseauPrincipal(): Promise<ReseauPrincipal | null> {
       const variante = await garantirVariante();
+      if (variante === "fgw") return lirePrincipalFgw();
       if (variante === "nb6vac") return lirePrincipalWeb();
       try {
         return await lireWlanXml("wlan");
@@ -615,11 +1000,18 @@ export function creerWifiSfr(
       }
     },
 
+    /** Diagnostic en lecture seule : ne modifie jamais le réseau invité. */
+    async lireReseauInvite(): Promise<ReseauInvite | null> {
+      const variante = await garantirVariante();
+      return variante === "fgw" ? lireInviteFgw() : null;
+    },
+
     async changerReseauPrincipal(input: {
       ssid: string;
       cle: string;
     }): Promise<ReseauPrincipal> {
       const variante = await garantirVariante();
+      if (variante === "fgw") return changerPrincipalFgw(input);
       if (variante === "nb6vac") {
         await changerPrincipalWeb(input);
         return input;

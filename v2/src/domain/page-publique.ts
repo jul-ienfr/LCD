@@ -5,6 +5,9 @@ export const TYPES_PAGE_SITE = [
   "accueil",
   "logement",
   "region",
+  "blog",
+  "faq",
+  "ville",
   "contact",
 ] as const;
 export type TypePageSite = (typeof TYPES_PAGE_SITE)[number];
@@ -16,19 +19,21 @@ export const TYPES_BLOC_SITE = [
   "equipements",
   "carte",
   "avis",
+  "faq",
   "cta",
 ] as const;
 export type TypeBlocSite = (typeof TYPES_BLOC_SITE)[number];
 
-export const LANGUES_PUBLIQUES = [
-  "fr",
-  "en",
-  "es",
-  "it",
-  "de",
-  "nl",
-] as const;
-export type LanguePublique = (typeof LANGUES_PUBLIQUES)[number];
+import { LOCALES, type CodeLocale } from "./langue";
+
+/**
+ * Langues servies aux surfaces publiques : toutes les locales du registre
+ * (spec 010). L'ordre du registre est l'ordre d'affichage du sélecteur.
+ */
+export const LANGUES_PUBLIQUES: readonly CodeLocale[] = LOCALES.filter(
+  (locale) => locale.publie,
+).map((locale) => locale.code);
+export type LanguePublique = CodeLocale;
 
 export const SLUGS_RESERVES = [
   "api",

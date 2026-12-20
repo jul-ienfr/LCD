@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  calculerAggregats,
   calculerLigneReleve,
   calculerMixCanal,
   periodeReleveValide,
@@ -19,33 +18,6 @@ describe("période de relevé — bords", () => {
   });
 });
 
-describe("agrégats — bords", () => {
-  it("borne le taux d'occupation à 1 et calcule ADR/RevPAR avec des réservations", () => {
-    const agregats = calculerAggregats({
-      logements: 1,
-      moisDebut: "2026-03",
-      moisFin: "2026-03",
-      reservations: [{ nuits: 62, montantCentimes: 620_000 }],
-    });
-    expect(agregats.nuitsDisponibles).toBe(31);
-    expect(agregats.tauxOccupation).toBe(1);
-    expect(agregats.adrCentimes).toBe(10_000);
-    expect(agregats.revparCentimes).toBe(20_000);
-  });
-
-  it("retourne 0 sans logement ni réservation", () => {
-    const agregats = calculerAggregats({
-      logements: 0,
-      moisDebut: "2026-03",
-      moisFin: "2026-03",
-      reservations: [],
-    });
-    expect(agregats.tauxOccupation).toBe(0);
-    expect(agregats.adrCentimes).toBe(0);
-    expect(agregats.revparCentimes).toBe(0);
-  });
-});
-
 describe("mix canal — bords", () => {
   it("retourne des parts nulles quand tout le CA est nul", () => {
     const mix = calculerMixCanal([
@@ -53,7 +25,15 @@ describe("mix canal — bords", () => {
       { canal: "airbnb", montantCentimes: -100 },
     ]);
     expect(mix).toEqual([
-      { canal: "airbnb", reservations: 2, caCentimes: 0, partCa: 0 },
+      {
+        canal: "airbnb",
+        reservations: 2,
+        caCentimes: 0,
+        commissionCentimes: 0,
+        fraisCentimes: 0,
+        netCentimes: 0,
+        partCa: 0,
+      },
     ]);
   });
 

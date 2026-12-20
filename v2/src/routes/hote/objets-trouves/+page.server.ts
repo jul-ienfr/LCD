@@ -23,6 +23,7 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsRelation } from "@/lib/i18n-relation";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "");
@@ -54,6 +55,9 @@ async function journaliser(
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsRelation(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const logements = filtrerParPerimetre(
@@ -64,10 +68,9 @@ export const load: PageServerLoad = async (event) => {
     logements.find(
       (entree) => entree.id === event.url.searchParams.get("logement"),
     ) ?? logements[0];
-  const langue = langueRequete(event);
 
   if (!logement) {
-    return {
+    return { t,
       langue,
       vide: true,
       logements: [],
@@ -86,7 +89,7 @@ export const load: PageServerLoad = async (event) => {
     logement.id,
   );
 
-  return {
+  return { t,
     langue,
     vide: false,
     logements: logements.map((entree) => ({

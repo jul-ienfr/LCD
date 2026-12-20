@@ -15,6 +15,7 @@ import type { BlocageRepository } from "@/application/ports/blocage-repository";
 import type { LogementRepository } from "@/application/ports/logement-repository";
 import type { RestrictionSejourRepository } from "@/application/ports/restriction-sejour-repository";
 import { RestrictionSejourRepositoryMemoire } from "../helpers/restriction-sejour-repository-memoire";
+import { TarificationRepositoryMemoire } from "../helpers/tarification-repository-memoire";
 
 const TARIFS = [
   { date: "2026-12-01", prixCentimes: 10_000 },
@@ -72,6 +73,10 @@ describe("devis direct", () => {
     // Nuit 1 : 3 personnes en supplément. Nuit 2 : 1 personne (4 incluses).
     expect(cinq.supplementPersonnesCentimes).toBe(3 * 2_500 + 1 * 2_500);
     expect(cinq.totalCentimes).toBe(40_000 + 10_000);
+    expect(cinq.lignes[0]?.supplementPersonnesCentimes).toBe(3 * 2_500);
+    expect(cinq.lignes[0]?.personnesIncluses).toBe(2);
+    expect(cinq.lignes[1]?.supplementPersonnesCentimes).toBe(1 * 2_500);
+    expect(cinq.lignes[1]?.personnesIncluses).toBe(4);
   });
 
   it("ignore le supplément sans prix par personne et borne les voyageurs", () => {
@@ -309,6 +314,12 @@ class LogementsBuffer extends LogementsMemoire {
   }
 }
 
+class LogementsCapacite extends LogementsMemoire {
+  override async trouverParId(_tenantId: string, id: string) {
+    return id === "l1" ? { ...logement(), capaciteMax: 4 } : null;
+  }
+}
+
 function creerCas(
   logements = new LogementsMemoire(),
   restrictions: RestrictionSejourRepository =
@@ -342,6 +353,29 @@ describe("demande de réservation directe", () => {
     expect(reservation.clientEmail).toBe("camille@example.test");
     expect(reservation.montantCentimes).toBe(devis.totalCentimes);
     expect(devis.totalCentimes).toBe(34_000);
+  });
+
+  it("applique une saison au prix des nuits", async () => {
+    const regles = new TarificationRepositoryMemoire();
+    await regles.creerSaison({
+      tenantId: "t1",
+      logementId: "l1",
+      nom: "Haute saison",
+      debut: "2026-11-01",
+      fin: "2026-12-31",
+      prixNuitCentimes: 20_000,
+      priorite: 10,
+    });
+    const cas = new DemanderReservationDirecte(
+      new TarifsMemoire(),
+      new ReservationsMemoire(),
+      new BlocagesMemoire(),
+      new LogementsMemoire(),
+      new RestrictionSejourRepositoryMemoire(),
+      regles,
+    );
+    const { devis } = await cas.executer(base);
+    expect(devis.totalCentimes).toBe(60_000);
   });
 
   it("refuse un email invalide, un nom court et un logement inconnu", async () => {
@@ -393,6 +427,16 @@ describe("demande de réservation directe", () => {
         debut: "2026-12-05",
         fin: "2026-12-07",
       }),
+    ).resolves.toBeDefined();
+  });
+
+  it("refuse plus de voyageurs que la capacité du logement", async () => {
+    const cas = creerCas(new LogementsCapacite());
+    await expect(
+      cas.executer({ ...base, ref: "DIR-CAPACITE-KO", voyageurs: 5 }),
+    ).rejects.toMatchObject({ code: "VOYAGEURS_INVALIDE" });
+    await expect(
+      cas.executer({ ...base, ref: "DIR-CAPACITE-OK", voyageurs: 4 }),
     ).resolves.toBeDefined();
   });
 
@@ -463,5 +507,167 @@ describe("demande de réservation directe", () => {
     await expect(
       cas.executer({ ...base, ref: "DIR-AUTRE123456" }),
     ).rejects.toBeInstanceOf(ErreurMetier);
+  });
+
+  it("rend les tarifs tels quels quand le dépôt de règles est vide", async () => {
+    const cas = new DemanderReservationDirecte(
+      new TarifsMemoire(),
+      new ReservationsMemoire(),
+      new BlocagesMemoire(),
+      new LogementsMemoire(),
+      new RestrictionSejourRepositoryMemoire(),
+      new TarificationRepositoryMemoire(),
+    );
+    const devis = await cas.preparer(base);
+    expect(devis.totalCentimes).toBe(34_000);
+  });
+
+  it("applique un gap night entre deux séjours voisins", async () => {
+    const reservations = new ReservationsMemoire();
+    const voisine = (
+      id: string,
+      debut: string,
+      fin: string,
+    ): Reservation => ({
+      id,
+      tenantId: "t1",
+      logementId: "l1",
+      ref: id,
+      clientNom: "Voisin",
+      clientEmail: null,
+      voyageurs: 1,
+      debut,
+      fin,
+      statut: "confirmee",
+      montantCentimes: 10_000,
+      source: "direct",
+      fluxIcsId: null,
+      departConfirmeLe: null,
+      departNote: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    reservations.items.push(
+      voisine("voisin-1", "2026-11-30", "2026-12-02"),
+      voisine("voisin-2", "2026-12-03", "2026-12-05"),
+    );
+    const regles = new TarificationRepositoryMemoire();
+    await regles.creerRegleGap({
+      tenantId: "t1",
+      logementId: "l1",
+      nuitsMax: 1,
+      remiseBp: 5_000,
+    });
+    const cas = new DemanderReservationDirecte(
+      new TarifsMemoire(),
+      reservations,
+      new BlocagesMemoire(),
+      new LogementsMemoire(),
+      new RestrictionSejourRepositoryMemoire(),
+      regles,
+    );
+
+    const devis = await cas.preparer(base);
+    // 12-02 est le seul trou : 12 000 → 6 000.
+    expect(devis.totalCentimes).toBe(28_000);
+  });
+
+  it("applique la remise long séjour et le plancher", async () => {
+    const regles = new TarificationRepositoryMemoire();
+    await regles.creerRemiseSejour({
+      tenantId: "t1",
+      logementId: "l1",
+      nuitsMin: 3,
+      remiseBp: 1_000,
+    });
+    await regles.definirPlancher("t1", "l1", 11_000);
+    const cas = new DemanderReservationDirecte(
+      new TarifsMemoire(),
+      new ReservationsMemoire(),
+      new BlocagesMemoire(),
+      new LogementsMemoire(),
+      new RestrictionSejourRepositoryMemoire(),
+      regles,
+    );
+
+    const devis = await cas.preparer(base);
+    // 10 000 → 9 000 mais plancher 11 000 ; 12 000 → 10 800 → plancher 11 000.
+    expect(devis.totalCentimes).toBe(33_000);
+  });
+
+  it("accorde le message de capacité au singulier", async () => {
+    const logements = Object.assign(new LogementsMemoire(), {
+      trouverParId: async () => ({ ...logement(), capaciteMax: 1 }),
+    });
+    const cas = new DemanderReservationDirecte(
+      new TarifsMemoire(),
+      new ReservationsMemoire(),
+      new BlocagesMemoire(),
+      logements,
+      new RestrictionSejourRepositoryMemoire(),
+    );
+    await expect(
+      cas.preparer({ ...base, voyageurs: 2 }),
+    ).rejects.toThrow(/1 voyageur\b/);
+  });
+
+  it("applique une remise sans plancher", async () => {
+    const regles = new TarificationRepositoryMemoire();
+    await regles.creerRemiseSejour({
+      tenantId: "t1",
+      logementId: "l1",
+      nuitsMin: 3,
+      remiseBp: 1_000,
+    });
+    const cas = new DemanderReservationDirecte(
+      new TarifsMemoire(),
+      new ReservationsMemoire(),
+      new BlocagesMemoire(),
+      new LogementsMemoire(),
+      new RestrictionSejourRepositoryMemoire(),
+      regles,
+    );
+    const devis = await cas.preparer(base);
+    expect(devis.totalCentimes).toBe(30_600);
+  });
+
+  it("compte les blocages dans les occupations de gap", async () => {
+    const blocage = (id: string, logementId: string, debut: string, fin: string) => ({
+      id,
+      tenantId: "t1",
+      logementId,
+      ref: id,
+      debut,
+      fin,
+      source: "manuel",
+      motif: null,
+      fluxIcsId: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const blocages = Object.assign(new BlocagesMemoire(), {
+      listerParMois: async () => [
+        blocage("b1", "l1", "2026-11-30", "2026-12-02"),
+        blocage("b2", "l1", "2026-12-03", "2026-12-05"),
+        blocage("b3", "l2", "2026-12-01", "2026-12-02"),
+      ],
+    });
+    const regles = new TarificationRepositoryMemoire();
+    await regles.creerRegleGap({
+      tenantId: "t1",
+      logementId: "l1",
+      nuitsMax: 1,
+      remiseBp: 5_000,
+    });
+    const cas = new DemanderReservationDirecte(
+      new TarifsMemoire(),
+      new ReservationsMemoire(),
+      blocages,
+      new LogementsMemoire(),
+      new RestrictionSejourRepositoryMemoire(),
+      regles,
+    );
+    const devis = await cas.preparer(base);
+    expect(devis.totalCentimes).toBe(28_000);
   });
 });

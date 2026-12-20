@@ -14,14 +14,20 @@ import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/r
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
 import { verifierTokenCalendrier } from "@/lib/calendrier-token";
 import { moduleFermePour } from "@/lib/server/modules-tenant";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsPlanning } from "@/lib/i18n-planning";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = async ({ params, url, request }) => {
+export const GET: RequestHandler = async (event) => {
+  const { params, url, request } = event;
+  const langue = langueRequete(event);
+  const t = traductionsPlanning(langue);
   const logementId = params.logementId;
   const token = url.searchParams.get("t") ?? "";
   const payload = verifierTokenCalendrier(token);
   if (!payload || payload.logementId !== logementId) {
-    return new Response("Lien calendrier invalide ou expiré.", {
+    return new Response(t.calLienInvalide, {
       status: 401,
       headers: { "Cache-Control": "no-store" },
     });
@@ -32,7 +38,7 @@ export const GET: RequestHandler = async ({ params, url, request }) => {
   // plateformes cessent de tirer un calendrier d'un espace qui ne distribue
   // plus. Un lien rétabli repart au premier chargement suivant.
   if (await moduleFermePour(payload.tenantId, "distribution")) {
-    return new Response("Flux calendrier désactivé pour cet espace.", {
+    return new Response(t.calFluxDesactive, {
       status: 404,
       headers: { "Cache-Control": "no-store" },
     });
@@ -43,7 +49,7 @@ export const GET: RequestHandler = async ({ params, url, request }) => {
     logementId,
   );
   if (!logement) {
-    return new Response("Logement introuvable.", {
+    return new Response(t.calLogementIntrouvable, {
       status: 404,
       headers: { "Cache-Control": "no-store" },
     });
@@ -64,7 +70,7 @@ export const GET: RequestHandler = async ({ params, url, request }) => {
       !canal.actif ||
       !canal.exportActif
     ) {
-      return new Response("Canal introuvable ou désactivé.", {
+      return new Response(t.calCanalIntrouvable, {
         status: 404,
         headers: { "Cache-Control": "no-store" },
       });
@@ -122,10 +128,10 @@ export const GET: RequestHandler = async ({ params, url, request }) => {
             uid: `suspension-${logementId}@lcd-parc`,
             debut: debutSuspension,
             fin: ajouterJours(debutSuspension, 730),
-            titre: "Ventes suspendues",
+            titre: t.calVentesSuspendues,
             description: tenant.ventesSuspenduesMotif
-              ? `Motif : ${tenant.ventesSuspenduesMotif}`
-              : "Arrêt commercial global",
+              ? tf(t.calMotif, { motif: tenant.ventesSuspenduesMotif }, langue)
+              : t.calArretCommercialGlobal,
             statut: "TENTATIVE" as const,
           },
         ]
@@ -134,18 +140,20 @@ export const GET: RequestHandler = async ({ params, url, request }) => {
       uid: `resa-${reservation.id}@lcd-parc`,
       debut: reservation.debut,
       fin: reservation.fin,
-      titre: `Réservation ${reservation.ref}`,
-      description: reservation.source ? `Source : ${reservation.source}` : null,
+      titre: tf(t.calReservation, { ref: reservation.ref }, langue),
+      description: reservation.source
+        ? tf(t.calSource, { source: reservation.source }, langue)
+        : null,
       statut: "CONFIRMED" as const,
     })),
     ...blocagesLogement.map((blocage) => ({
       uid: `blocage-${blocage.id}@lcd-parc`,
       debut: blocage.debut,
       fin: blocage.fin,
-      titre: "Indisponible",
+      titre: t.calIndisponible,
       description: blocage.motif
-        ? `Motif : ${blocage.motif}`
-        : `Réf. ${blocage.ref}`,
+        ? tf(t.calMotif, { motif: blocage.motif }, langue)
+        : tf(t.calRef, { ref: blocage.ref }, langue),
       statut: "TENTATIVE" as const,
     })),
   ].sort((a, b) => a.debut.localeCompare(b.debut));
@@ -195,7 +203,7 @@ export const GET: RequestHandler = async ({ params, url, request }) => {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": `inline; filename="${nomFichier}"`,
-      "Content-Language": "fr",
+      "Content-Language": langue,
       "Cache-Control": "private, max-age=60, must-revalidate",
       ETag: etag,
       ...(derniereModification

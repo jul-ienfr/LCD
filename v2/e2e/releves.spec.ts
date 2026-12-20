@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { afficherLogement } from "./aide-planning";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@lcd.test";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe-2026!";
@@ -33,8 +34,7 @@ test("relevés : génération cron, consultation portail, téléchargement PDF",
 
   // Créer une réservation en novembre 2026
   await page.goto("/hote/planning?mois=2026-11", { waitUntil: "domcontentloaded" });
-  await page.selectOption('select[name="logement"]', { label: nom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, nom);
   await page.fill('input[name="ref"]', refResa);
   await page.fill('input[name="clientNom"]', "Client Relevé");
   await page.fill('input[name="debut"]', "2026-11-10");

@@ -77,6 +77,19 @@ describe("profil iPhone", () => {
     expect(profil).toContain("LCD Parc &amp; Co");
   });
 
+  it("reprend le nom affiché quand l'organisation est absente", () => {
+    const sansOrganisation = profilWifiMobileconfig({
+      ssid: "LCD",
+      password: "secret",
+      identifiant: "fr.lcd.wifi.log-1",
+      uuid: "11111111-2222-3333-4444-555555555555",
+      nomAffiche: "Villa Test",
+    });
+    expect(sansOrganisation).toContain(
+      "<key>PayloadOrganization</key><string>Villa Test</string>",
+    );
+  });
+
   it("porte l'identifiant et l'UUID fournis", () => {
     expect(profil).toContain("<string>fr.lcd.wifi.log-1</string>");
     expect(profil).toContain(

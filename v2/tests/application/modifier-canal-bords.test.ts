@@ -73,6 +73,19 @@ describe("ModifierCanal — refus", () => {
     ).rejects.toThrow("notes");
   });
 
+  it("refuse un prix de canal hors bornes", async () => {
+    const { canal, modifier } = await canalExistant();
+    await expect(
+      modifier.executer({
+        tenantId: base.tenantId,
+        canalId: canal.id,
+        libelle: "Airbnb",
+        prixMode: "regle",
+        prixValeur: 50_001,
+      }),
+    ).rejects.toThrow("prix du canal");
+  });
+
   it("efface l'identifiant et les notes quand ils sont vides", async () => {
     const { canal, modifier } = await canalExistant({ externalListingId: "111" });
     const modifie = await modifier.executer({

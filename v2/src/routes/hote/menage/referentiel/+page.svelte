@@ -1,11 +1,13 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsMenage } from "@/lib/i18n-menage";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const t = $derived(traductionsMenage(data.langue));
+  const t = $derived(data.t);
   const lignes = $derived(form?.lignes ?? data.lignes);
   const nbLignes = $derived(lignes.length + data.lignesLibres);
   const piecesConnues = $derived([
@@ -69,17 +71,12 @@
       <h2 class="text-lg font-semibold">{data.logement.nom}</h2>
       <p class="text-sm text-encre-douce">
         {data.personnalise
-          ? t.referentielDuLogement(piecesConnues.length, lignes.length)
-          : t.referentielModele(piecesConnues.length, lignes.length)}
+          ? tf(t.referentielDuLogement, { pieces: piecesConnues.length, taches: lignes.length }, data.langue)
+          : tf(t.referentielModele, { pieces: piecesConnues.length, taches: lignes.length }, data.langue)}
       </p>
       <p class="text-xs text-encre-faine">{t.referentielAide}</p>
       <p class="text-xs text-encre-faine">
-        {t.limites(
-          data.limites.pieces,
-          data.limites.tachesParPiece,
-          data.limites.piece,
-          data.limites.tache,
-        )}
+        {tf(t.limites, { pieces: data.limites.pieces, tachesParPiece: data.limites.tachesParPiece, piece: data.limites.piece, tache: data.limites.tache }, data.langue)}
       </p>
     </section>
 
@@ -146,7 +143,7 @@
           {/each}
         </datalist>
 
-        <p class="text-xs text-encre-douce">{t.lignesAide(data.lignesLibres)}</p>
+        <p class="text-xs text-encre-douce">{tf(t.lignesAide, { libres: data.lignesLibres }, data.langue)}</p>
 
         <button class="ui-bouton ui-bouton--primaire" type="submit">
           {t.enregistrerReferentiel}

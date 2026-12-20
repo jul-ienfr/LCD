@@ -11,8 +11,13 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsLogements(langueRequete(event));
+  const statuts = traductionsStatuts(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const tous = event.url.searchParams.get("tous") === "1";
@@ -24,7 +29,7 @@ export const load: PageServerLoad = async (event) => {
     await new DrizzleLogementRepository().listerParTenant(tenantId),
   ).filter((logement) => tous || logement.statut !== "archive");
 
-  return {
+  return { t, statuts,
     langue: langueRequete(event),
     tenantId,
     tous,
@@ -47,17 +52,34 @@ export const actions = {
   creer: async (event) => {
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsLogements(langue);
     const donnees = await event.request.formData();
     const code = String(donnees.get("code") ?? "");
     const nom = String(donnees.get("nom") ?? "");
     const adresse = String(donnees.get("adresse") ?? "");
+    const capaciteBrute = String(donnees.get("capaciteMax") ?? "").trim();
+    const capaciteMax = capaciteBrute
+      ? Number.parseInt(capaciteBrute, 10)
+      : null;
+    const modeReservation =
+      String(donnees.get("modeReservation") ?? "instant") === "demande"
+        ? "demande"
+        : "instant";
 
     try {
       // Un compte restreint ne crée pas de logement : il ne le verrait pas.
       exigerPorteeTenant(await perimetreDeSession(session, tenantId));
       const logement = await new CreerLogement(
         new DrizzleLogementRepository(),
-      ).executer({ tenantId, code, nom, adresse });
+      ).executer({
+        tenantId,
+        code,
+        nom,
+        adresse,
+        modeReservation,
+        capaciteMax,
+      });
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({
           tenantId,
@@ -65,13 +87,12 @@ export const actions = {
           action: "logement.creer",
           cible: logement.id,
           ref: logement.code,
-          payload: { code: logement.code, nom: logement.nom },
+          payload: { code: logement.code, nom: logement.nom, modeReservation },
         }),
       );
-      const t = traductionsLogements(langueRequete(event));
       return {
         ok: true,
-        message: t.cree(logement.code),
+        message: tf(t.cree, { code: logement.code }, langue),
         code: "",
         nom: "",
         adresse: "",
@@ -83,7 +104,7 @@ export const actions = {
       logErreur("logements.creer", error, { tenantId });
       return fail(500, {
         ok: false,
-        message: "Erreur inattendue. Réessayez.",
+        message: t.msgErreurInattendue,
         code,
         nom,
         adresse,

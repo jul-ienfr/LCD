@@ -1,15 +1,16 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
   import { CATEGORIES_PHRASE } from "@/domain/phrase";
-  import { traductionsPhrases } from "@/lib/i18n-phrases";
-
+  
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
 
-  const t = $derived(traductionsPhrases(data.langue));
+  const t = $derived(data.t);
 
   const classesCategorie: Record<string, string> = {
     arrivee: "ui-badge ui-badge--accent",
@@ -83,7 +84,7 @@
     <section class="ui-carte space-y-4">
       <h2 class="text-lg font-semibold">
         {data.enEdition
-          ? t.modifierTitre(data.enEdition.titre)
+          ? tf(t.modifierTitre, { titre: data.enEdition.titre }, data.langue)
           : t.nouvellePhrase}
       </h2>
       <form method="POST" action="?/enregistrer" class="space-y-3">
@@ -154,7 +155,7 @@
     </section>
 
     <section class="space-y-3">
-      <h2 class="text-lg font-semibold">{t.phrasesDe(logement.nom)}</h2>
+      <h2 class="text-lg font-semibold">{tf(t.phrasesDe, { logement: logement.nom }, data.langue)}</h2>
       {#if data.phrases.length === 0}
         <div class="space-y-4 rounded-2xl border border-dashed border-bordure p-6">
           <p class="text-encre-douce">{t.aucunePhrase}</p>

@@ -22,12 +22,18 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { traductionsReservationTest } from "@/lib/i18n-reservation-test";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const statuts = traductionsStatuts(langue);
+  const t = traductionsReservationTest(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const [logements, reservations] = await Promise.all([
@@ -49,16 +55,19 @@ export const load: PageServerLoad = async (event) => {
   const secret = env.BETTER_AUTH_SECRET ?? "";
 
   return {
-    logements: actifs.map((logement) => ({ id: logement.id, nom: logement.nom })),
+    langue,
+    t,
+    statuts,
     demain: ajouterJours(jourParis(), 7),
     surlendemain: ajouterJours(jourParis(), 9),
+    logements: actifs.map((logement) => ({ id: logement.id, nom: logement.nom })),
     tests: reservations
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, 10)
       .map((reservation) => ({
         id: reservation.id,
         ref: reservation.ref,
-        logement: parId.get(reservation.logementId)?.nom ?? "Logement",
+        logement: parId.get(reservation.logementId)?.nom ?? t.logement,
         debut: reservation.debut,
         fin: reservation.fin,
         statut: reservation.statut,

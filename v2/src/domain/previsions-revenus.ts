@@ -25,6 +25,7 @@ import {
   moisValide,
   nuitsEntre,
 } from "./calendrier";
+import { nuitsBloqueesUniques } from "./statistiques";
 import type { Centimes } from "./pricing";
 
 export const HORIZON_MIN_MOIS = 1;
@@ -55,6 +56,13 @@ export interface HistoriqueUpsells {
   sejoursAvecUpsell: number;
 }
 
+/** Nuit rendue indisponible (travaux, propriétaire, import OTA…). */
+export interface BlocagePrevision {
+  logementId: string;
+  debut: string;
+  fin: string;
+}
+
 export interface PrevisionMois {
   /** AAAA-MM. */
   mois: string;
@@ -70,7 +78,7 @@ export interface PrevisionMois {
   caUpsellsCentimes: Centimes;
   /** CA total projeté (hébergement + upsells). */
   caTotalCentimes: Centimes;
-  /** Taux d'occupation du mois (0–1). */
+  /** Taux d'occupation du mois (peut dépasser 1 si données incohérentes). */
   tauxOccupation: number;
   /** Tarif moyen par nuit réservée. */
   adrCentimes: Centimes;
@@ -112,6 +120,8 @@ export interface EntreePrevisions {
   nombreLogements: number;
   /** Réservations connues, tous statuts. */
   reservations: readonly ReservationPrevision[];
+  /** Blocages connus, déjà bornés au périmètre. */
+  blocages?: readonly BlocagePrevision[];
   /** Historique d'upsells de la fenêtre de référence (facultatif). */
   historiqueUpsells?: HistoriqueUpsells;
   /** Jour courant ISO ; défaut : aucune découpe passé/futur. */
@@ -204,14 +214,34 @@ export function calculerPrevisionsRevenus(
     const dernierJour = jours[jours.length - 1]!;
     const finMoisExclue = ajouterJours(dernierJour, 1);
 
-    const nuitsDisponibles = entree.nombreLogements * jours.length;
+    const blocagesMois = nuitsBloqueesUniques(
+      entree.blocages ?? [],
+      premierJour,
+      finMoisExclue,
+    );
+    const nuitsDisponibles = Math.max(
+      0,
+      entree.nombreLogements * jours.length - blocagesMois,
+    );
 
     // Nuits déjà écoulées : non vendables. On ne compte que le futur.
     const debutUtile =
       aujourdHui && aujourdHui > premierJour ? aujourdHui : premierJour;
+    const blocagesUtiles =
+      debutUtile < finMoisExclue
+        ? nuitsBloqueesUniques(
+            entree.blocages ?? [],
+            debutUtile,
+            finMoisExclue,
+          )
+        : 0;
     const nuitsUtiles =
       debutUtile < finMoisExclue
-        ? entree.nombreLogements * nuitsEntre(debutUtile, finMoisExclue)
+        ? Math.max(
+            0,
+            entree.nombreLogements * nuitsEntre(debutUtile, finMoisExclue) -
+              blocagesUtiles,
+          )
         : 0;
 
     let nuitsReservees = 0;
@@ -261,7 +291,7 @@ export function calculerPrevisionsRevenus(
     nuitsRestantes = Math.max(0, nuitsUtiles - nuitsReserveesFutures);
 
     const tauxOccupation =
-      nuitsDisponibles > 0 ? Math.min(1, nuitsReservees / nuitsDisponibles) : 0;
+      nuitsDisponibles > 0 ? nuitsReservees / nuitsDisponibles : 0;
     const adrCentimes =
       nuitsReservees > 0 ? arrondi(caReserveCentimes / nuitsReservees) : 0;
 
@@ -302,6 +332,11 @@ export function calculerPrevisionsRevenus(
     "Le chiffre d'affaires d'un séjour est réparti au prorata des nuits de chaque mois.",
     "Le potentiel correspond aux nuits futures encore libres, valorisées au tarif moyen (ADR) du mois.",
   ];
+  if (entree.blocages && entree.blocages.length > 0) {
+    hypotheses.push(
+      "Les nuits bloquées (travaux, propriétaire, import OTA) sont retirées du disponible.",
+    );
+  }
   if (upsellParSejourCentimes > 0) {
     hypotheses.push(
       `Les upsells sont projetés à ${(upsellParSejourCentimes / 100).toFixed(2)} € par séjour, rendement moyen observé sur ${sejoursHistoriques} séjour${sejoursHistoriques > 1 ? "s" : ""}.`,
@@ -327,9 +362,7 @@ export function calculerPrevisionsRevenus(
     caTotalCentimes,
     caPotentielCentimes,
     tauxOccupation:
-      nuitsDisponibles > 0
-        ? Math.min(1, nuitsReservees / nuitsDisponibles)
-        : 0,
+      nuitsDisponibles > 0 ? nuitsReservees / nuitsDisponibles : 0,
     adrCentimes:
       nuitsReservees > 0 ? arrondi(caReserveCentimes / nuitsReservees) : 0,
     revparCentimes:

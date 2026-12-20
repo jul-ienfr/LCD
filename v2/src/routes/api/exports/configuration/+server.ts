@@ -13,8 +13,12 @@ import { nomFichierConfiguration } from "@/domain/configuration-portable";
 import { logErreur } from "@/lib/logger";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
 import type { RequestHandler } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 export const GET: RequestHandler = async (event) => {
+  const langue = langueRequete(event);
+  const tApi = traductionsApiInterne(langue);
   const session = event.locals.session;
   const refus = verifierAccesApi(session, ["admin", "hote"]);
   if (refus) return refus;
@@ -46,6 +50,6 @@ export const GET: RequestHandler = async (event) => {
     });
   } catch (erreur) {
     logErreur("api.exports.configuration", erreur, { tenantId });
-    return new Response("Export de configuration impossible.", { status: 500 });
+    return new Response(tApi.exportConfigurationImpossible, { status: 500 });
   }
 };

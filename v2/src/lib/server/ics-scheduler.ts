@@ -2,6 +2,7 @@ import { env } from "@/lib/env";
 import { logErreur, logInfo } from "@/lib/logger";
 import { executerCyclePlanifie } from "./contexte-requete";
 import { executerCycleIcs } from "./ics-sync";
+import { processusWorker, workerActif } from "./role-processus";
 
 let timer: NodeJS.Timeout | null = null;
 let demarre = false;
@@ -17,6 +18,10 @@ function planificateurActif(): boolean {
       process.env.CF_PAGES,
   );
   if (serverless) return false;
+  // Spec 011 (FR-005) : côté web, le planificateur s'arrête quand le worker
+  // est déployé ; côté worker, il démarre même sans flag web explicite.
+  if (!processusWorker() && workerActif()) return false;
+  if (processusWorker()) return true;
   return (
     env.ICS_SCHEDULER_ENABLED === "true" ||
     env.ICS_SCHEDULER_ENABLED === "1"
@@ -30,8 +35,9 @@ export function demarrerPlanificateurIcs(): void {
 
   if (!planificateurActif()) {
     logInfo("ics.scheduler.inactif", {
-      raison:
-        "ICS_SCHEDULER_ENABLED non activé ou hébergement serverless — utiliser /api/cron/sync-ota.",
+      raison: processusWorker()
+        ? "Rôle worker sans planificateur ICS (serverless)."
+        : "ICS_SCHEDULER_ENABLED non activé, hébergement serverless, ou worker déployé (spec 011) — utiliser /api/cron/sync-ota ou le worker.",
     });
     return;
   }

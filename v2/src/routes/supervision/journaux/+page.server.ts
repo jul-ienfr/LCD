@@ -10,10 +10,15 @@ import { logErreur } from "@/lib/logger";
 import { listerJournaux, type EntreeJournalApplicatif } from "@/lib/server/journaux";
 import { requireSuperAdmin } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsJournaux } from "@/lib/i18n-staff";
 
 const NIVEAUX = new Set(["info", "error"]);
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const tNav = traductionsNavigation(langueRequete(event));
   requireSuperAdmin(event);
   const niveauBrut = event.url.searchParams.get("niveau") ?? "";
   const niveau = NIVEAUX.has(niveauBrut)
@@ -38,7 +43,8 @@ export const load: PageServerLoad = async (event) => {
     indisponible = true;
   }
 
-  return {
+  return { tNav,
+    t: traductionsJournaux(langue),
     entrees: entrees.map((entree) => ({
       id: entree.id,
       date: entree.createdAt.toISOString().slice(0, 16).replace("T", " "),

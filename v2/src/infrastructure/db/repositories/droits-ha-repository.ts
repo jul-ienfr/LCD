@@ -17,6 +17,7 @@ import {
   droitsEffectifs,
   droitsParDefaut,
   PROFILS_HA,
+  profilEffectif,
   type DroitHa,
   type ProfilHa,
 } from "@/domain/ha/droits";
@@ -63,17 +64,16 @@ export class DrizzleDroitsHaRepository implements DroitsHaRepository {
       // entier, décidé par la route. On lui rend le jeu du gestionnaire pour
       // que l'écran d'administration ait quelque chose à afficher, sans
       // écrire de droit en base.
-      const profilEffectif: ProfilHa =
-        profil === "admin" ? "gestionnaire" : profil;
+      const profilBase = profilEffectif(profil);
       const actifs = lignes
-        .filter((l) => l.actif && l.profil === profilEffectif)
+        .filter((l) => l.actif && l.profil === profilBase)
         .map(versDomaine);
       const retires = lignes
-        .filter((l) => !l.actif && l.profil === profilEffectif)
+        .filter((l) => !l.actif && l.profil === profilBase)
         .map((l) => ({ capacite: l.capacite, cible: l.cible }));
 
       return appliquerRetraits(
-        droitsEffectifs(actifs, droitsParDefaut(logementId), profilEffectif),
+        droitsEffectifs(actifs, droitsParDefaut(logementId), profilBase),
         retires,
       ).map((d) => ({ ...d, profil }));
     });

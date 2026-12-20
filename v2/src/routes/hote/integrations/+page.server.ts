@@ -11,12 +11,18 @@ import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsIntegrations } from "@/lib/i18n-integrations";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsIntegrations(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const repo = new DrizzleWebhookRepository();
@@ -24,9 +30,8 @@ export const load: PageServerLoad = async (event) => {
     repo.listerParTenant(tenantId),
     repo.listerLivraisonsParTenant(tenantId, 20),
   ]);
-  const langue = langueRequete(event);
 
-  return {
+  return { t, tNav,
     langue,
     webhooks: webhooks.map((webhook) => ({
       id: webhook.id,

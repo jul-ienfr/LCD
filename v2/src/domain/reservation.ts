@@ -16,11 +16,17 @@ export interface Reservation {
   ref: string;
   clientNom: string | null;
   clientEmail: string | null;
+  /** Langue du voyageur pour les e-mails ; absent = français. */
+  langue?: string;
   voyageurs: number;
   debut: string; // AAAA-MM-JJ
   fin: string; // AAAA-MM-JJ, exclusive
   statut: StatutReservation;
   montantCentimes: number;
+  /** Commission OTA connue pour cette réservation (0 ou absent = inconnue). */
+  commissionCanalCentimes?: number;
+  /** Frais de canal connus (0 ou absent = inconnus). */
+  fraisCanalCentimes?: number;
   source: string;
   fluxIcsId: string | null;
   departConfirmeLe: Date | null;

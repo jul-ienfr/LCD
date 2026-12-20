@@ -69,6 +69,8 @@ const { POST, _TAILLE_MAX_OCTETS: TAILLE_MAX_OCTETS } = await import(
 
 function evenement(corps: string, tailleAnnoncee?: number) {
   return {
+    url: new URL("http://localhost/api/exports/configuration/previsualiser"),
+    cookies: { get: () => undefined },
     request: new Request("http://localhost/api/exports/configuration/previsualiser", {
       method: "POST",
       body: corps,

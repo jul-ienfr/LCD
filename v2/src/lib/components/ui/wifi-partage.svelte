@@ -28,18 +28,22 @@
 
 <div class="mt-4 rounded-controle border border-bordure bg-surface-2 p-3">
   <p class="text-sm font-semibold">{titre}</p>
-  <div class="mt-3 flex flex-wrap items-start gap-4">
+  <div class="mt-3 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap">
     <img
       src={qrUrl}
       alt={`QR code Wi-Fi ${ssid}`}
       width="180"
       height="180"
       loading="lazy"
-      class="h-44 w-44 rounded bg-white p-1"
+      class="h-44 w-44 max-w-full rounded bg-white p-1"
     />
     <div class="min-w-0 flex-1 space-y-2 text-sm">
       <p class="text-encre-douce">{conseil}</p>
-      <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit inline-flex" href={profilUrl} download>
+      <a
+        class="ui-bouton ui-bouton--secondaire ui-bouton--petit inline-flex max-w-full whitespace-normal text-center"
+        href={profilUrl}
+        download
+      >
         {iphone}
       </a>
       <p class="text-xs text-encre-faine">{android}</p>

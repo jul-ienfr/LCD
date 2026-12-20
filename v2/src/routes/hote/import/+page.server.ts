@@ -10,7 +10,6 @@ import { filtrerParPerimetre } from "@/domain/perimetre";
 import {
   analyserLogementsCsv,
   analyserReservationsCsv,
-  resumeImport,
   type ErreurImport,
 } from "@/domain/import-csv";
 import { ErreurMetier } from "@/domain/erreurs";
@@ -21,10 +20,18 @@ import { logErreur } from "@/lib/logger";
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { formaterMessage as tf } from "@/lib/i18n/message";
+import {
+  traductionsImportCsv,
+  type TraductionsImportCsv,
+} from "@/lib/i18n-import-csv";
 
 const TAILLE_MAX_CSV = 2_000_000;
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsImportCsv(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const logements = filtrerParPerimetre(
@@ -32,6 +39,8 @@ export const load: PageServerLoad = async (event) => {
       await new DrizzleLogementRepository().listerParTenant(tenantId),
     );
   return {
+    langue,
+    t,
     logements: logements
       .filter((logement) => logement.statut !== "archive")
       .map((logement) => ({ code: logement.code, nom: logement.nom })),
@@ -45,13 +54,26 @@ async function lireCsv(donnees: FormData): Promise<string | null> {
   return fichier.text();
 }
 
-function messageErreur(error: unknown): string {
+function messageErreur(error: unknown, t: TraductionsImportCsv): string {
   if (error instanceof ErreurMetier) return error.message;
-  return "Création impossible (doublon ou donnée invalide).";
+  return t.creationImpossible;
+}
+
+function resume(
+  crees: number,
+  erreurs: readonly ErreurImport[],
+  t: TraductionsImportCsv,
+  langue: string,
+): string {
+  return erreurs.length === 0
+    ? tf(t.resumeOk, { n: crees }, langue)
+    : tf(t.resumeErreurs, { n: crees, erreurs: erreurs.length }, langue);
 }
 
 export const actions = {
   logements: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsImportCsv(langue);
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -60,8 +82,8 @@ export const actions = {
       return {
         type: "logements" as const,
         crees: 0,
-        erreurs: [{ ligne: 0, message: "Fichier CSV absent ou supérieur à 2 Mo." }],
-        message: "Aucune ligne importée.",
+        erreurs: [{ ligne: 0, message: t.fichierAbsent }],
+        message: t.aucuneLigne,
       };
     }
 
@@ -80,7 +102,7 @@ export const actions = {
         });
         crees += 1;
       } catch (error) {
-        erreurs.push({ ligne: ligne.numero, message: messageErreur(error) });
+        erreurs.push({ ligne: ligne.numero, message: messageErreur(error, t) });
       }
     }
 
@@ -103,11 +125,13 @@ export const actions = {
       type: "logements" as const,
       crees,
       erreurs,
-      message: resumeImport(crees, erreurs),
+      message: resume(crees, erreurs, t, langue),
     };
   },
 
   reservations: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsImportCsv(langue);
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -116,8 +140,8 @@ export const actions = {
       return {
         type: "reservations" as const,
         crees: 0,
-        erreurs: [{ ligne: 0, message: "Fichier CSV absent ou supérieur à 2 Mo." }],
-        message: "Aucune ligne importée.",
+        erreurs: [{ ligne: 0, message: t.fichierAbsent }],
+        message: t.aucuneLigne,
       };
     }
 
@@ -136,7 +160,7 @@ export const actions = {
       if (!logementId) {
         erreurs.push({
           ligne: ligne.numero,
-          message: `Logement introuvable : « ${ligne.logementCode} ».`,
+          message: tf(t.logementIntrouvable, { code: ligne.logementCode }, langue),
         });
         continue;
       }
@@ -150,7 +174,7 @@ export const actions = {
         if (chevauche) {
           erreurs.push({
             ligne: ligne.numero,
-            message: "Cette réservation chevauche un séjour existant.",
+            message: t.chevauchement,
           });
           continue;
         }
@@ -168,7 +192,7 @@ export const actions = {
         });
         crees += 1;
       } catch (error) {
-        erreurs.push({ ligne: ligne.numero, message: messageErreur(error) });
+        erreurs.push({ ligne: ligne.numero, message: messageErreur(error, t) });
       }
     }
 
@@ -191,7 +215,7 @@ export const actions = {
       type: "reservations" as const,
       crees,
       erreurs,
-      message: resumeImport(crees, erreurs),
+      message: resume(crees, erreurs, t, langue),
     };
   },
 } satisfies Actions;

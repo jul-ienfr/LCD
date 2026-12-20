@@ -1,4 +1,8 @@
 import type { Centimes } from "./pricing";
+import type {
+  FormatElectronique,
+  StatutElectronique,
+} from "./facturation-electronique";
 
 export type FactureId = string;
 export type StatutFacture = "brouillon" | "emise" | "payee" | "annulee";
@@ -26,6 +30,8 @@ export interface Facture {
   numero: string;
   clientNom: string;
   clientEmail: string | null;
+  /** Langue du destinataire pour l'e-mail ; absent = français. */
+  langue?: string;
   dateEmission: string; // AAAA-MM-JJ
   echeance: string | null;
   montantHtCentimes: Centimes;
@@ -34,6 +40,13 @@ export interface Facture {
   montantTtcCentimes: Centimes;
   statut: StatutFacture;
   notes: string | null;
+  /** Spec 011 (FR-013) : cycle et fichier de facturation électronique. */
+  statutElectronique?: StatutElectronique;
+  formatElectronique?: FormatElectronique | null;
+  fichierElectronique?: string | null;
+  electroniqueTentatives?: number;
+  electroniqueDerniereErreur?: string | null;
+  electroniqueEmiseLe?: Date | null;
   lignes: FactureLigne[];
   createdAt: Date;
   updatedAt: Date;

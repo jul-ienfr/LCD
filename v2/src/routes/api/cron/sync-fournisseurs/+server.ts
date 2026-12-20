@@ -6,22 +6,29 @@ import { cronAvecJournal } from "@/lib/server/cron-journal";
 import { traiterDemandesSync } from "@/lib/server/fournisseur-outbox";
 import { executerCycleFournisseurs } from "@/lib/server/fournisseur-sync";
 import { logErreur } from "@/lib/logger";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsFournisseurs } from "@/lib/i18n-staff";
 import type { RequestHandler } from "@sveltejs/kit";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
-const handler: RequestHandler = async ({ request, url }) => {
+const handler: RequestHandler = async (event) => {
+  const langue = langueRequete(event);
+  const tApi = traductionsApiInterne(langue);
+  const { request, url } = event;
+  const t = traductionsFournisseurs(langueRequete(event));
   if (!env.CRON_SECRET) {
     return json(
-      { ok: false, erreur: "CRON_SECRET non configuré." },
+      { ok: false, erreur: tApi.cronSecretNonConfigure },
       { status: 503 },
     );
   }
   if (!cronSecretValide(request.headers.get("authorization"), env.CRON_SECRET)) {
-    return json({ ok: false, erreur: "Non autorisé." }, { status: 401 });
+    return json({ ok: false, erreur: tApi.nonAutorise }, { status: 401 });
   }
 
   const code = url.searchParams.get("fournisseur");
   if (code && !codeFournisseurValide(code)) {
-    return json({ ok: false, erreur: "Fournisseur inconnu." }, { status: 400 });
+    return json({ ok: false, erreur: t.fournisseurInconnu }, { status: 400 });
   }
 
   try {
@@ -42,7 +49,7 @@ const handler: RequestHandler = async ({ request, url }) => {
   } catch (error) {
     logErreur("cronSyncFournisseurs", error);
     return json(
-      { ok: false, erreur: "Erreur pendant la synchronisation fournisseurs." },
+      { ok: false, erreur: tApi.erreurSynchronisationFournisseurs },
       { status: 500 },
     );
   }

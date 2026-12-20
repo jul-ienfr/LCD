@@ -1,14 +1,16 @@
-<script lang="ts">
-  import { traductionsConformite } from "@/lib/i18n-conformite";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import Carte from "@/lib/components/ui/carte.svelte";
   import EtatVide from "@/lib/components/ui/etat-vide.svelte";
   import type { PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data }: { data: PageData } = $props();
-  const t = $derived(traductionsConformite((data as { langue?: string }).langue ?? "fr"));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -22,7 +24,7 @@
     description={t.pDescription}
   />
 
-  <Carte titre={t.pConservees(data.fiches.length)}>
+  <Carte titre={tf(t.pConservees, { n: data.fiches.length }, data.langue)}>
     {#if data.fiches.length === 0}
       <EtatVide message={t.pAucune} />
     {:else}

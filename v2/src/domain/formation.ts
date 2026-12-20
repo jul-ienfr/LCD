@@ -134,6 +134,118 @@ export const MODULES_FORMATION: readonly ModuleFormation[] = [
       },
     ],
   },
+  {
+    code: "prix",
+    titre: "Fixer et ajuster ses prix",
+    description:
+      "Construire un prix de base, puis l’ajuster par saison, par canal et en last-minute.",
+    etapes: [
+      {
+        code: "prix-base",
+        titre: "Poser le prix de base",
+        detail: "Prix par nuit, plancher et remise longue durée.",
+      },
+      {
+        code: "saison",
+        titre: "Créer une saison",
+        detail: "Définir une période et son prix sans écraser les autres.",
+      },
+      {
+        code: "canal",
+        titre: "Ajuster par canal",
+        detail: "Appliquer une règle sur le prix de base ou un prix fixe.",
+      },
+      {
+        code: "last-minute",
+        titre: "Programmer le last-minute",
+        detail: "Baisser le prix à l’approche d’une nuit vide, jamais sous le plancher.",
+      },
+    ],
+  },
+  {
+    code: "distribution",
+    titre: "Publier et synchroniser",
+    description:
+      "Diffuser le calendrier sans double vente, et savoir ce qui est poussé ou seulement lu.",
+    etapes: [
+      {
+        code: "canaux",
+        titre: "Relier les plateformes",
+        detail: "Une fiche par annonce, un flux iCal en lecture seule par défaut.",
+      },
+      {
+        code: "prix-canal",
+        titre: "Vérifier le prix poussé",
+        detail: "Contrôler le prix par canal après un changement de tarif.",
+      },
+      {
+        code: "stop-sell",
+        titre: "Suspendre la vente",
+        detail: "Bloquer le site et les canaux avant travaux ou fermeture.",
+      },
+      {
+        code: "reconciliation",
+        titre: "Lire la réconciliation",
+        detail: "Traiter les écarts signalés plutôt que les ignorer.",
+      },
+    ],
+  },
+  {
+    code: "messages",
+    titre: "Répondre vite et bien",
+    description:
+      "Centraliser les messages, gagner du temps avec des modèles et respecter les délais.",
+    etapes: [
+      {
+        code: "inbox",
+        titre: "Ouvrir l’inbox",
+        detail: "Un fil par voyageur, tous canaux confondus.",
+      },
+      {
+        code: "modeles",
+        titre: "Poser des modèles",
+        detail: "Arrivée, départ, urgence : des phrases relues et validées.",
+      },
+      {
+        code: "whatsapp",
+        titre: "Configurer WhatsApp",
+        detail: "Numéro plateforme ou par espace, selon la décision de l’admin.",
+      },
+      {
+        code: "delais",
+        titre: "Suivre les délais",
+        detail: "Repérer les fils sans réponse et les relancer.",
+      },
+    ],
+  },
+  {
+    code: "conformite",
+    titre: "Rester en règle",
+    description:
+      "Enregistrement, DPE/GES, copropriété, taxe de séjour et fiche police : ce qui est rempli, ce qui manque.",
+    etapes: [
+      {
+        code: "enregistrement",
+        titre: "Renseigner l’enregistrement",
+        detail: "Numéro de déclaration en mairie visible sur l’annonce.",
+      },
+      {
+        code: "dpe-ges",
+        titre: "Vérifier DPE et GES",
+        detail: "Classes énergétiques à jour et affichables.",
+      },
+      {
+        code: "copro",
+        titre: "Documenter la copropriété",
+        detail: "Règlement, PV et accord du syndic vérifiés avant publication.",
+      },
+      {
+        code: "taxe-police",
+        titre: "Suivre taxe et fiche police",
+        detail: "Taxe de séjour collectée et fiche voyageur déposée.",
+      },
+    ],
+  },
 ];
 
 export function moduleParCode(code: string): ModuleFormation | null {

@@ -15,9 +15,13 @@
 import { json } from "@sveltejs/kit";
 import { ErreurMetier } from "@/domain/erreurs";
 import { calculerProlongation, nuitsEntre } from "@/domain/ha/politique-tarifaire";
+import { ajusterProlongationParExtras } from "@/domain/ha/prolongation-extras";
+import { fenetreSejour } from "@/domain/ha/fenetre";
 import { withTenant } from "@/infrastructure/db/client";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { DrizzleBlocageRepository } from "@/infrastructure/db/repositories/blocage-repository";
+import { DrizzleDemandesExtraRepository } from "@/infrastructure/db/repositories/demandes-extra-repository";
+import { DrizzleAccesSerrureRepository } from "@/infrastructure/db/repositories/guides-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-repository";
@@ -27,6 +31,8 @@ import {
   verifierAccesApi,
 } from "@/lib/server/session";
 import { verifierTokenVoyageur } from "@/lib/voyageur-token";
+import { logErreur } from "@/lib/logger";
+import { clotureDeSejour } from "@/lib/server/cloture-sejour";
 import type { RequestHandler } from "./$types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,12 +91,37 @@ export const POST: RequestHandler = async (event) => {
   if (reservation.statut === "annulee") {
     return json({ erreur: "sejour_annule" }, { status: 409 });
   }
+  if (reservation.statut === "terminee") {
+    return json({ erreur: "sejour_termine" }, { status: 409 });
+  }
 
   const logement = await new DrizzleLogementRepository().trouverParId(
     tenantId,
     logementId,
   );
   if (!logement) return json({ erreur: "logement_introuvable" }, { status: 404 });
+
+  // FR-010 : après `valideA` (départ effectif inclus), on ne prolonge plus un
+  // séjour : il faut une nouvelle réservation. La fenêtre est recalculée ici,
+  // jamais lue d'un cache (D3). Avant l'arrivée, la prolongation reste
+  // possible — seule la borne de fin compte.
+  const cloture = await clotureDeSejour(tenantId, reservationId);
+  const fenetre = fenetreSejour({
+    reservation: {
+      debut: reservation.debut,
+      fin: reservation.fin,
+      statut: reservation.statut,
+    },
+    logement: {
+      checkinHeure: logement.checkinHeure,
+      checkoutHeure: logement.checkoutHeure,
+    },
+    cloture,
+  });
+  const maintenant = new Date().toISOString();
+  if (maintenant > fenetre.valideA) {
+    return json({ erreur: "sejour_termine", fenetre }, { status: 409 });
+  }
 
   // `reservation.fin` est le départ prévu (AAAA-MM-JJ, exclusif) : c'est lui
   // qui borne la prolongation. Une clôture réelle la raccourcit, elle ne
@@ -140,8 +171,25 @@ export const POST: RequestHandler = async (event) => {
       prixGrille,
     });
 
+    // T024 — un départ tardif déjà facturé est déduit, jamais facturé deux
+    // fois ; une demande non facturée est remplacée par la prolongation.
+    const extras = await new DrizzleDemandesExtraRepository().listerParReservation(
+      tenantId,
+      reservationId,
+    );
+    const ajustement = ajusterProlongationParExtras(
+      calcul.montantAjouteCentimes,
+      extras,
+    );
+    const calculAjuste = {
+      ...calcul,
+      montantAjouteCentimes: ajustement.montantAjouteCentimes,
+      creditDepartTardifCentimes: ajustement.creditDepartTardifCentimes,
+      extrasRemplaces: ajustement.extrasARefuser.length,
+    };
+
     if (apercu) {
-      return json({ apercu: true, finActuelle, nouvelleFin, ...calcul }, { status: 200 });
+      return json({ apercu: true, finActuelle, nouvelleFin, ...calculAjuste }, { status: 200 });
     }
 
     const miseAJour = await reservations.deplacer(
@@ -152,6 +200,44 @@ export const POST: RequestHandler = async (event) => {
     );
     if (!miseAJour) {
       return json({ erreur: "prolongation_impossible" }, { status: 500 });
+    }
+
+    // FR-009 : les codes de serrure déjà posés portent leur propre fenêtre.
+    // Sans cette écriture, le voyageur prolongé serait bloqué à l'ancien
+    // départ, alors que sa réservation continue. Les codes révoqués ne sont
+    // jamais ressuscités.
+    let accesEtendus = 0;
+    try {
+      const nouvelleFenetre = fenetreSejour({
+        reservation: {
+          debut: reservation.debut,
+          fin: nouvelleFin,
+          statut: reservation.statut,
+        },
+        logement,
+        cloture: null,
+      });
+      accesEtendus = await new DrizzleAccesSerrureRepository().etendreFenetre(
+        tenantId,
+        reservationId,
+        nouvelleFenetre.valideA,
+        { par: acteur },
+      );
+    } catch (erreur) {
+      // La réservation est déjà écrite : on ne rend pas la prolongation
+      // « échouée » à cause de la serrure, mais on ne le cache pas non plus.
+      logErreur("sejours.prolonger.acces", erreur, { tenantId, reservationId });
+    }
+
+    // Les demandes de départ tardif non facturées sont refusées avec un
+    // motif lisible : sans cela elles resteraient à traiter alors que leur
+    // objet a disparu.
+    const demandes = new DrizzleDemandesExtraRepository();
+    for (const id of ajustement.extrasARefuser) {
+      await demandes.marquerStatut(tenantId, id, "refusee", {
+        par: acteur,
+        motifRefus: "Remplacée par une prolongation du séjour.",
+      });
     }
 
     await withTenant(tenantId, (tx) =>
@@ -165,7 +251,10 @@ export const POST: RequestHandler = async (event) => {
           finActuelle,
           nouvelleFin,
           nuits: calcul.nuits,
-          montantAjouteCentimes: calcul.montantAjouteCentimes,
+          montantAjouteCentimes: calculAjuste.montantAjouteCentimes,
+          creditDepartTardifCentimes: calculAjuste.creditDepartTardifCentimes,
+          extrasRemplaces: calculAjuste.extrasRemplaces,
+          accesEtendus,
           politique: calcul.politique,
           logementId,
         },
@@ -173,7 +262,7 @@ export const POST: RequestHandler = async (event) => {
     );
 
     return json(
-      { apercu: false, reservation: miseAJour, finActuelle, nouvelleFin, ...calcul },
+      { apercu: false, reservation: miseAJour, finActuelle, nouvelleFin, ...calculAjuste, accesEtendus },
       { status: 200 },
     );
   } catch (erreur) {

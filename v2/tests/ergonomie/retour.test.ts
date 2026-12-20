@@ -77,13 +77,15 @@ describe("retour qualitatif (T094)", () => {
     }
   });
 
-  it("expose les six langues avec les mêmes clés et aucun libellé vide", () => {
+  it("expose toutes les langues publiées avec les mêmes clés et aucun libellé vide", () => {
     const reference = Object.keys(traductionsRetour("fr")).sort();
     for (const langue of LANGUES_PUBLIQUES) {
       const traductions = traductionsRetour(langue);
       expect(Object.keys(traductions).sort()).toEqual(reference);
-      for (const valeur of Object.values(traductions)) {
-        expect(valeur.trim().length).toBeGreaterThan(0);
+      for (const [cle, valeur] of Object.entries(traductions)) {
+        if (typeof valeur === "string") {
+          expect(valeur.trim().length, `${langue}.${cle}`).toBeGreaterThan(0);
+        }
       }
       for (const parcours of PARCOURS_RETOUR) {
         expect(libelleParcoursRetour(langue, parcours).length).toBeGreaterThan(0);

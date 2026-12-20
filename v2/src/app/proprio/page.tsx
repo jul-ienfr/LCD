@@ -236,13 +236,13 @@ export default async function PageProprietaire({
       <section className="overflow-x-auto rounded-2xl border border-bordure bg-surface">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead>
-            <tr className="border-b border-bordure bg-fond text-left">
+            <tr className="border-b border-bordure bg-fond text-start">
               <th className="p-3 font-medium">Logement</th>
-              <th className="p-3 text-right font-medium">Séjours</th>
-              <th className="p-3 text-right font-medium">CA</th>
-              <th className="p-3 text-right font-medium">Commission</th>
-              <th className="p-3 text-right font-medium">Net</th>
-              <th className="p-3 text-right font-medium">TTC</th>
+              <th className="p-3 text-end font-medium">Séjours</th>
+              <th className="p-3 text-end font-medium">CA</th>
+              <th className="p-3 text-end font-medium">Commission</th>
+              <th className="p-3 text-end font-medium">Net</th>
+              <th className="p-3 text-end font-medium">TTC</th>
             </tr>
           </thead>
           <tbody>
@@ -253,13 +253,13 @@ export default async function PageProprietaire({
               >
                 <td className="p-3">
                   {ligne.logement.nom}
-                  <span className="ml-2 text-xs text-encre-faine">
+                  <span className="ms-2 text-xs text-encre-faine">
                     {ligne.logement.code}
                   </span>
                 </td>
-                <td className="p-3 text-right">{ligne.resas.length}</td>
-                <td className="p-3 text-right">{formaterEuros(ligne.ca)}</td>
-                <td className="p-3 text-right">
+                <td className="p-3 text-end">{ligne.resas.length}</td>
+                <td className="p-3 text-end">{formaterEuros(ligne.ca)}</td>
+                <td className="p-3 text-end">
                   {ligne.commissionBp !== null ? (
                     <>
                       {formaterEuros(ligne.commission)}
@@ -271,12 +271,12 @@ export default async function PageProprietaire({
                     "—"
                   )}
                 </td>
-                <td className="p-3 text-right">
+                <td className="p-3 text-end">
                   {ligne.commissionBp !== null
                     ? formaterEuros(ligne.net)
                     : "—"}
                 </td>
-                <td className="p-3 text-right">{formaterEuros(ligne.ttc)}</td>
+                <td className="p-3 text-end">{formaterEuros(ligne.ttc)}</td>
               </tr>
             ))}
           </tbody>

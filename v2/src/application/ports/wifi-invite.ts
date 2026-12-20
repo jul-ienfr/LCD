@@ -119,3 +119,25 @@ export function aWifiPrincipal(
     typeof candidat.changerReseauPrincipal === "function"
   );
 }
+
+/**
+ * État du réseau invité, pour un diagnostic en lecture seule. Aucune clé en
+ * clair : seul le fait qu'une clé soit définie est exposé.
+ */
+export interface ReseauInvite {
+  actif: boolean;
+  ssid: string | null;
+  cleDefinie: boolean;
+}
+
+/** Capacité optionnelle : lire l'état invité sans rien modifier. */
+export interface WifiInviteReadPort {
+  lireReseauInvite(): Promise<ReseauInvite | null>;
+}
+
+/** Vrai si l'adapter expose l'état du réseau invité en lecture. */
+export function aWifiInviteLecture(
+  port: WifiInvitePort,
+): port is WifiInvitePort & WifiInviteReadPort {
+  return typeof (port as Partial<WifiInviteReadPort>).lireReseauInvite === "function";
+}

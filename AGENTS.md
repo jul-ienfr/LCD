@@ -29,6 +29,22 @@ des box Home Assistant (specs 007 et 008).
 `homeassistant/`, `homeassistant-marketplace/`, `v2/data/migration-v1/` et
 `docs/`, ainsi que leurs données, sans accord explicite de l'utilisateur.
 
+## Box SFR de l'appartement — ne jamais couper Internet
+
+La machine de développement est connectée en Ethernet à une box SFR
+(passerelle `192.168.31.1`). Aucun test ne doit interrompre l'accès Internet,
+ni en Wi-Fi ni en RJ45 :
+
+- jamais de changement du réseau principal (SSID/clé), de redémarrage de la
+  box, ni de modification des identifiants d'administration sans accord
+  explicite de l'utilisateur ;
+- tout test sur la box réelle commence par une lecture seule ; une écriture
+  (réseau invité compris) demande l'accord de l'utilisateur et vérifie la
+  connectivité avant et après ;
+- ne jamais deviner ou réessayer des identifiants admin (risque de blocage) ;
+- en cas de doute, ne pas exécuter : la connexion de l'appartement prime sur
+  le test.
+
 ## Hors périmètre
 
 Ne pas arrêter l'infra sans rapport : Docker Desktop, conteneurs `v2-*`,

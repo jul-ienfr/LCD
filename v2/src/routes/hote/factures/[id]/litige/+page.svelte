@@ -1,20 +1,21 @@
-<script lang="ts">
-  import { traductionsFactures } from "@/lib/i18n-factures";
-  import PageEntete from "@/lib/components/ui/page-entete.svelte";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+    import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import Kpi from "@/lib/components/ui/kpi.svelte";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
-  const t = $derived(traductionsFactures((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
-  <title>{t.litigeTitrePage(data.facture.numero)}</title>
+  <title>{tf(t.litigeTitrePage, { n: data.facture.numero }, data.langue)}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-4xl space-y-8 px-6 py-12">
   <PageEntete
-    surtitre={t.litigeSurtitre(data.facture.numero)}
+    surtitre={tf(t.litigeSurtitre, { n: data.facture.numero }, data.langue)}
     titre={t.litigeTitre}
     description={t.litigeDescription}
   />

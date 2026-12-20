@@ -50,6 +50,22 @@ class MemoireMenages implements MenagesRepository {
       (m) => m.tenantId === tenantId && m.logementId === logementId,
     );
   }
+  async listerParPeriode(
+    tenantId: string,
+    debut: string,
+    fin: string,
+    logementIds?: readonly string[],
+  ) {
+    return this.items.filter((m) => {
+      const date = String(m.date);
+      return (
+        m.tenantId === tenantId &&
+        date >= debut &&
+        date <= fin &&
+        (!logementIds || logementIds.includes(m.logementId))
+      );
+    });
+  }
   async mettreAJour(
     tenantId: string,
     id: string,
@@ -101,7 +117,7 @@ async function preparer() {
     logements,
     referentiels,
   );
-  return { logement, menages, planifier };
+  return { logement, menages, planifier, reservations, logements };
 }
 
 const base = {
@@ -193,5 +209,203 @@ describe("menage — validations complémentaires", () => {
       qui: "   ",
     });
     expect(consomme.statut).toBe("fait");
+  });
+
+  it("accepte un ménage lié planifié un autre jour, sans refuser", async () => {
+    const { logement, planifier, reservations } = await preparer();
+    const sejour = await reservations.creer({
+      tenantId: "t-men0001",
+      logementId: logement.id,
+      ref: "resa-men-1",
+      voyageurs: 2,
+      debut: "2026-10-20",
+      fin: "2026-10-25",
+      montantCentimes: 50_000,
+    });
+
+    const menage = await planifier.executer({
+      ...base,
+      logementId: logement.id,
+      reservationId: sejour.id,
+      date: "2026-10-24",
+    });
+    expect(menage.date).toBe("2026-10-24");
+  });
+
+  it("valide un ménage tardif mais déclare le problème", async () => {
+    const { logement, menages, planifier, reservations, logements } =
+      await preparer();
+    const menage = await planifier.executer({
+      ...base,
+      logementId: logement.id,
+    });
+
+    const resultat = await new EnregistrerMenage(
+      menages,
+      consommablesVides,
+      reservations,
+      logements,
+    ).executer({
+      tenantId: "t-men0001",
+      id: menage.id,
+      statut: "fait",
+      taches: [{ libelle: "Sols", fait: true }],
+      qui: "[EMAIL_5]",
+      maintenant: new Date("2026-10-26T10:00:00Z"),
+    });
+    expect(resultat.statut).toBe("fait");
+    expect(resultat.probleme).toContain("après la date prévue");
+    expect(resultat.faitLe?.toISOString()).toBe("2026-10-26T10:00:00.000Z");
+  });
+
+  it("refuse la validation après le check-in du voyageur suivant le même jour", async () => {
+    const { logement, menages, planifier, reservations, logements } =
+      await preparer();
+    logement.checkinHeure = "15:00";
+    const sejour = await reservations.creer({
+      tenantId: "t-men0001",
+      logementId: logement.id,
+      ref: "resa-men-2",
+      voyageurs: 2,
+      debut: "2026-10-20",
+      fin: "2026-10-25",
+      montantCentimes: 50_000,
+    });
+    await reservations.creer({
+      tenantId: "t-men0001",
+      logementId: logement.id,
+      ref: "resa-men-3",
+      voyageurs: 2,
+      debut: "2026-10-25",
+      fin: "2026-10-28",
+      montantCentimes: 50_000,
+    });
+    const menage = await planifier.executer({
+      ...base,
+      logementId: logement.id,
+      reservationId: sejour.id,
+    });
+    const enregistrer = new EnregistrerMenage(
+      menages,
+      consommablesVides,
+      reservations,
+      logements,
+    );
+
+    const tardif = await enregistrer.executer({
+      tenantId: "t-men0001",
+      id: menage.id,
+      statut: "fait",
+      taches: [{ libelle: "Sols", fait: true }],
+      qui: "[EMAIL_5]",
+      maintenant: new Date("2026-10-25T14:00:00Z"),
+    });
+    expect(tardif.statut).toBe("fait");
+    expect(tardif.probleme).toContain("check-in");
+
+    const menage2 = await planifier.executer({
+      ...base,
+      ref: "men-bords-2",
+      logementId: logement.id,
+      reservationId: sejour.id,
+    });
+    const valide = await enregistrer.executer({
+      tenantId: "t-men0001",
+      id: menage2.id,
+      statut: "fait",
+      taches: [{ libelle: "Sols", fait: true }],
+      qui: "[EMAIL_5]",
+      maintenant: new Date("2026-10-25T08:00:00Z"),
+    });
+    expect(valide.statut).toBe("fait");
+    expect(valide.probleme).toBeNull();
+  });
+
+  it("signale un voyageur déjà présent avant la date du ménage", async () => {
+    const { logement, menages, planifier, reservations, logements } =
+      await preparer();
+    await reservations.creer({
+      tenantId: "t-men0001",
+      logementId: logement.id,
+      ref: "resa-men-4",
+      voyageurs: 2,
+      debut: "2026-10-24",
+      fin: "2026-10-27",
+      montantCentimes: 50_000,
+    });
+    const menage = await planifier.executer({
+      ...base,
+      logementId: logement.id,
+    });
+    const resultat = await new EnregistrerMenage(
+      menages,
+      consommablesVides,
+      reservations,
+      logements,
+    ).executer({
+      tenantId: "t-men0001",
+      id: menage.id,
+      statut: "fait",
+      taches: [{ libelle: "Sols", fait: true }],
+      qui: "[EMAIL_5]",
+      maintenant: new Date("2026-10-25T10:00:00Z"),
+    });
+    expect(resultat.probleme).toContain("déjà dans le logement");
+  });
+});
+
+describe("ménage — heure de check-in illisible", () => {
+  it("ne bloque pas quand l'heure est invalide ou absente", async () => {
+    const { logement, menages, planifier, reservations, logements } = await preparer();
+    const sejour = await reservations.creer({
+      tenantId: "t-men0001",
+      logementId: logement.id,
+      ref: "resa-men-5",
+      voyageurs: 2,
+      debut: "2026-10-20",
+      fin: "2026-10-25",
+      montantCentimes: 50_000,
+    });
+    await reservations.creer({
+      tenantId: "t-men0001",
+      logementId: logement.id,
+      ref: "resa-men-6",
+      voyageurs: 2,
+      debut: "2026-10-25",
+      fin: "2026-10-28",
+      montantCentimes: 50_000,
+    });
+    const menage = await planifier.executer({
+      ...base,
+      logementId: logement.id,
+      reservationId: sejour.id,
+    });
+    logement.checkinHeure = "25:99" as never;
+    const invalide = await new EnregistrerMenage(menages, consommablesVides, reservations, logements).executer({
+      tenantId: "t-men0001",
+      id: menage.id,
+      statut: "fait",
+      taches: [{ libelle: "Sols", fait: true }],
+      qui: "[EMAIL_5]",
+      maintenant: new Date("2026-10-25T14:00:00Z"),
+    });
+    expect(invalide.probleme).toBeNull();
+
+    const menage2 = await planifier.executer({
+      ...base,
+      ref: "men-bords-3",
+      logementId: logement.id,
+      reservationId: sejour.id,
+    });
+    logement.checkinHeure = undefined as never;
+    const absente = await new EnregistrerMenage(menages, consommablesVides, reservations, logements).executer({
+      tenantId: "t-men0001",
+      id: menage2.id,
+      statut: "fait",
+      taches: [{ libelle: "Sols", fait: true }],
+      qui: "[EMAIL_5]",
+      maintenant: new Date("2026-10-25T14:00:00Z"),
+    });
+    expect(absente.probleme).toBeNull();
   });
 });

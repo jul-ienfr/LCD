@@ -19,6 +19,7 @@ import { exigerConfirmation } from "@/lib/server/confirmation";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { messageFils } from "@/lib/i18n-fils";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
@@ -38,23 +39,30 @@ export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const langue = langueRequete(event);
+  const t = traductionsFils(langue);
   const automatisations = await new DrizzleAutomatisationsRepository().listerParTenant(
     tenantId,
   );
   const codes = new Set(automatisations.map((a) => a.code));
 
   return {
-    t: traductionsFils(langue),
+    t,
     langue,
     automatisations: automatisations.map((a) => ({
       ...a,
-      declencheurLibelle: LIBELLES_DECLENCHEUR[a.declencheur],
+      declencheurLibelle:
+        t.declencheurs[a.declencheur as keyof typeof t.declencheurs] ??
+        LIBELLES_DECLENCHEUR[a.declencheur],
     })),
     defauts: AUTOMATISATIONS_PAR_DEFAUT.map((defaut) => ({
       code: defaut.code,
-      libelle: defaut.libelle,
+      libelle:
+        t.defautsAuto[defaut.code as keyof typeof t.defautsAuto] ??
+        defaut.libelle,
       declencheur: defaut.declencheur,
-      declencheurLibelle: LIBELLES_DECLENCHEUR[defaut.declencheur],
+      declencheurLibelle:
+        t.declencheurs[defaut.declencheur as keyof typeof t.declencheurs] ??
+        LIBELLES_DECLENCHEUR[defaut.declencheur],
       dejaCree: codes.has(defaut.code),
     })),
     declencheurs: DECLENCHEURS.map((declencheur) => ({
@@ -62,6 +70,7 @@ export const load: PageServerLoad = async (event) => {
       libelle: LIBELLES_DECLENCHEUR[declencheur],
     })),
     ok: OK[event.url.searchParams.get("ok") ?? ""] ?? null,
+    okMessage: (() => { const code = OK[event.url.searchParams.get("ok") ?? ""]; return code ? messageFils(t, code) : null; })(),
     erreur: event.url.searchParams.get("erreur") ?? null,
   };
 };
@@ -80,6 +89,7 @@ async function tracer(
 
 export const actions: Actions = {
   creer: async (event) => {
+    const t = traductionsFils(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -87,15 +97,19 @@ export const actions: Actions = {
     const defaut = defautParCode(codeBrut);
     const code = normaliserCodeAutomatisation(codeBrut);
     if (!codeAutomatisationValide(code)) {
-      return fail(400, { erreur: "Code d'automatisation invalide." });
+      return fail(400, { erreur: t.erreurCodeInvalide });
     }
     const declencheur = texte(donnees, "declencheur") || defaut?.declencheur || "j-1";
     if (!declencheurValide(declencheur)) {
-      return fail(400, { erreur: "Déclencheur inconnu." });
+      return fail(400, { erreur: t.erreurDeclencheur });
     }
-    const libelle = texte(donnees, "libelle") || defaut?.libelle || code;
+    const libelle =
+      texte(donnees, "libelle") ||
+      (defaut
+        ? t.defautsAuto[defaut.code as keyof typeof t.defautsAuto] ?? defaut.libelle
+        : code);
     const modele = texte(donnees, "modele") || defaut?.modele || "";
-    const sujet = texte(donnees, "sujet") || defaut?.sujet || "Votre séjour";
+    const sujet = texte(donnees, "sujet") || defaut?.sujet || t.sujetDefaut;
 
     try {
       validerAutomatisation({
@@ -116,7 +130,7 @@ export const actions: Actions = {
     const depot = new DrizzleAutomatisationsRepository();
     const existante = await depot.trouverParCode(tenantId, code);
     if (existante) {
-      return fail(400, { erreur: "Cette automatisation existe déjà." });
+      return fail(400, { erreur: t.erreurAutoExistante });
     }
 
     const automatisation = await depot.creer({
@@ -138,6 +152,7 @@ export const actions: Actions = {
   },
 
   modifier: async (event) => {
+    const t = traductionsFils(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -148,7 +163,7 @@ export const actions: Actions = {
     const depot = new DrizzleAutomatisationsRepository();
     const existante = await depot.trouverParId(tenantId, id);
     if (!existante) {
-      return fail(404, { erreur: "Automatisation introuvable." });
+      return fail(404, { erreur: t.erreurAutoIntrouvable });
     }
 
     try {
@@ -172,7 +187,7 @@ export const actions: Actions = {
       ...(modele ? { modele } : {}),
       ...(sujet ? { sujet } : {}),
     });
-    if (!maj) return fail(404, { erreur: "Automatisation introuvable." });
+    if (!maj) return fail(404, { erreur: t.erreurAutoIntrouvable });
     await tracer(tenantId, session.user?.email ?? "inconnu", "automatisation.modifier", id, {
       libelle,
     });
@@ -180,6 +195,7 @@ export const actions: Actions = {
   },
 
   basculer: async (event) => {
+    const t = traductionsFils(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -187,7 +203,7 @@ export const actions: Actions = {
     const actif = texte(donnees, "actif") === "true";
     const depot = new DrizzleAutomatisationsRepository();
     const maj = await depot.modifier(tenantId, id, { actif });
-    if (!maj) return fail(404, { erreur: "Automatisation introuvable." });
+    if (!maj) return fail(404, { erreur: t.erreurAutoIntrouvable });
     await tracer(tenantId, session.user?.email ?? "inconnu", "automatisation.basculer", id, {
       actif,
     });
@@ -195,6 +211,7 @@ export const actions: Actions = {
   },
 
   supprimer: async (event) => {
+    const t = traductionsFils(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -209,7 +226,7 @@ export const actions: Actions = {
     const supprime = await depot.supprimer(tenantId, id);
     if (!supprime) {
       logErreur("automatisation.supprimer", new Error("introuvable"), { id });
-      return fail(404, { erreur: "Automatisation introuvable." });
+      return fail(404, { erreur: t.erreurAutoIntrouvable });
     }
     await tracer(tenantId, session.user?.email ?? "inconnu", "automatisation.supprimer", id, {});
     redirect(303, "/hote/automatisations?ok=supprime");

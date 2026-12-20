@@ -200,6 +200,15 @@ const verifierMigrations = async (): Promise<string> => {
   }
 };
 
+/**
+ * Backend S3 actif ? En production S3, le préflight ne doit ni exiger le
+ * volume local ni écrire dedans (spec 011, T024) : la complétude du backend
+ * distant est déjà vérifiée par `verifierEnvironnement` (mêmes règles que
+ * `env-production.ts`), et `/secrets` affiche le backend actif.
+ */
+const backendS3Actif = (): boolean =>
+  (process.env.STOCKAGE_BACKEND ?? "local").trim().toLowerCase() === "s3";
+
 const dossierPhotos = (): string => {
   const configure = process.env.STOCKAGE_LOCAL_DIR?.trim();
   if (!configure) throw new Error("STOCKAGE_LOCAL_DIR absente.");
@@ -207,6 +216,7 @@ const dossierPhotos = (): string => {
 };
 
 const verifierDisque = (): string => {
+  if (backendS3Actif()) return "backend S3 actif, volume local sans objet";
   const dossier = dossierPhotos();
   // Le volume peut ne pas encore exister : on mesure le premier parent existant.
   let cible = dossier;
@@ -225,6 +235,7 @@ const verifierDisque = (): string => {
 };
 
 const verifierEcriturePhotos = (): string => {
+  if (backendS3Actif()) return "backend S3 actif, écriture locale sans objet";
   const dossier = dossierPhotos();
   mkdirSync(dossier, { recursive: true });
   const temoin = join(dossier, `.preflight-${process.pid}`);

@@ -8,8 +8,10 @@
 
 import { ErreurMetier } from "@/domain/erreurs";
 import type { EvenementPaiement } from "@/application/ports/paiement";
+import type { CautionRepository } from "@/application/ports/caution-repository";
 import { TraiterPaiementStripe } from "@/application/use-cases/traiter-paiement-stripe";
 import { withTenant } from "@/infrastructure/db/client";
+import { DrizzleCautionRepository } from "@/infrastructure/db/repositories/caution-repository";
 import { DrizzleEcheancesPaiementRepository } from "@/infrastructure/db/repositories/echeances-paiement-repository";
 import { DrizzleFactureRepository } from "@/infrastructure/db/repositories/facture-repository";
 import { DrizzlePaiementRepository } from "@/infrastructure/db/repositories/paiement-repository";
@@ -51,9 +53,99 @@ async function journaliserLitige(evenement: Extract<EvenementPaiement, { type: "
   );
 }
 
+export async function traiterEmpreinte(
+  evenement: Extract<EvenementPaiement, { type: "empreinte" }>,
+  deps: { repo?: CautionRepository; audit?: boolean } = {},
+): Promise<ResultatTraitementStripe> {
+  const tenantId = evenement.metadata.tenant_id;
+  const cautionId = evenement.metadata.caution_id;
+  if (!tenantId || !cautionId) {
+    return { traite: false, reponse: { ignored: true } };
+  }
+
+  const repo = deps.repo ?? new DrizzleCautionRepository();
+  const caution = await repo.trouverParId(tenantId, cautionId);
+  if (!caution) {
+    throw new ErreurMetier(
+      "CAUTION_INVALIDE",
+      "Webhook Stripe : caution inconnue.",
+    );
+  }
+  if (caution.mode !== "empreinte") {
+    return { traite: false, reponse: { ignored: true } };
+  }
+
+  const aujourdHui = new Date().toISOString().slice(0, 10);
+
+  if (evenement.sousType === "autorisee") {
+    await repo.enregistrerEmpreinte(tenantId, cautionId, {
+      empreinteId: evenement.paymentIntentId,
+      empreinteStatut: "requires_capture",
+      expireLe: caution.expireLe ?? null,
+      modeAutorisation: caution.modeAutorisation ?? "standard",
+    });
+    if (caution.statut === "attendue") {
+      await repo.changerStatut(tenantId, cautionId, {
+        statut: "recue",
+        dateReception: aujourdHui,
+      });
+    }
+  } else if (evenement.sousType === "capturee") {
+    if (caution.statut !== "retenue" && caution.statut !== "restituee") {
+      await repo.enregistrerCapture(tenantId, cautionId, {
+        montantCaptureCentimes: evenement.montantCentimes,
+        empreinteStatut: "succeeded",
+        captureLe: new Date(),
+      });
+      await repo.changerStatut(tenantId, cautionId, {
+        statut: evenement.montantCentimes > 0 ? "retenue" : "restituee",
+        dateRestitution:
+          evenement.montantCentimes > 0 ? null : aujourdHui,
+        montantRetenuCentimes: evenement.montantCentimes,
+        motifRetenue:
+          evenement.montantCentimes > 0
+            ? (caution.motifRetenue ?? "Capture Stripe")
+            : null,
+      });
+    }
+  } else if (caution.statut !== "restituee") {
+    await repo.enregistrerCapture(tenantId, cautionId, {
+      montantCaptureCentimes: 0,
+      empreinteStatut: "canceled",
+      captureLe: new Date(),
+    });
+    await repo.changerStatut(tenantId, cautionId, {
+      statut: "restituee",
+      dateRestitution: aujourdHui,
+      montantRetenuCentimes: 0,
+    });
+  }
+
+  if (deps.audit !== false) {
+    await withTenant(tenantId, (tx) =>
+      tx.insert(auditLogs).values({
+        tenantId,
+        qui: "stripe",
+        action: `caution.webhook_${evenement.sousType}`,
+        cible: cautionId,
+        ref: evenement.paymentIntentId,
+        payload: {
+          montantCentimes: evenement.montantCentimes,
+          paymentIntentId: evenement.paymentIntentId,
+        },
+      }),
+    );
+  }
+
+  return { traite: true, reponse: { caution: true } };
+}
+
 export async function traiterEvenementStripe(
   evenement: EvenementPaiement,
 ): Promise<ResultatTraitementStripe> {
+  if (evenement.type === "empreinte") {
+    return traiterEmpreinte(evenement);
+  }
   if (evenement.type === "litige") {
     await journaliserLitige(evenement);
     return { traite: true, reponse: { litige: true } };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formaterMessage } from "@/lib/i18n/message";
 import { LANGUES_STAFF } from "@/lib/i18n-staff";
 import { traductionsRecherche } from "@/lib/i18n-recherche";
 import { traductionsEntite } from "@/lib/i18n-entite";
@@ -36,6 +37,14 @@ import { traductionsDetails } from "@/lib/i18n-details";
 import { traductionsNavigation } from "@/lib/i18n-nav";
 import { traductionsIntervenants } from "@/lib/i18n-intervenants";
 import { traductionsPerimetre } from "@/lib/i18n-perimetre";
+
+function remplir(message: string, valeurs: unknown[]): string {
+  const noms = [...new Set([...message.matchAll(/\{([a-zA-Z_]\w*)(?:,|\})/g)].map((m) => m[1]!))];
+  const objet: Record<string, string | number> = Object.fromEntries(
+    noms.map((nom, i) => [nom, (valeurs[i] ?? valeurs[valeurs.length - 1]) as string | number]),
+  );
+  return formaterMessage(message, objet, "fr-FR");
+}
 
 function chaines(valeur: unknown): string[] {
   if (typeof valeur === "string") return [valeur];
@@ -95,53 +104,53 @@ describe("i18n administration et planning", () => {
   });
 
   it("interpole les données dynamiques", () => {
-    expect(traductionsRecherche("en").resultats(3, "ABC")).toContain("ABC");
-    expect(traductionsPlanning("de").nuits(2)).toContain("2");
-    expect(traductionsCanaux("es").sansImport(4)).toContain("4");
-    expect(traductionsAcces("it").sessions(2)).toContain("2");
-    expect(traductionsSecurite("fr").expireLe("01/01")).toContain("01/01");
-    expect(traductionsMenage("de").photosAide(8)).toContain("8");
-    expect(traductionsMissions("it").titre("marzo")).toContain("marzo");
-    expect(traductionsIntervenants("de").scoreSur(82)).toBe("82/100");
-    expect(traductionsPerimetre("en").viaGroupe("Team")).toContain("Team");
-    expect(traductionsFactures("en").aRelancer(2)).toContain("2");
-    expect(traductionsCompta("de").sejours(3)).toContain("3");
-    expect(traductionsFinance("it").doubleAide("300 €")).toContain("300");
-    expect(traductionsVoyageurs("es").messagesDe("Villa", 4)).toContain("Villa");
-    expect(traductionsRelation("de").registreDe("Haus")).toContain("Haus");
-    expect(traductionsExploitation("it").dossiersDe("Villa", 2)).toContain("Villa");
-    expect(traductionsConformite("es").pConservees(2)).toContain("2");
-    expect(traductionsAdministration("de").progression(2, 5, 40)).toContain("40");
-    expect(traductionsAnnonce("it").mentions(2, 9, 22)).toContain("22");
-    expect(traductionsCommunication("de").aMots(12, 80)).toContain("12");
-    expect(traductionsPrix("es").resume("Villa", "V1", "Base", 3, 2)).toContain("Villa");
-    expect(traductionsProprietaires("en").okRattache("Alice", "Villa")).toContain(
+    expect(remplir(traductionsRecherche("en").resultats, [3, "ABC"])).toContain("ABC");
+    expect(remplir(traductionsPlanning("de").nuits, [2])).toContain("2");
+    expect(remplir(traductionsCanaux("es").sansImport, [4])).toContain("4");
+    expect(remplir(traductionsAcces("it").sessions, [2])).toContain("2");
+    expect(remplir(traductionsSecurite("fr").expireLe, ["01/01"])).toContain("01/01");
+    expect(remplir(traductionsMenage("de").photosAide, [8])).toContain("8");
+    expect(remplir(traductionsMissions("it").titre, ["marzo"])).toContain("marzo");
+    expect(remplir(traductionsIntervenants("de").scoreSur, [82])).toBe("82/100");
+    expect(remplir(traductionsPerimetre("en").viaGroupe, ["Team"])).toContain("Team");
+    expect(remplir(traductionsFactures("en").aRelancer, [2])).toContain("2");
+    expect(remplir(traductionsCompta("de").sejours, [3])).toContain("3");
+    expect(remplir(traductionsFinance("it").doubleAide, ["300 €"])).toContain("300");
+    expect(remplir(traductionsVoyageurs("es").messagesDe, ["Villa", 4])).toContain("Villa");
+    expect(remplir(traductionsRelation("de").registreDe, ["Haus"])).toContain("Haus");
+    expect(remplir(traductionsExploitation("it").dossiersDe, ["Villa", 2])).toContain("Villa");
+    expect(remplir(traductionsConformite("es").pConservees, [2])).toContain("2");
+    expect(remplir(traductionsAdministration("de").progression, [2, 5, 40])).toContain("40");
+    expect(remplir(traductionsAnnonce("it").mentions, [2, 9, 22])).toContain("22");
+    expect(remplir(traductionsCommunication("de").aMots, [12, 80])).toContain("12");
+    expect(remplir(traductionsPrix("es").resume, ["Villa", "V1", "Base", 3, 2])).toContain("Villa");
+    expect(remplir(traductionsProprietaires("en").okRattache, ["Alice", "Villa"])).toContain(
       "Villa",
     );
-    expect(traductionsProprietaires("es").dates("2026-01-01", "2026-02-01")).toContain(
+    expect(remplir(traductionsProprietaires("es").dates, ["2026-01-01", "2026-02-01"])).toContain(
       "2026-02-01",
     );
-    expect(traductionsIntegrations("de").okEnregistre("HA")).toContain("HA");
-    expect(traductionsDispatch("it").missionsAVenir(3)).toContain("3");
-    expect(traductionsDispatch("it").prestatairePour("MIS-1")).toContain("MIS-1");
-    expect(traductionsDispatch("it").messagePour("MIS-1")).toContain("MIS-1");
-    expect(traductionsPhrases("es").phrasesDe("Villa")).toContain("Villa");
-    expect(traductionsTourisme("de").lieux(4)).toContain("4");
-    expect(traductionsTranquillite("it").carnetDe("Casa", 2)).toContain("Casa");
-    expect(traductionsExtras("de").okCree("Frühstück")).toContain("Frühstück");
-    expect(traductionsExtras("en").resume(3, 1)).toContain("3");
-    expect(traductionsStocks("es").consommablesDe("Villa")).toContain("Villa");
-    expect(traductionsInventaire("de").biensDe("Villa")).toContain("Villa");
-    expect(traductionsEntretienDomaine("es").eNouvelle("Villa")).toContain("Villa");
-    expect(traductionsEntretienDomaine("it").dDnsDetail("x.test", "jeton")).toContain("jeton");
-    expect(traductionsEtatsDesLieux("de").nouvelle("Villa")).toContain("Villa");
-    expect(traductionsPlanningImport("en").fluxOk("Airbnb")).toContain("Airbnb");
-    expect(traductionsDetails("it").fOuvertPar("Camille", "01/01")).toContain("Camille");
+    expect(remplir(traductionsIntegrations("de").okEnregistre, ["HA"])).toContain("HA");
+    expect(remplir(traductionsDispatch("it").missionsAVenir, [3])).toContain("3");
+    expect(remplir(traductionsDispatch("it").prestatairePour, ["MIS-1"])).toContain("MIS-1");
+    expect(remplir(traductionsDispatch("it").messagePour, ["MIS-1"])).toContain("MIS-1");
+    expect(remplir(traductionsPhrases("es").phrasesDe, ["Villa"])).toContain("Villa");
+    expect(remplir(traductionsTourisme("de").lieux, [4])).toContain("4");
+    expect(remplir(traductionsTranquillite("it").carnetDe, ["Casa", 2])).toContain("Casa");
+    expect(remplir(traductionsExtras("de").okCree, ["Frühstück"])).toContain("Frühstück");
+    expect(remplir(traductionsExtras("en").resume, [3, 1])).toContain("3");
+    expect(remplir(traductionsStocks("es").consommablesDe, ["Villa"])).toContain("Villa");
+    expect(remplir(traductionsInventaire("de").biensDe, ["Villa"])).toContain("Villa");
+    expect(remplir(traductionsEntretienDomaine("es").eNouvelle, ["Villa"])).toContain("Villa");
+    expect(remplir(traductionsEntretienDomaine("it").dDnsDetail, ["x.test", "jeton"])).toContain("jeton");
+    expect(remplir(traductionsEtatsDesLieux("de").nouvelle, ["Villa"])).toContain("Villa");
+    expect(remplir(traductionsPlanningImport("en").fluxOk, ["Airbnb"])).toContain("Airbnb");
+    expect(remplir(traductionsDetails("it").fOuvertPar, ["Camille", "01/01"])).toContain("Camille");
     expect(traductionsDetails("es").pTitre).toContain("romoc");
-    expect(traductionsNavigation("de").apercuLectureSeule("Hôte")).toContain("Hôte");
-    expect(traductionsReglagesGroupe("es").apercuModifies(3)).toContain("3");
+    expect(remplir(traductionsNavigation("de").apercuLectureSeule, ["Hôte"])).toContain("Hôte");
+    expect(remplir(traductionsReglagesGroupe("es").apercuModifies, [3])).toContain("3");
     expect(
-      traductionsReglagesGroupe("it").resumeReglages(2, 5, "Base"),
+      remplir(traductionsReglagesGroupe("it").resumeReglages, [2, 5, "Base"]),
     ).toContain("2");
   });
 
@@ -150,7 +159,7 @@ describe("i18n administration et planning", () => {
     expect(traductionsEntite("xx").titre).toBe("Entité juridique");
     expect(traductionsAcces("xx").titre).toBe("Registre des accès");
     expect(traductionsSecurite("xx").titrePage).toContain("Sécurité");
-    expect(traductionsPlanning("xx").titre("novembre")).toContain("Planning");
+    expect(remplir(traductionsPlanning("xx").titre, ["novembre"])).toContain("Planning");
     expect(traductionsCanaux("xx").titre).toBe("Channel manager");
     expect(traductionsMenage("xx").titre).toBe("Ménage");
     expect(traductionsMissions("xx").creer).toBe("Créer une mission");

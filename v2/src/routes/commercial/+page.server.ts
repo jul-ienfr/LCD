@@ -8,28 +8,37 @@ import { DrizzleProspectRepository } from "@/infrastructure/db/repositories/pros
 import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { traductionsCommercial } from "@/lib/i18n-commercial";
 import type { Actions, PageServerLoad } from "./$types";
 
-const COLONNES: { statut: StatutProspect; libelle: string }[] = [
-  { statut: "nouveau", libelle: "Nouveau" },
-  { statut: "qualifie", libelle: "Qualifié" },
-  { statut: "visite", libelle: "Visite" },
-  { statut: "offre", libelle: "Offre" },
-  { statut: "gagne", libelle: "Gagné" },
-  { statut: "perdu", libelle: "Perdu" },
+const COLONNES: StatutProspect[] = [
+  "nouveau",
+  "qualifie",
+  "visite",
+  "offre",
+  "gagne",
+  "perdu",
 ];
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsCommercial(langue);
+  const statuts = traductionsStatuts(langue);
   const session = requireRole(event, ["commercial", "admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const prospects = await new DrizzleProspectRepository().lister(tenantId);
   const offres = await new DrizzleOffreRepository().lister(tenantId);
 
   return {
-    prospection: COLONNES.map((colonne) => ({
-      ...colonne,
+    t,
+    langue,
+    prospection: COLONNES.map((statut) => ({
+      statut,
+      libelle: statuts[statut],
       items: prospects
-        .filter((prospect) => prospect.statut === colonne.statut)
+        .filter((prospect) => prospect.statut === statut)
         .map((prospect) => ({
           id: prospect.id,
           nom: prospect.nom,
@@ -73,11 +82,11 @@ export const actions = {
           payload: { statut: prospect.statut, source: prospect.source },
         }),
       );
-      return { ok: true, message: `Prospect ${prospect.nom} créé.` };
+      return { ok: true, code: "okCree" as const, nom: prospect.nom };
     } catch (error) {
-      if (error instanceof ErreurMetier) return fail(400, { ok: false, message: error.message });
+      if (error instanceof ErreurMetier) return fail(400, { ok: false, code: "metier" as const, message: error.message });
       logErreur("commercial.creer", error, { tenantId });
-      return fail(500, { ok: false, message: "Erreur inattendue. Réessayez." });
+      return fail(500, { ok: false, code: "erreurInattendue" as const });
     }
   },
 } satisfies Actions;

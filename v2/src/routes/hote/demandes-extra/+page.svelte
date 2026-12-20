@@ -1,42 +1,55 @@
 <script lang="ts">
+  import { formaterEuros } from "@/lib/i18n/formater";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
+  const t = $derived(data.t);
 
   function formatDateHeure(iso: string | null): string {
     if (!iso) return "—";
     return iso;
   }
+
+  const messageErreur = $derived.by(() => {
+    if (!erreur) return null;
+    if (erreur === "decision-invalide") return t.erreurDecision;
+    if (erreur === "demande-introuvable") return t.erreurIntrouvable;
+    if (erreur === "echec-persistance") return t.erreurPersistance;
+    if (erreur === "deja-decidee") return t.erreurDejaDecidee;
+    if (erreur === "motif-invalide") return t.erreurMotifInvalide;
+    return t.erreurInattendue;
+  });
 </script>
 
 <svelte:head>
-  <title>Demandes d'extras — LCD Parc</title>
+  <title>{t.titrePage}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-4xl space-y-8 px-6 py-12">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-2">
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-        Gestion des extras
+        {t.surtitre}
       </p>
-      <h1 class="text-3xl font-semibold tracking-tight">Demandes d'extras</h1>
+      <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
       <p class="text-encre-douce">
-        Validez ou refusez les demandes de départ tardif, arrivée anticipée, lit bébé, etc.
+        {t.description}
       </p>
     </div>
-    <a class="ui-lien-action text-sm" href="/hote">← Tableau de bord</a>
+    <a class="ui-lien-action text-sm" href="/hote">{t.retour}</a>
   </header>
 
   <!-- Filtres par statut -->
-  <nav class="flex flex-wrap gap-2" aria-label="Filtrer par statut">
+  <nav class="flex flex-wrap gap-2" aria-label={t.filtrerStatut}>
     <a
       class="ui-bouton ui-bouton--petit {data.statut === '' ? 'ui-bouton--primaire' : 'ui-bouton--secondaire'}"
       href="/hote/demandes-extra"
       aria-current={data.statut === "" ? "page" : undefined}
     >
-      Toutes
+      {t.toutes}
     </a>
     {#each data.statuts as statut (statut)}
       <a
@@ -52,29 +65,21 @@
   <!-- Messages de résultat -->
   {#if data.ok}
     <p class="ui-alerte ui-alerte--ok" role="status">
-      Demande mise à jour : {data.libellesStatut[data.ok] ?? data.ok}.
+      {tf(t.okMiseAJour, { statut: data.libellesStatut[data.ok] ?? data.ok }, data.langue)}
     </p>
   {/if}
-  {#if erreur}
+  {#if messageErreur}
     <p class="ui-alerte ui-alerte--danger" role="alert">
-      {#if erreur === "decision-invalide"}
-        Décision invalide.
-      {:else if erreur === "demande-introuvable"}
-        Demande introuvable.
-      {:else if erreur === "echec-persistance"}
-        Échec de l'enregistrement.
-      {:else if erreur === "demande"}
-        Erreur inattendue. Réessayez.
-      {:else}
-        {erreur}
-      {/if}
+      {messageErreur}
     </p>
   {/if}
 
   <!-- Liste des demandes -->
   {#if data.demandes.length === 0}
     <section class="ui-carte py-8 text-center text-encre-douce">
-      Aucune demande d'extra{data.statut ? ` au statut « ${data.libellesStatut[data.statut]} »` : ""}.
+      {data.statut
+        ? tf(t.aucuneStatut, { statut: data.libellesStatut[data.statut] }, data.langue)
+        : t.aucune}
     </section>
   {:else}
     <div class="space-y-4">
@@ -84,17 +89,17 @@
             <div class="space-y-1">
               <h2 class="text-lg font-semibold">
                 {demande.libelleType}
-                <span class="ml-2 text-sm font-normal text-encre-faine">{demande.ref}</span>
+                <span class="ms-2 text-sm font-normal text-encre-faine">{demande.ref}</span>
               </h2>
               <p class="text-sm text-encre-douce">
-                Créée le {formatDateHeure(demande.creeLe)}
+                {tf(t.creeeLe, { date: formatDateHeure(demande.creeLe) }, data.langue)}
                 {#if demande.decideeLe}
-                  · Décidée le {formatDateHeure(demande.decideeLe)} par {demande.decideePar}
+                  {tf(t.decideeLe, { date: formatDateHeure(demande.decideeLe), par: demande.decideePar ?? "" }, data.langue)}
                 {/if}
               </p>
             </div>
-            <div class="text-right">
-              <p class="text-xl font-bold">{demande.prixFormatte}</p>
+            <div class="text-end">
+              <p class="text-xl font-bold">{formaterEuros(demande.prixCentimes, data.langue)}</p>
               <p class="text-sm text-encre-faine">{data.libellesStatut[demande.statut]}</p>
             </div>
           </div>
@@ -107,7 +112,7 @@
 
           {#if demande.motifRefus}
             <p class="rounded bg-danger/10 p-3 text-sm text-danger">
-              Motif du refus : {demande.motifRefus}
+              {tf(t.motifRefus, { motif: demande.motifRefus }, data.langue)}
             </p>
           {/if}
 
@@ -117,11 +122,11 @@
               <input type="hidden" name="id" value={demande.id} />
 
               <label class="ui-champ-groupe flex-1">
-                <span class="ui-label">Motif de refus (obligatoire si refus)</span>
+                <span class="ui-label">{t.motifLabel}</span>
                 <input
                   class="ui-champ"
                   name="motifRefus"
-                  placeholder="Ex : Impossible ce jour-là, logement complet…"
+                  placeholder={t.motifPlaceholder}
                   minlength="10"
                 />
               </label>
@@ -135,7 +140,7 @@
                   name="decision"
                   value="validee"
                 >
-                  ✓ Valider
+                  {t.valider}
                 </button>
                 <button
                   class="ui-bouton ui-bouton--danger ui-bouton--petit"
@@ -143,7 +148,7 @@
                   name="decision"
                   value="refusee"
                 >
-                  ✗ Refuser
+                  {t.refuser}
                 </button>
               </div>
             </form>
@@ -153,5 +158,5 @@
     </div>
   {/if}
 
-  <a class="ui-lien-action text-sm" href="/hote">← Retour au tableau de bord</a>
+  <a class="ui-lien-action text-sm" href="/hote">{t.retourBas}</a>
 </main>

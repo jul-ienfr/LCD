@@ -273,7 +273,7 @@ export default async function PageCautions({
                         <label className="text-xs text-encre-douce">
                           Retenue (€)
                           <input
-                            className="ml-2 w-24 rounded-lg border border-bordure p-2 text-sm"
+                            className="ms-2 w-24 rounded-lg border border-bordure p-2 text-sm"
                             inputMode="decimal"
                             name="montantRetenuEuros"
                             placeholder="100"
@@ -283,7 +283,7 @@ export default async function PageCautions({
                         <label className="text-xs text-encre-douce">
                           Motif
                           <input
-                            className="ml-2 rounded-lg border border-bordure p-2 text-sm"
+                            className="ms-2 rounded-lg border border-bordure p-2 text-sm"
                             name="motifRetenue"
                             placeholder="Dégât"
                             required

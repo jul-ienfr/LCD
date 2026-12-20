@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { ActionData, PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -100,7 +100,7 @@
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div role="region" tabindex="0" aria-label={tNav.tableauDefilant}  class="overflow-x-auto rounded-carte border border-bordure bg-surface">
-        <table class="w-full min-w-[760px] text-left text-sm">
+        <table class="w-full min-w-[760px] text-start text-sm">
           <thead
             class="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine"
           >

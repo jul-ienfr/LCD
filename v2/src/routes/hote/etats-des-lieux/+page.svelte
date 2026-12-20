@@ -1,11 +1,13 @@
-<script lang="ts">
-  import { traductionsEtatsDesLieux } from "@/lib/i18n-etats-des-lieux";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import type { PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data }: { data: PageData } = $props();
-  const t = $derived(traductionsEtatsDesLieux((data as { langue?: string }).langue ?? "fr"));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -58,7 +60,7 @@
     <section class="ui-carte space-y-4">
       <div>
         <h2 class="text-lg font-semibold">
-          {t.nouvelle(data.logement.nom)}
+          {tf(t.nouvelle, { nom: data.logement.nom }, data.langue)}
         </h2>
         <p class="mt-1 text-sm text-encre-douce">{t.nouvelleAide}</p>
       </div>

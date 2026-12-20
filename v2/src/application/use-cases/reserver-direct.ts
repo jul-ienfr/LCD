@@ -98,11 +98,6 @@ export class ReserverDirect {
       );
     }
 
-    const { reservation } = await this.demander.executer({
-      ...input,
-      totalCentimes,
-    });
-
     const echeancier = construireEcheancier({
       totalSejourCentimes: totalCentimes,
       arrivee: new Date(`${input.debut}T00:00:00Z`),
@@ -111,21 +106,36 @@ export class ReserverDirect {
       joursSoldeAvantArrivee: input.joursSoldeAvantArrivee ?? 30,
       cautionCentimes: input.cautionCentimes,
     });
+    const echeancesPreparees = [
+      echeancier.acompte,
+      echeancier.solde,
+      ...(echeancier.caution ? [echeancier.caution] : []),
+    ].map((echeance) => ({
+      tenantId: input.tenantId,
+      type: echeance.type,
+      montantCentimes: echeance.montantCentimes,
+      exigibleLe: echeance.exigibleLe.toISOString().slice(0, 10),
+      statut: echeance.statut,
+    }));
 
-    const echeances = await this.echeances.creerPlusieurs(
-      [
-        echeancier.acompte,
-        echeancier.solde,
-        ...(echeancier.caution ? [echeancier.caution] : []),
-      ].map((echeance) => ({
-        tenantId: input.tenantId,
-        reservationId: reservation.id,
-        type: echeance.type,
-        montantCentimes: echeance.montantCentimes,
-        exigibleLe: echeance.exigibleLe.toISOString().slice(0, 10),
-        statut: echeance.statut,
-      })),
-    );
+    // T042 : le dépôt réel crée réservation + échéances en une transaction.
+    const { reservation, echeancesCreees } = await this.demander.executer({
+      ...input,
+      totalCentimes,
+      statut: input.statut ?? "confirmee",
+      echeances: echeancesPreparees,
+    });
+
+    // Repli pour les dépôts mémoire qui ignorent `creerAvecEcheances`.
+    const echeances =
+      echeancesCreees && echeancesCreees.length === echeancesPreparees.length
+        ? echeancesCreees
+        : await this.echeances.creerPlusieurs(
+            echeancesPreparees.map((echeance) => ({
+              ...echeance,
+              reservationId: reservation.id,
+            })),
+          );
 
     return {
       reservation,

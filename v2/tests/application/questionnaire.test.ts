@@ -35,6 +35,14 @@ class MemoireQuestionnaires implements QuestionnairesRepository {
       (q) => q.tenantId === tenantId && q.logementId === logementId,
     );
   }
+  async listerParTenant(tenantId: string, depuis: Date, jusqua: Date) {
+    return this.items.filter(
+      (q) =>
+        q.tenantId === tenantId &&
+        q.createdAt >= depuis &&
+        q.createdAt <= jusqua,
+    );
+  }
 }
 
 async function preparer() {

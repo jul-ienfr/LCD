@@ -20,6 +20,7 @@ import type { EmailSender } from "../ports/email";
 import type { StockageFichiers } from "../ports/stockage";
 import type { EnvoisRelevesRepository, RelevesRepository } from "../ports/releves-repository";
 import type { ReleveProprietaire } from "@/domain/releve-proprietaire";
+import { messageReleve } from "@/lib/server/email-documents";
 
 export interface EnvoyerReleveInput {
   tenantId: string;
@@ -32,6 +33,10 @@ export interface EnvoyerReleveInput {
   cleStockage: string;
   /** Couleur d'accent du PDF (issue du thème tenant). */
   accent?: string | null;
+  /** Langue du propriétaire pour l'e-mail ; défaut français. */
+  langue?: string;
+  /** Nom de l'espace expéditeur (pied d'e-mail). */
+  tenantNom?: string;
 }
 
 export interface ResultatEnvoyerReleve {
@@ -101,17 +106,17 @@ export class EnvoyerReleve {
     if (this.email) {
       const libellePeriode = `${releve.moisDebut} – ${releve.moisFin}`;
       try {
+        const message = messageReleve(
+          {
+            proprietaireNom: input.proprietaireNom,
+            periode: libellePeriode,
+            tenantNom: input.tenantNom,
+          },
+          input.langue ?? "fr",
+        );
         await this.email.envoyer({
+          ...message,
           to: input.emailDestinataire,
-          subject: `Relevé propriétaire ${libellePeriode}`,
-          text: [
-            `Bonjour ${input.proprietaireNom},`,
-            "",
-            `Veuillez trouver ci-joint votre relevé propriétaire pour la période ${libellePeriode}.`,
-            "",
-            "Cordialement,",
-            "LCD Parc",
-          ].join("\n"),
           attachments: [
             {
               filename: `releve-${releve.moisDebut}-${releve.periode}.pdf`,

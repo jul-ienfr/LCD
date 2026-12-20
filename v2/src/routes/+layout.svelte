@@ -18,7 +18,6 @@
     type ResultatAction,
   } from "@/lib/client/notifications";
   import { styleTheme, themeResolu } from "@/lib/apparence";
-  import { traductionsPubliques } from "@/lib/i18n-public";
   import type { LayoutData } from "./$types";
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
@@ -39,7 +38,7 @@
       (prefixe) => page.url.pathname.startsWith(prefixe),
     ),
   );
-  const t = $derived(traductionsPubliques(data.langue));
+  const t = $derived(data.tCommun);
   const doublon = $derived(page.url.searchParams.get("doublon") === "1");
 
   // FR-042 : chaque résultat d'action (échec en priorité) double son message
@@ -162,10 +161,10 @@
 
 {#if data.apercu}
   <div class="apercu-bandeau" role="status">
-    <span>Aperçu du brouillon — visible uniquement par vous.</span>
+    <span>{t.apercuBandeau}</span>
     <form method="POST" action="/apercu/fin">
       <button class="ui-bouton ui-bouton--fantome ui-bouton--petit" type="submit">
-        Quitter l’aperçu
+        {t.apercuQuitter}
       </button>
     </form>
   </div>
@@ -173,9 +172,9 @@
 
 {#if data.lite}
   <div class="mode-lite-bandeau" role="status">
-    <span>Version légère active.</span>
+    <span>{t.modeLiteBandeau}</span>
     <a class="ui-lien text-sm" href={`/api/lite?on=0&retour=${encodeURIComponent(retour)}`}>
-      Revenir à la version complète
+      {t.modeLiteRetour}
     </a>
   </div>
 {/if}
@@ -191,27 +190,23 @@
   {@render children()}
 
   {#if data.suivi?.actif && !data.utilisateur && !data.cookiesOk && !pageAuth}
-    <section class="cookies-bandeau" aria-label="Choix de suivi">
-      <p>
-        Nous utilisons des cookies essentiels et, avec votre accord, des outils
-        de mesure d’audience et de publicité pour comprendre les visites et
-        améliorer nos offres. Vous pouvez refuser sans perdre l’accès au site.
-      </p>
+    <section class="cookies-bandeau" aria-label={t.cookiesRegion}>
+      <p>{t.cookiesTexte}</p>
       <div class="flex flex-wrap items-center gap-4">
         <a
           class="ui-lien inline-flex min-h-11 min-w-11 items-center justify-center text-sm"
-          href="/consentement">Personnaliser</a
+          href="/consentement">{t.cookiesPersonnaliser}</a
         >
         <form method="POST" action="/consentement?/refus">
           <input type="hidden" name="retour" value={retour} />
           <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">
-            Refuser
+            {t.cookiesRefuser}
           </button>
         </form>
         <form method="POST" action="/consentement?/tout">
           <input type="hidden" name="retour" value={retour} />
           <button class="ui-bouton ui-bouton--petit" type="submit">
-            Tout accepter
+            {t.cookiesToutAccepter}
           </button>
         </form>
       </div>

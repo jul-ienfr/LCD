@@ -15,6 +15,12 @@ import IndicateurEtapes from "../../src/lib/components/ui/indicateur-etapes.svel
 import LienEvitement from "../../src/lib/components/ui/lien-evitement.svelte";
 import ResumePrix from "../../src/lib/components/ui/resume-prix.svelte";
 import SelecteurLangue from "../../src/lib/components/ui/selecteur-langue.svelte";
+import { catalogueInvite } from "../../src/lib/i18n/catalogues/invite";
+
+const fr = catalogueInvite("fr").composants;
+const en = catalogueInvite("en").composants;
+const de = catalogueInvite("de").composants;
+const choisirLangueFr = catalogueInvite("fr").commun.choisirLangue;
 
 function occurrences(html: string, motif: string): number {
   return html.split(motif).length - 1;
@@ -27,7 +33,9 @@ function rendu(html: string): string {
 
 describe("lien-evitement", () => {
   it("pointe le contenu principal avec la classe globale", () => {
-    const { body } = render(LienEvitement);
+    const { body } = render(LienEvitement, {
+      props: { libelle: fr.allerAuContenu },
+    });
     expect(body).toContain('class="lien-evitement"');
     expect(body).toContain('href="#contenu"');
     expect(body).toContain("Aller au contenu");
@@ -40,33 +48,40 @@ describe("lien-evitement", () => {
     expect(body).toContain('href="#principal"');
     expect(body).toContain("Aller au formulaire");
 
-    const allemand = render(LienEvitement, { props: { langue: "de" } });
+    const allemand = render(LienEvitement, {
+      props: { libelle: de.allerAuContenu },
+    });
     expect(allemand.body).toContain("Zum Inhalt springen");
   });
 });
 
 describe("selecteur-langue", () => {
-  it("rend six liens GET qui conservent le chemin", () => {
+  it("rend un lien GET par langue en conservant le chemin", () => {
     const { body } = render(SelecteurLangue, {
-      props: { langue: "fr", chemin: "/aide" },
+      props: { langue: "fr", libelle: choisirLangueFr, chemin: "/aide" },
     });
-    expect(occurrences(body, "?lang=")).toBe(6);
+    expect(occurrences(body, "?lang=")).toBeGreaterThanOrEqual(6);
     expect(body).toContain('href="/aide?lang=fr"');
     expect(body).toContain('href="/aide?lang=de"');
     expect(body).toContain('href="/aide?lang=nl"');
     expect(body).toContain('hreflang="it"');
+    expect(body).toContain(`aria-label="${choisirLangueFr}"`);
   });
 
   it("signale la langue active une seule fois, sans dépendre de la couleur", () => {
-    const { body } = render(SelecteurLangue, { props: { langue: "es" } });
+    const { body } = render(SelecteurLangue, {
+      props: { langue: "es", libelle: choisirLangueFr },
+    });
     expect(occurrences(body, 'aria-current="true"')).toBe(1);
     expect(occurrences(body, "ui-puce-active")).toBe(1);
-    expect(occurrences(body, "ui-puce")).toBe(6);
+    expect(occurrences(body, "ui-puce")).toBeGreaterThanOrEqual(6);
     expect(body).toContain('href="?lang=es"');
   });
 
   it("donne le nom natif de la langue en texte pour lecteurs d'écran", () => {
-    const { body } = render(SelecteurLangue, { props: { langue: "fr" } });
+    const { body } = render(SelecteurLangue, {
+      props: { langue: "fr", libelle: choisirLangueFr },
+    });
     expect(body).toContain("Français");
     expect(body).toContain("Deutsch");
   });
@@ -81,7 +96,12 @@ describe("indicateur-etapes", () => {
 
   it("rend une liste ordonnée numérotée et nommée", () => {
     const { body } = render(IndicateurEtapes, {
-      props: { etapes, active: "voyageurs" },
+      props: {
+        etapes,
+        active: "voyageurs",
+        libelle: fr.etapesNom,
+        enCours: fr.etapeEnCours,
+      },
     });
     expect(body).toContain("<ol");
     expect(occurrences(body, "<li")).toBe(3);
@@ -92,7 +112,12 @@ describe("indicateur-etapes", () => {
 
   it("marque uniquement l'étape courante et l'annonce en toutes lettres", () => {
     const { body } = render(IndicateurEtapes, {
-      props: { etapes, active: "voyageurs" },
+      props: {
+        etapes,
+        active: "voyageurs",
+        libelle: fr.etapesNom,
+        enCours: fr.etapeEnCours,
+      },
     });
     expect(occurrences(body, 'aria-current="step"')).toBe(1);
     expect(occurrences(body, "ui-puce-active")).toBe(1);
@@ -101,15 +126,27 @@ describe("indicateur-etapes", () => {
 
   it("reste robuste si l'étape active est inconnue et se traduit", () => {
     const inconnue = render(IndicateurEtapes, {
-      props: { etapes, active: "etape-absente" },
+      props: {
+        etapes,
+        active: "etape-absente",
+        libelle: fr.etapesNom,
+        enCours: fr.etapeEnCours,
+      },
     });
     expect(occurrences(inconnue.body, 'aria-current="step"')).toBe(0);
 
     const anglais = render(IndicateurEtapes, {
-      props: { etapes, active: "dates", langue: "en" },
+      props: {
+        etapes,
+        active: "dates",
+        libelle: en.etapesNom,
+        enCours: en.etapeEnCours,
+      },
     });
-    expect(anglais.body).toContain("Progress steps");
-    expect(anglais.body).toContain("current step");
+    expect(en.etapesNom).not.toBe(fr.etapesNom);
+    expect(en.etapeEnCours).not.toBe(fr.etapeEnCours);
+    expect(anglais.body).toContain(en.etapesNom);
+    expect(anglais.body).toContain(en.etapeEnCours);
   });
 });
 
@@ -122,6 +159,7 @@ describe("resume-prix", () => {
         prixNuitCentimes: 20000,
         totalCentimes: 40000,
         inclusions: ["Linge hôtelier", "Ménage final"],
+        libelles: fr,
       },
     });
     expect(body).toContain("<dl");
@@ -135,6 +173,22 @@ describe("resume-prix", () => {
     expect(body).toContain("Ménage final");
   });
 
+  it("met les libellés au singulier quand il y a une unité", () => {
+    const { body } = render(ResumePrix, {
+      props: {
+        nuits: 1,
+        voyageurs: 1,
+        prixNuitCentimes: 12000,
+        totalCentimes: 12000,
+        libelles: fr,
+      },
+    });
+    expect(body).toContain("Nuit");
+    expect(body).not.toContain("Nuits");
+    expect(body).toContain("Voyageur");
+    expect(body).not.toContain("Voyageurs");
+  });
+
   it("formate les centimes côté serveur avec la devise demandée", () => {
     const { body } = render(ResumePrix, {
       props: {
@@ -142,6 +196,7 @@ describe("resume-prix", () => {
         voyageurs: 2,
         prixNuitCentimes: 125000,
         totalCentimes: 125000,
+        libelles: fr,
       },
     });
     expect(body).toContain("1");
@@ -158,6 +213,7 @@ describe("resume-prix", () => {
         voyageurs: 2,
         prixNuitCentimes: 10000,
         totalCentimes: 10000,
+        libelles: fr,
       },
     });
     expect(sansTaxe.body).not.toContain("Taxe de séjour");
@@ -169,6 +225,7 @@ describe("resume-prix", () => {
         prixNuitCentimes: 10000,
         totalCentimes: 12400,
         taxeCentimes: 2400,
+        libelles: fr,
       },
     });
     expect(avecTaxe.body).toContain("Taxe de séjour");
@@ -183,6 +240,7 @@ describe("resume-prix", () => {
         totalCentimes: 28500,
         langue: "en",
         devise: "EURO",
+        libelles: en,
       },
     });
     expect(anglais.body).toContain("Nights");
@@ -199,6 +257,7 @@ describe("barre-action-mobile", () => {
     ecrireLibelle: "Écrire",
     guideHref: "#guide",
     guideLibelle: "Guide",
+    libelle: fr.actions,
   };
 
   it("ne rend rien sans action : aucune barre vide", () => {
@@ -212,7 +271,7 @@ describe("barre-action-mobile", () => {
         '<a class="ui-bouton ui-bouton--primaire" href="/reserver">Réserver</a>',
     }));
     const { body } = render(BarreActionMobile, {
-      props: { actions, langue: "fr" },
+      props: { actions, libelle: fr.actions },
     });
     expect(body).toContain('href="/reserver"');
     expect(body).toContain("Réserver");
@@ -244,7 +303,7 @@ describe("barre-action-mobile", () => {
 
   it("traduit le nom accessible et n'invente aucune action incomplète", () => {
     const allemand = render(BarreActionMobile, {
-      props: { ...actionsNommees, langue: "de" },
+      props: { ...actionsNommees, libelle: de.actions },
     });
     expect(allemand.body).toContain('aria-label="Aktionen"');
 

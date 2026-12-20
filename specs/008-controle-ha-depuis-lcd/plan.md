@@ -1,7 +1,7 @@
 # Implementation Plan: Contrôle du Home Assistant de l'appartement depuis LCD
 
 ```text
-Statut : BROUILLON — à valider
+Statut : IMPLÉMENTÉ — 49/49 tâches (2026-12-05)
 Date : 2026-12-02
 Propriétaire : fondateur
 Portée : pilotage HA par profil depuis LCD (admin, gestionnaire, propriétaire, voyageur)

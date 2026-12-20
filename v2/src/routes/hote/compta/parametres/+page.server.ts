@@ -11,6 +11,7 @@ import { DrizzleParametresFiscauxRepository } from "@/infrastructure/db/reposito
 import { auditLogs } from "@/infrastructure/db/schema";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { traductionsCompta } from "@/lib/i18n-compta";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 import { logErreur } from "@/lib/logger";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
@@ -26,12 +27,14 @@ function centimesOuNull(valeur: FormDataEntryValue | null): number | null {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsCompta(langue);
   const session = requireRole(event, ["admin", "hote", "comptable"]);
   const tenantId = tenantIdDeSession(session);
   const parametres = await new ObtenirParametresFiscaux(
     new DrizzleParametresFiscauxRepository(),
   ).executer(tenantId);
-  const langue = langueRequete(event);
 
   return {
     langue,
@@ -45,8 +48,8 @@ export const load: PageServerLoad = async (event) => {
       taxeLibelle: formaterEuros(parametres.taxeSejourNuitPersonneCentimes),
       plafondLibelle:
         parametres.taxeSejourPlafondCentimes === null
-          ? "sans plafond"
-          : `plafond ${formaterEuros(parametres.taxeSejourPlafondCentimes)}`,
+          ? t.paramsSansPlafond
+          : tf(t.paramsPlafond, { montant: formaterEuros(parametres.taxeSejourPlafondCentimes) }, langue),
     },
     ok: event.url.searchParams.get("ok") === "1",
     erreur: event.url.searchParams.get("erreur"),

@@ -2,6 +2,7 @@ import type { EtatMaintenance } from "@/domain/maintenance";
 import type { Apparence } from "@/domain/apparence/types";
 import { themeResolu, styleTheme } from "@/lib/apparence";
 import { traductionsMaintenance } from "@/lib/i18n/public/maintenance";
+import { formaterDateHeure } from "@/lib/i18n/formater";
 import type { LanguePublique } from "@/domain/page-publique";
 
 /**
@@ -36,10 +37,7 @@ export function pageMaintenance(input: {
   const message = input.etat.message ?? t.texteDefaut;
   const depuis = input.etat.debutLe
     ? `<p class="quand">Depuis le ${echapper(
-        new Intl.DateTimeFormat("fr-FR", {
-          dateStyle: "short",
-          timeStyle: "short",
-        }).format(new Date(input.etat.debutLe)),
+        formaterDateHeure(new Date(input.etat.debutLe), input.langue, "short"),
       )}</p>`
     : "";
 

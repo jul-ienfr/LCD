@@ -1,201 +1,227 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { creerStockageS3 } from "@/infrastructure/adapters/stockage-s3";
+import { describe, expect, it, vi } from "vitest";
+import {
+  creerStockageS3,
+  type ClientS3,
+} from "@/infrastructure/adapters/stockage-s3";
 
 /**
- * Adapter S3-compatible.
+ * Adapter S3-compatible via le SDK officiel (`@aws-sdk/client-s3`).
  *
  * Deux niveaux, comme les contrats fournisseurs :
- * 1. **contrat de forme**, toujours exécuté, `fetch` simulé : forme de l'URL,
- *    en-têtes signés, corps, statuts, idempotence, erreurs ;
+ * 1. **contrat de forme**, toujours exécuté, client SDK simulé : commandes,
+ *    clés validées AVANT réseau, création de seau, erreurs, idempotence,
+ *    présignature déléguée ;
  * 2. **partie live**, opt-in (`S3_TESTS=1`) contre un S3Mock/MinIO local : elle
- *    prouve le format sur le réseau, jamais en production.
+ *    prouve le format réel sur le réseau, jamais en production.
  */
 
 const IDENTIFIANTS = {
   accessKeyId: "AKIDEXAMPLE",
   secretAccessKey: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
 };
-const DATE = new Date("2015-08-30T12:36:00.000Z");
 
-function adapter(fetchImpl: typeof fetch) {
+type CommandeRecue = { nom: string; entree: Record<string, unknown> };
+
+function erreurSdk(nom: string, statut?: number): Error {
+  const erreur = new Error(nom) as Error & {
+    name: string;
+    $metadata?: { httpStatusCode: number };
+  };
+  erreur.name = nom;
+  if (statut !== undefined) erreur.$metadata = { httpStatusCode: statut };
+  return erreur;
+}
+
+/** Client SDK factice : projette les commandes sur leur nom + entrée. */
+function clientFactice(
+  comportement: (commande: unknown) => Promise<unknown>,
+): { client: ClientS3; recus: CommandeRecue[] } {
+  const recus: CommandeRecue[] = [];
+  const client: ClientS3 = {
+    send: vi.fn(async (commande: unknown) => {
+      const entree = (
+        commande as { input?: Record<string, unknown> }
+      ).input ?? {};
+      const nom = (commande as { constructor?: { name?: string } }).constructor
+        ?.name ?? "Inconnu";
+      recus.push({ nom, entree });
+      return comportement(commande);
+    }),
+  };
+  return { client, recus };
+}
+
+function adapter(client: ClientS3) {
   return creerStockageS3({
     endpoint: "http://127.0.0.1:9000",
     seau: "lcd",
     region: "us-east-1",
     identifiants: IDENTIFIANTS,
-    fetchImpl,
-    maintenant: () => DATE,
+    client,
+    presigner: async () => "https://signee.example.test/lcd/photos/a.jpg?X-Amz-Signature=abc",
   });
 }
-
-/** `fetch` simulé qui répond selon la méthode et le chemin. */
-function fetchSimule(
-  reponses: Record<string, Response | (() => Response)>,
-): ReturnType<typeof vi.fn> {
-  return vi.fn(async (url: string | URL, init?: RequestInit) => {
-    const cle = `${init?.method ?? "GET"} ${String(url)}`;
-    const reponse = reponses[cle];
-    if (!reponse) {
-      throw new Error(`Appel inattendu : ${cle}`);
-    }
-    return typeof reponse === "function" ? reponse() : reponse.clone();
-  });
-}
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("adapter S3 — contrat de forme", () => {
-  it("crée le seau à la première écriture puis PUT le fichier signé", async () => {
-    const fetchMock = fetchSimule({
-      "PUT http://127.0.0.1:9000/lcd": new Response("", { status: 200 }),
-      "PUT http://127.0.0.1:9000/lcd/photos/a.jpg": new Response("", {
-        status: 200,
-      }),
+  it("crée le seau à la première écriture puis PutObject avec le corps et le type", async () => {
+    const { client, recus } = clientFactice(async (commande) => {
+      const nom = (commande as { constructor?: { name?: string } }).constructor
+        ?.name;
+      if (nom === "HeadBucketCommand") {
+        throw erreurSdk("NotFound", 404);
+      }
+      return {};
     });
 
-    await adapter(fetchMock as unknown as typeof fetch).put(
+    await adapter(client).put(
       "photos/a.jpg",
       new TextEncoder().encode("jpeg"),
       "image/jpeg",
     );
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const [urlCreation, initCreation] = fetchMock.mock.calls[0]! as [
-      string,
-      RequestInit,
-    ];
-    expect(urlCreation).toBe("http://127.0.0.1:9000/lcd");
-    expect(initCreation.method).toBe("PUT");
-    const entetesCreation = initCreation.headers as Record<string, string>;
-    expect(entetesCreation.authorization).toMatch(
-      /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/20150830\/us-east-1\/s3\/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/u,
+    expect(recus.map((r) => r.nom)).toEqual([
+      "HeadBucketCommand",
+      "CreateBucketCommand",
+      "PutObjectCommand",
+    ]);
+    const put = recus[2]!;
+    expect(put.entree.Bucket).toBe("lcd");
+    expect(put.entree.Key).toBe("photos/a.jpg");
+    expect(put.entree.ContentType).toBe("image/jpeg");
+    expect(new TextDecoder().decode(put.entree.Body as Uint8Array)).toBe(
+      "jpeg",
     );
-
-    const [urlFichier, initFichier] = fetchMock.mock.calls[1]! as [
-      string,
-      RequestInit,
-    ];
-    expect(urlFichier).toBe("http://127.0.0.1:9000/lcd/photos/a.jpg");
-    const entetes = initFichier.headers as Record<string, string>;
-    expect(entetes["content-type"]).toBe("image/jpeg");
-    // Le corps est haché dans la signature : même octets, même empreinte.
-    expect(entetes["x-amz-content-sha256"]).toBe(
-      "41e5787e9f28562d07b891b1816b492309d646c0f2829743fa4963a9f9cc1d61",
-    );
-    // Le corps est un `Blob` (types DOM) : même octets que ceux hachés.
-    expect(initFichier.body).toBeInstanceOf(Blob);
-    expect(await (initFichier.body as Blob).text()).toBe("jpeg");
   });
 
-  it("ne recrée pas le seau quand il existe déjà (409) et ne le refait pas ensuite", async () => {
-    const fetchMock = fetchSimule({
-      "PUT http://127.0.0.1:9000/lcd": new Response("", { status: 409 }),
-      "PUT http://127.0.0.1:9000/lcd/a.jpg": new Response("", { status: 200 }),
-      "PUT http://127.0.0.1:9000/lcd/b.jpg": new Response("", { status: 200 }),
-    });
-    const stockage = adapter(fetchMock as unknown as typeof fetch);
+  it("ne recrée pas le seau quand il existe (Head OK) et ne le revérifie pas ensuite", async () => {
+    const { client, recus } = clientFactice(async () => ({}));
 
+    const stockage = adapter(client);
     await stockage.put("a.jpg", new Uint8Array([1]), "image/jpeg");
     await stockage.put("b.jpg", new Uint8Array([2]), "image/jpeg");
 
-    const creations = fetchMock.mock.calls.filter(
-      ([url, init]) =>
-        String(url) === "http://127.0.0.1:9000/lcd" &&
-        (init as RequestInit).method === "PUT",
-    );
-    expect(creations).toHaveLength(1);
+    expect(recus.filter((r) => r.nom === "HeadBucketCommand")).toHaveLength(1);
+    expect(recus.filter((r) => r.nom === "CreateBucketCommand")).toHaveLength(0);
+    expect(recus.filter((r) => r.nom === "PutObjectCommand")).toHaveLength(2);
+  });
+
+  it("accepte BucketAlreadyOwnedByYou à la création", async () => {
+    const { client } = clientFactice(async (commande) => {
+      const nom = (commande as { constructor?: { name?: string } }).constructor
+        ?.name;
+      if (nom === "HeadBucketCommand") throw erreurSdk("NotFound", 404);
+      if (nom === "CreateBucketCommand") {
+        throw erreurSdk("BucketAlreadyOwnedByYou", 409);
+      }
+      return {};
+    });
+
+    await expect(
+      adapter(client).put("a.jpg", new Uint8Array([1]), "image/jpeg"),
+    ).resolves.toBeUndefined();
   });
 
   it("lit un fichier et rend les octets tels quels", async () => {
-    const fetchMock = fetchSimule({
-      "GET http://127.0.0.1:9000/lcd/photos/a.jpg": new Response(
-        new Uint8Array([0xff, 0xd8, 0xff]),
-        { status: 200 },
-      ),
-    });
+    const { client } = clientFactice(async () => ({
+      Body: new Uint8Array([0xff, 0xd8, 0xff]),
+    }));
 
-    const octets = await adapter(
-      fetchMock as unknown as typeof fetch,
-    ).get("photos/a.jpg");
+    const octets = await adapter(client).get("photos/a.jpg");
 
     expect(Array.from(octets)).toEqual([0xff, 0xd8, 0xff]);
   });
 
-  it("rend un 404 de lecture comme fichier introuvable, sans fuite d'URL", async () => {
-    const fetchMock = fetchSimule({
-      "GET http://127.0.0.1:9000/lcd/photos/absent.jpg": new Response("", {
-        status: 404,
-      }),
-    });
+  it("draine un corps en flux asynchrone (réponse SDK réelle)", async () => {
+    async function* flux() {
+      yield new Uint8Array([104, 105]);
+      yield new Uint8Array([33]);
+    }
+    const { client } = clientFactice(async () => ({ Body: flux() }));
 
-    await expect(
-      adapter(fetchMock as unknown as typeof fetch).get("photos/absent.jpg"),
-    ).rejects.toThrow(/introuvable/u);
-    await expect(
-      adapter(fetchMock as unknown as typeof fetch).get("photos/absent.jpg"),
-    ).rejects.not.toThrow(/AKIDEXAMPLE/u);
+    const octets = await adapter(client).get("photos/a.jpg");
+
+    expect(Array.from(octets)).toEqual([104, 105, 33]);
   });
 
-  it("échoue proprement sur une erreur d'écriture (503 après épuisement)", async () => {
-    const fetchMock = fetchSimule({
-      "PUT http://127.0.0.1:9000/lcd": new Response("", { status: 200 }),
-      "PUT http://127.0.0.1:9000/lcd/a.jpg": new Response("", { status: 403 }),
+  it("rend un NoSuchKey comme fichier introuvable, sans fuite d'identifiant", async () => {
+    const { client } = clientFactice(async () => {
+      throw erreurSdk("NoSuchKey", 404);
+    });
+
+    await expect(adapter(client).get("photos/absent.jpg")).rejects.toThrow(
+      /introuvable/u,
+    );
+    await expect(adapter(client).get("photos/absent.jpg")).rejects.not.toThrow(
+      /AKIDEXAMPLE/u,
+    );
+  });
+
+  it("échoue proprement sur une erreur d'écriture (une seule tentative)", async () => {
+    const { client, recus } = clientFactice(async (commande) => {
+      const nom = (commande as { constructor?: { name?: string } }).constructor
+        ?.name;
+      if (nom === "PutObjectCommand") throw erreurSdk("AccessDenied", 403);
+      return {};
     });
 
     await expect(
-      adapter(fetchMock as unknown as typeof fetch).put(
-        "a.jpg",
-        new Uint8Array([1]),
-        "image/jpeg",
-      ),
+      adapter(client).put("a.jpg", new Uint8Array([1]), "image/jpeg"),
     ).rejects.toThrow(/écriture impossible/u);
-    // Un 403 n'est jamais rejoué : une seule tentative.
     expect(
-      fetchMock.mock.calls.filter(([url]) =>
-        String(url).endsWith("/lcd/a.jpg"),
-      ),
+      recus.filter((r) => r.nom === "PutObjectCommand"),
     ).toHaveLength(1);
   });
 
-  it("supprime de façon idempotente (204 et 404 acceptés)", async () => {
-    const fetchMock = fetchSimule({
-      "DELETE http://127.0.0.1:9000/lcd/a.jpg": new Response(null, {
-        status: 204,
-      }),
-      "DELETE http://127.0.0.1:9000/lcd/b.jpg": new Response("", {
-        status: 404,
-      }),
+  it("supprime de façon idempotente (404 accepté)", async () => {
+    const { client } = clientFactice(async (commande) => {
+      const nom = (commande as { constructor?: { name?: string } }).constructor
+        ?.name;
+      if (nom === "DeleteObjectCommand") {
+        throw erreurSdk("NotFound", 404);
+      }
+      return {};
     });
-    const stockage = adapter(fetchMock as unknown as typeof fetch);
 
-    await expect(stockage.delete("a.jpg")).resolves.toBeUndefined();
-    await expect(stockage.delete("b.jpg")).resolves.toBeUndefined();
+    await expect(adapter(client).delete("a.jpg")).resolves.toBeUndefined();
   });
 
-  it("signe une URL de lecture présignée avec expiration bornée", async () => {
-    const stockage = adapter(vi.fn() as unknown as typeof fetch);
+  it("délègue la présignature au présigneur injecté avec l'expiration demandée", async () => {
+    const { client } = clientFactice(async () => ({}));
+    const presigner = vi.fn(async () => "https://signee.example.test/x");
+    const stockage = creerStockageS3({
+      endpoint: "http://127.0.0.1:9000",
+      seau: "lcd",
+      region: "us-east-1",
+      identifiants: IDENTIFIANTS,
+      client,
+      presigner: presigner as never,
+    });
+
     const url = await stockage.signedUrl("photos/a b.jpg", 60);
 
-    expect(url).toMatch(
-      /^http:\/\/127\.0\.0\.1:9000\/lcd\/photos\/a%20b\.jpg\?X-Amz-Algorithm=AWS4-HMAC-SHA256&/u,
-    );
-    expect(url).toContain("X-Amz-Expires=60");
-    expect(url).toMatch(/X-Amz-Signature=[0-9a-f]{64}$/u);
-    // Aucun en-tête d'autorisation n'est nécessaire : la signature est dans
-    // l'URL, la clé secrète n'y apparaît jamais.
-    expect(url).not.toContain(IDENTIFIANTS.secretAccessKey);
+    expect(url).toBe("https://signee.example.test/x");
+    expect(presigner).toHaveBeenCalledTimes(1);
+    const [cible, commande, options] = presigner.mock.calls[0]! as unknown as [
+      unknown,
+      { input: Record<string, unknown> },
+      { expiresIn: number },
+    ];
+    expect(cible).toBe(client);
+    expect(commande.input.Key).toBe("photos/a b.jpg");
+    expect(options.expiresIn).toBe(60);
   });
 
-  it("refuse une clé qui sortirait du préfixe ou un seau invalide", async () => {
-    const stockage = adapter(vi.fn() as unknown as typeof fetch);
+  it("refuse une clé qui sortirait du préfixe avant tout appel réseau, ou un seau invalide", async () => {
+    const { client, recus } = clientFactice(async () => ({}));
+    const stockage = adapter(client);
+
     await expect(
       stockage.put("../evasion.jpg", new Uint8Array([1]), "image/jpeg"),
     ).rejects.toThrow(/invalide/u);
     await expect(
       stockage.put("", new Uint8Array([1]), "image/jpeg"),
     ).rejects.toThrow(/vide/u);
+    expect(recus).toHaveLength(0);
 
     expect(() =>
       creerStockageS3({
@@ -203,48 +229,17 @@ describe("adapter S3 — contrat de forme", () => {
         seau: "LCD_Majuscule",
         region: "us-east-1",
         identifiants: IDENTIFIANTS,
+        client,
       }),
     ).toThrow(/S3_BUCKET/u);
-  });
-
-  it("compose l'URL en sous-domaine quand pathStyle est désactivé", async () => {
-    const fetchMock = fetchSimule({
-      "PUT https://lcd.s3.fr-par.scw.cloud/": new Response("", {
-        status: 200,
-      }),
-      "PUT https://lcd.s3.fr-par.scw.cloud/photos/a.jpg": new Response("", {
-        status: 200,
-      }),
-    });
-    const stockage = creerStockageS3({
-      endpoint: "https://s3.fr-par.scw.cloud",
-      seau: "lcd",
-      region: "fr-par",
-      identifiants: IDENTIFIANTS,
-      pathStyle: false,
-      fetchImpl: fetchMock as unknown as typeof fetch,
-      maintenant: () => DATE,
-    });
-
-    await stockage.put("photos/a.jpg", new Uint8Array([1]), "image/jpeg");
-
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
-      "https://lcd.s3.fr-par.scw.cloud/",
-      "https://lcd.s3.fr-par.scw.cloud/photos/a.jpg",
-    ]);
-    const entetes = (fetchMock.mock.calls[1]![1] as RequestInit)
-      .headers as Record<string, string>;
-    expect(entetes.authorization).toContain(
-      "Credential=AKIDEXAMPLE/20150830/fr-par/s3/aws4_request",
-    );
   });
 });
 
 /**
  * Partie live : S3Mock/MinIO local (`docker compose -f compose.dev.yml up -d`),
- * activée par `S3_TESTS=1`. Elle vérifie le format réel sur le réseau — le
- * mock S3 ne valide pas la signature, donc la preuve cryptographique reste
- * celle des vecteurs `botocore` ; ici on prouve le câblage.
+ * activée par `S3_TESTS=1`. Elle vérifie le format réel sur le réseau via le
+ * SDK officiel — le mock S3 ne valide pas la signature, ici on prouve le
+ * câblage complet (put/get/signedUrl/delete).
  */
 const LIVE =
   process.env.S3_TESTS === "1" || process.env.S3_TESTS === "true";

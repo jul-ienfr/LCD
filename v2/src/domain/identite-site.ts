@@ -3,53 +3,23 @@ import {
   couleurHexValide,
   melangerCouleur,
 } from "./apparence/contraste";
+import type { IdentiteSite } from "./apparence/noyau";
 import { themeOuDefaut } from "./apparence/registre";
 
-export interface IdentiteSite {
-  nom: string;
-  logoUrl: string | null;
-  emailContact: string | null;
-  telephoneContact: string | null;
-  adresseContact: string | null;
-  accent: string | null;
-}
-
-export const IDENTITE_SANS_MARQUE: Omit<IdentiteSite, "nom"> = {
-  logoUrl: null,
-  emailContact: null,
-  telephoneContact: null,
-  adresseContact: null,
-  accent: null,
-};
+// Le type et les validateurs purs vivent dans `apparence/noyau.ts`, sans
+// dépendance retour : ce module ne réexporte que la compatibilité historique
+// et les fonctions qui dépendent du thème (T032).
+export type { IdentiteSite };
+export {
+  IDENTITE_SANS_MARQUE,
+  adresseContactValide,
+  emailContactValide,
+  nomMarqueValide,
+  telephoneContactValide,
+  urlLogoValide,
+} from "./apparence/noyau";
 
 export { contraste, couleurHexValide, melangerCouleur };
-
-export function urlLogoValide(valeur: string): boolean {
-  if (valeur.length > 500 || valeur.startsWith("//")) return false;
-  if (valeur.startsWith("/")) return !valeur.includes("\\");
-  try {
-    const url = new URL(valeur);
-    return url.protocol === "https:" || url.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
-
-export function emailContactValide(valeur: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(valeur);
-}
-
-export function telephoneContactValide(valeur: string): boolean {
-  return /^\+?[0-9 ().-]{6,30}$/u.test(valeur);
-}
-
-export function adresseContactValide(valeur: string): boolean {
-  return valeur.length <= 200 && !/[<>]/u.test(valeur);
-}
-
-export function nomMarqueValide(valeur: string): boolean {
-  return valeur.length >= 2 && valeur.length <= 60 && !/[<>]/u.test(valeur);
-}
 
 /**
  * Couleur d'accent lisible sur le thème par défaut, en clair comme en sombre.

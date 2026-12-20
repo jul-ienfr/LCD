@@ -17,7 +17,6 @@ import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzlePreuvesTranquilliteRepository } from "@/infrastructure/db/repositories/preuves-tranquillite-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
-import { traductionsExploitation } from "@/lib/i18n-exploitation";
 import { logErreur } from "@/lib/logger";
 import { echecSaisie } from "@/lib/server/saisie";
 import { exigerConfirmation } from "@/lib/server/confirmation";
@@ -25,6 +24,8 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsTranquillite } from "@/lib/i18n-tranquillite";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "");
@@ -38,22 +39,25 @@ function retour(logementId: string, suffixe: string): never {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsTranquillite(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const logements = filtrerParPerimetre(
       await perimetreDeSession(session, tenantId),
       await new DrizzleLogementRepository().listerParTenant(tenantId),
     );
-  const langue = langueRequete(event);
   const logement =
     logements.find(
       (entree) => entree.id === event.url.searchParams.get("logement"),
     ) ?? logements[0];
 
   if (!logement) {
-    return {
+    return { tNav,
       langue,
-      t: traductionsExploitation(langue),
+      t,
       vide: true,
       logements: [],
       logement: null,
@@ -74,9 +78,9 @@ export const load: PageServerLoad = async (event) => {
       logement.id,
     );
 
-  return {
+  return { tNav,
     langue,
-    t: traductionsExploitation(langue),
+    t,
     vide: false,
     logements: logements.map((entree) => ({
       id: entree.id,

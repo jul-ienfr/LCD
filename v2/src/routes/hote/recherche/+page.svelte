@@ -1,10 +1,12 @@
-<script lang="ts">
-  import { traductionsRecherche } from "@/lib/i18n-recherche";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
-  const t = $derived(traductionsRecherche((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -36,11 +38,11 @@
   </form>
 
   {#if data.q && !data.valide}
-    <p role="status" class="ui-alerte ui-alerte--alerte">{t.minimum(data.min)}</p>
+    <p role="status" class="ui-alerte ui-alerte--alerte">{tf(t.minimum, { n: data.min }, data.langue)}</p>
   {/if}
 
   {#if data.q && data.valide}
-    <p class="text-sm text-encre-douce">{t.resultats(data.nombre, data.q)}</p>
+    <p class="text-sm text-encre-douce">{tf(t.resultats, { n: data.nombre, q: data.q }, data.langue)}</p>
   {/if}
 
   {#if data.q && data.valide && data.nombre === 0}

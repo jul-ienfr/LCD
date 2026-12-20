@@ -48,20 +48,26 @@ import {
 } from "@/lib/voyageur-token";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsZones } from "@/lib/i18n-zones";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { formaterAvecOptions } from "@/lib/i18n/formater";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const tz = traductionsZones(langue);
+  const statuts = traductionsStatuts(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const params = event.url.searchParams;
   const moisDemande = params.get("mois");
   const mois = moisDemande && moisValide(moisDemande) ? moisDemande : moisCourant();
-  const langue = langueRequete(event);
   const t = traductionsPlanning(langue);
-  const moisLabel = new Intl.DateTimeFormat(langue === "fr" ? "fr-FR" : langue, {
+  const moisLabel = formaterAvecOptions(new Date(`${mois}-01T12:00:00Z`), langue, {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
-  }).format(new Date(`${mois}-01T12:00:00Z`));
+  });
   const cree = params.get("cree");
   const creation = cree
     ? {
@@ -104,7 +110,7 @@ export const load: PageServerLoad = async (event) => {
     depuis: tenant?.ventesSuspenduesLe?.toISOString().slice(0, 10) ?? null,
   };
   if (logements.length === 0) {
-    return {
+    return { tz, statuts,
       langue,
       t,
       vide: true,
@@ -134,12 +140,12 @@ export const load: PageServerLoad = async (event) => {
 
   const logement =
     logements.find((entree) => entree.id === params.get("logement")) ?? logements[0];
-  if (!logement) throw new Error("Aucun logement disponible.");
+  if (!logement) throw new Error(t.aucunLogementDisponible);
 
   const jours = joursDuMois(mois);
   const premier = jours[0];
   const dernier = jours[jours.length - 1];
-  if (!premier || !dernier) throw new Error("Mois vide.");
+  if (!premier || !dernier) throw new Error(t.moisVide);
 
   const toutes = await new DrizzleReservationRepository().listerParMois(
     tenantId,
@@ -172,7 +178,7 @@ export const load: PageServerLoad = async (event) => {
     tousBlocages,
   );
 
-  return {
+  return { tz, statuts,
     langue,
     t,
     vide: false,
@@ -237,6 +243,7 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
   basculerVentes: async (event) => {
+    const t = traductionsPlanning(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -250,15 +257,15 @@ export const actions = {
       // le gèrent en entier.
       exigerPorteeTenant(
         await perimetreDeSession(session, tenantId),
-        "La suspension des ventes est réservée aux comptes qui gèrent tout le parc.",
+        t.ventesReserveesParc,
       );
       const tenant = await new DrizzleTenantRepository().suspendreVentes(
         tenantId,
         suspendre,
-        suspendre ? motif || "Arrêt commercial manuel" : null,
+        suspendre ? motif || t.motifArretManuel : null,
       );
       if (!tenant) {
-        return fail(404, { ok: false, message: "Espace introuvable." });
+        return fail(404, { ok: false, message: t.espaceIntrouvable });
       }
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({
@@ -288,12 +295,13 @@ export const actions = {
       logErreur("planning.basculer-ventes", error, { tenantId, suspendre });
       return fail(500, {
         ok: false,
-        message: "Impossible de changer l’état commercial. Réessayez.",
+        message: t.etatCommercialImpossible,
       });
     }
   },
 
   creer: async (event) => {
+    const t = traductionsPlanning(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -308,7 +316,7 @@ export const actions = {
     );
 
     if (montantCentimes === null) {
-      return fail(400, { ok: false, message: "Montant invalide (ex. 850 ou 850,50)." });
+      return fail(400, { ok: false, message: t.montantInvalide });
     }
 
     try {
@@ -321,7 +329,7 @@ export const actions = {
         logementId,
       );
       if (!logement) {
-        return fail(400, { ok: false, message: "Logement introuvable pour ce tenant." });
+        return fail(400, { ok: false, message: t.logementIntrouvableTenant });
       }
 
       const reservation = await new CreerReservation(
@@ -336,6 +344,9 @@ export const actions = {
         debut,
         fin,
         montantCentimes,
+        // Une réservation saisie au planning est une réservation réelle de
+        // l'hôte, pas un brouillon : elle compte dans le CA et les relevés.
+        statut: "confirmee",
       });
 
       await withTenant(tenantId, (tx) =>
@@ -374,12 +385,13 @@ export const actions = {
         return fail(400, { ok: false, message: error.message });
       }
       logErreur("planning.creer", error, { tenantId, logementId, ref });
-      return fail(500, { ok: false, message: "Erreur inattendue. Réessayez." });
+      return fail(500, { ok: false, message: t.erreurInattendue });
     }
   },
 
   // FR-057 — glisser-déposer (ou formulaire sans JavaScript) d'un séjour.
   deplacer: async (event) => {
+    const t = traductionsPlanning(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -440,7 +452,7 @@ export const actions = {
       logErreur("planning.deplacer", error, { tenantId, reservationId });
       return fail(500, {
         ok: false,
-        message: "Impossible de déplacer la réservation. Réessayez.",
+        message: t.deplacementImpossible,
       });
     }
   },

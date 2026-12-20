@@ -24,12 +24,20 @@ import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsDispatch } from "@/lib/i18n-dispatch";
+import { traductionsZones } from "@/lib/i18n-zones";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsDispatch(langue);
+  const tz = traductionsZones(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const debut = new Date().toISOString().slice(0, 10);
@@ -77,7 +85,6 @@ export const load: PageServerLoad = async (event) => {
   for (const dispatch of dispatches) {
     if (dispatchActif(dispatch.statut)) actives.set(dispatch.missionId, dispatch);
   }
-  const langue = langueRequete(event);
   const aujourdHui = new Date().toISOString().slice(0, 10);
   const zoneParLogement = new Map(
     affectations.map((affectation) => [affectation.id, affectation.zoneId]),
@@ -96,7 +103,7 @@ export const load: PageServerLoad = async (event) => {
       ),
     );
 
-  return {
+  return { t, tz, tNav,
     langue,
     zones: zones.map((entree) => ({ id: entree.id, nom: entree.nom })),
     zone,

@@ -1,12 +1,12 @@
 <script lang="ts">
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import Kpi from "@/lib/components/ui/kpi.svelte";
-  import { traductionsCompta } from "@/lib/i18n-compta";
+  
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const t = $derived(traductionsCompta(data.langue));
+  const t = $derived(data.t);
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
 </script>
 

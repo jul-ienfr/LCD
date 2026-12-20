@@ -5,13 +5,19 @@ import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/loge
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { verifierTokenCalendrier } from "@/lib/calendrier-token";
 import { jourParis } from "@/lib/date-paris";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsPlanning } from "@/lib/i18n-planning";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = async ({ params, url }) => {
+export const GET: RequestHandler = async (event) => {
+  const { params, url } = event;
+  const langue = langueRequete(event);
+  const t = traductionsPlanning(langue);
   const token = url.searchParams.get("t") ?? "";
   const payload = verifierTokenCalendrier(token);
   if (!payload || payload.logementId !== params.id) {
-    return new Response("Lien calendrier invalide ou expiré.", {
+    return new Response(t.calLienInvalide, {
       status: 401,
       headers: { "Cache-Control": "no-store" },
     });
@@ -22,7 +28,7 @@ export const GET: RequestHandler = async ({ params, url }) => {
     params.id,
   );
   if (!logement) {
-    return new Response("Logement introuvable.", {
+    return new Response(t.calLogementIntrouvable, {
       status: 404,
       headers: { "Cache-Control": "no-store" },
     });
@@ -56,9 +62,9 @@ export const GET: RequestHandler = async ({ params, url }) => {
         uid: `resa-${reservation.id}@lcd-parc`,
         debut: reservation.debut,
         fin: reservation.fin,
-        titre: `Réservation ${reservation.ref}`,
+        titre: tf(t.calReservation, { ref: reservation.ref }, langue),
         description: reservation.source
-          ? `Source : ${reservation.source}`
+          ? tf(t.calSource, { source: reservation.source }, langue)
           : null,
         statut: "CONFIRMED" as const,
       })),
@@ -68,10 +74,10 @@ export const GET: RequestHandler = async ({ params, url }) => {
         uid: `blocage-${blocage.id}@lcd-parc`,
         debut: blocage.debut,
         fin: blocage.fin,
-        titre: "Indisponible",
+        titre: t.calIndisponible,
         description: blocage.motif
-          ? `Motif : ${blocage.motif}`
-          : `Réf. ${blocage.ref}`,
+          ? tf(t.calMotif, { motif: blocage.motif }, langue)
+          : tf(t.calRef, { ref: blocage.ref }, langue),
         statut: "TENTATIVE" as const,
       })),
   ].sort((a, b) => a.debut.localeCompare(b.debut));
@@ -84,7 +90,7 @@ export const GET: RequestHandler = async ({ params, url }) => {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": `inline; filename="${nomFichier}"`,
-      "Content-Language": "fr",
+      "Content-Language": langue,
       "Cache-Control": "private, max-age=300",
       "X-Robots-Tag": "noindex, nofollow, noarchive",
     },

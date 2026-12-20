@@ -1167,6 +1167,17 @@ input[type="submit"].soumission-en-attente::after {
   color: var(--accent-fonce);
 }
 
+/* Sélecteur de langue : les noms natifs (« Русский », « 中文（简体） »…) sont
+   en texte pour lecteurs d'écran (`sr-only`). Laissés dans la police web, ils
+   déclenchent le téléchargement des sous-ensembles cyrillique et latin-ext
+   d'Inter (~104 Ko) sur chaque page publique (spec 011, T050). Les noms natifs
+   passent par les polices système, prévues pour toutes les écritures ; les
+   codes visibles (fr, en…) restent dans la police de la page. */
+[data-selecteur-langue] .sr-only {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+    sans-serif;
+}
+
 /* --- Garde-fous de débordement -------------------------------------------
    Un jeton technique (chemin de fichier, commande, URL) ne doit jamais
    provoquer de défilement horizontal à 320 px : la coupure est autorisée, et

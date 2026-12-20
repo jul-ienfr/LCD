@@ -1,10 +1,12 @@
 <script lang="ts">
   import NavSuperAdmin from "@/lib/components/nav-super-admin.svelte";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
 
   let { data }: { data: PageData } = $props();
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const tNav = $derived(data.tNav);
+  const t = $derived(data.t);
+  const langue = $derived(data.langue);
 
   const classes: Record<string, string> = {
     configure: "ui-badge ui-badge--ok",
@@ -15,7 +17,7 @@
 </script>
 
 <svelte:head>
-  <title>Secrets et connecteurs — Supervision</title>
+  <title>{t.titrePage}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto flex w-full max-w-4xl flex-col gap-6 px-6 py-12">
@@ -23,12 +25,11 @@
 
   <header class="space-y-2">
     <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-      Plateforme
+      {t.surtitre}
     </p>
-    <h1 class="text-3xl font-semibold tracking-tight">Secrets et connecteurs</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
     <p class="text-encre-douce">
-      État de configuration uniquement : aucune valeur de secret n’est lue par la
-      page ni rendue au navigateur.
+      {t.intro}
     </p>
   </header>
 
@@ -42,8 +43,7 @@
 
   {#if data.alerteProduction}
     <p role="alert" class="ui-alerte ui-alerte--danger">
-      {data.nombreAlertes} alerte(s) en production : corriger les variables
-      d’environnement avant d’ouvrir l’accès public.
+      {tf(t.alerteProduction, { n: data.nombreAlertes }, langue)}
     </p>
   {/if}
 
@@ -52,9 +52,9 @@
     <table class="ui-tableau min-w-[680px]">
       <thead>
         <tr>
-          <th>Variable</th>
-          <th>État</th>
-          <th>Constat</th>
+          <th>{t.colVariable}</th>
+          <th>{t.colEtat}</th>
+          <th>{t.colConstat}</th>
         </tr>
       </thead>
       <tbody>
@@ -70,16 +70,14 @@
   </div>
 
   <section class="ui-carte text-sm text-encre-douce">
-    <h2 class="text-lg font-semibold text-encre">Rotation</h2>
+    <h2 class="text-lg font-semibold text-encre">{t.rotationTitre}</h2>
     <p class="mt-2">
-      Les secrets se modifient dans l’environnement d’hébergement, jamais dans
-      l’interface. Après rotation : redémarrer l’application, vérifier
-      <code>/api/ready</code> puis se reconnecter. Les sessions Better Auth peuvent
-      être révoquées depuis <a class="ui-lien-action" href="/hote/securite">Sécurité</a>.
+      {t.rotationTexte1}
+      <code>/api/ready</code> {t.rotationTexte2}
+      <a class="ui-lien-action" href="/hote/securite">{t.securite}</a>.
     </p>
     <p class="mt-2">
-      <code>MIGRATION_DATABASE_URL</code> donne un accès owner : le restreindre au
-      runtime de supervision et aux migrations, jamais au navigateur.
+      <code>MIGRATION_DATABASE_URL</code> {t.migrationNote}
     </p>
   </section>
 </main>

@@ -117,6 +117,22 @@ export const TACHES_PLANIFIEES: readonly TachePlanifiee[] = [
     critique: false,
   },
   {
+    nom: "demandes-avis",
+    libelle: "Invitations et rappels d'avis (J+1, J+7)",
+    cadenceMinutes: MINUTES.jour,
+    route: "/api/cron/demandes-avis",
+    runbook: "runbook-production.md §crons",
+    critique: false,
+  },
+  {
+    nom: "push",
+    libelle: "Notifications push messages et arrivées",
+    cadenceMinutes: MINUTES.jour,
+    route: "/api/cron/push",
+    runbook: "runbook-production.md §crons",
+    critique: false,
+  },
+  {
     nom: "relances",
     libelle: "Relances de factures",
     cadenceMinutes: MINUTES.jour,

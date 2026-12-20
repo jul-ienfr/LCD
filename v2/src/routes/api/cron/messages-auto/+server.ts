@@ -4,6 +4,8 @@ import { env } from "@/lib/env";
 import { cronAvecJournal } from "@/lib/server/cron-journal";
 import { executerPlanificationMessages } from "@/lib/server/planificateur-messages";
 import type { RequestHandler } from "@sveltejs/kit";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 /**
  * Prépare les brouillons de messages de séjour dus aujourd'hui
@@ -12,17 +14,19 @@ import type { RequestHandler } from "@sveltejs/kit";
  * rejoue une date. Aucun message n'est envoyé par ce cron.
  */
 async function executer(request: Request, url: URL) {
+  const langue = langueRequeteApi({ request, url });
+  const tApi = traductionsApiInterne(langue);
   if (!env.CRON_SECRET) {
-    return json({ ok: false, erreur: "CRON_SECRET non configuré." }, { status: 503 });
+    return json({ ok: false, erreur: tApi.cronSecretNonConfigure }, { status: 503 });
   }
   if (!cronSecretValide(request.headers.get("authorization"), env.CRON_SECRET)) {
-    return json({ ok: false, erreur: "Non autorisé." }, { status: 401 });
+    return json({ ok: false, erreur: tApi.nonAutorise }, { status: 401 });
   }
   if (!env.MESSAGES_AUTO_ENABLED) {
     return json(
       {
         ok: false,
-        erreur: "Messages automatiques désactivés (MESSAGES_AUTO_ENABLED=false).",
+        erreur: tApi.messagesAutoDesactives,
       },
       { status: 503 },
     );
@@ -30,7 +34,7 @@ async function executer(request: Request, url: URL) {
 
   const date = url.searchParams.get("date") ?? undefined;
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return json({ ok: false, erreur: "Date invalide (AAAA-MM-JJ)." }, { status: 400 });
+    return json({ ok: false, erreur: tApi.dateInvalideFormat }, { status: 400 });
   }
   const simulation = url.searchParams.get("simulation") === "1";
   const resultat = await executerPlanificationMessages({

@@ -1,9 +1,7 @@
 <script lang="ts">
-  import {
-    libelleObstacleRetour,
-    libelleParcoursRetour,
-    traductionsRetour,
-  } from "@/lib/i18n/public/retour";
+  import { page } from "$app/state";
+  import { alternates } from "@/lib/i18n/alternates";
+  import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
   import {
     OBSTACLES_RETOUR,
     PARCOURS_RETOUR,
@@ -14,7 +12,7 @@
   let { data, form }: { data: PageData; form: Record<string, unknown> | null } =
     $props();
 
-  const t = $derived(traductionsRetour(data.langue));
+  const t = $derived(data.t);
   const valeurs = $derived(
     (form?.valeurs as
       | { note?: string; obstacles?: string[]; support?: string }
@@ -34,9 +32,17 @@
     if (cle === "hors_bornes") return t.erreurNoteBornes;
     return t.erreurNote;
   };
+
+  /** URL canonique : origine + chemin, sans paramètre de langue. */
+  const canonique = $derived(`${page.url.origin}${page.url.pathname}`);
+  const liensAlternates = $derived(alternates(canonique, LANGUES_PUBLIQUES));
 </script>
 
 <svelte:head>
+  <link rel="canonical" href={canonique} />
+  {#each liensAlternates.liens as lien (lien.hreflang)}
+    <link rel="alternate" hreflang={lien.hreflang} href={lien.href} />
+  {/each}
   <title>{t.titre}</title>
   <meta name="description" content={t.intro} />
   <meta name="robots" content="noindex" />
@@ -82,7 +88,7 @@
           <option value="">— {t.choisirParcours} —</option>
           {#each PARCOURS_RETOUR as parcours (parcours)}
             <option value={parcours} selected={parcours === parcoursChoisi}>
-              {libelleParcoursRetour(data.langue, parcours)}
+              {(data.t.parcours as Record<string, string>)[parcours] ?? parcours}
             </option>
           {/each}
         </select>
@@ -135,7 +141,7 @@
                 value={obstacle}
                 checked={(valeurs.obstacles ?? []).includes(obstacle)}
               />
-              {libelleObstacleRetour(data.langue, obstacle)}
+              {(data.t.obstacles as Record<string, string>)[obstacle] ?? obstacle}
             </label>
           {/each}
         </div>

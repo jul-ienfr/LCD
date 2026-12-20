@@ -24,8 +24,18 @@ export interface AuditCriteres {
   prefixe?: string;
 }
 
+export interface AuditFamille {
+  famille: string;
+  nombre: number;
+}
+
 export interface AuditRepository {
   lister(tenantId: string, filtre: AuditFiltre): Promise<AuditEntry[]>;
   compter(tenantId: string, criteres?: AuditCriteres): Promise<number>;
+  compterParFamille(
+    tenantId: string,
+    depuis: Date,
+    avant: Date,
+  ): Promise<AuditFamille[]>;
   supprimerAvant(tenantId: string, date: Date): Promise<number>;
 }

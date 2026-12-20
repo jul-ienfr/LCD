@@ -27,6 +27,9 @@ export default defineConfig({
   use: {
     baseURL: baseUrl,
     headless: true,
+    // L'application négocie la langue via Accept-Language : la suite vise les
+    // libellés français, donc le navigateur parle français par défaut.
+    locale: "fr-FR",
     ...(channel ? { channel } : {}),
     // En mode production, l'adaptateur lit le protocole dans cet en-tête
     // (PROTOCOL_HEADER) : sans lui il suppose https et bloque les formulaires.
@@ -62,6 +65,9 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       ENQUIRY_ENABLED: "true",
+      // Webhook WhatsApp : secrets de test, jamais utilisés hors suite.
+      WHATSAPP_APP_SECRET: "test-whatsapp-secret",
+      WHATSAPP_VERIFY_TOKEN: "test-whatsapp-verify",
       ...(serveurProd
         ? {
             PORT: port,

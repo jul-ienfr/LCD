@@ -8,14 +8,21 @@
 import { isRedirect } from "@sveltejs/kit";
 import { DrizzlePortesRepository } from "@/infrastructure/db/repositories/portes-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
+import { DrizzleCommandesLocalesRepository } from "@/infrastructure/db/repositories/commandes-locales-repository";
+import {
+  genererJetonAgent,
+  transportAgentValide,
+} from "@/domain/agent-local";
 import { logErreur } from "@/lib/logger";
 import { langueRequete } from "@/lib/server/langue";
 import { ouvrirDepuisLcd } from "@/lib/server/service-ouverture";
 import { exigerGestionLogement, filtrerParPerimetre } from "@/domain/perimetre";
 import { perimetreDeSession } from "@/lib/server/perimetre";
+import { exigerConfirmation } from "@/lib/server/confirmation";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { etatBox } from "@/lib/server/sites-config";
 import type { Actions, PageServerLoad } from "./$types";
+import { traductionsPortes } from "@/lib/i18n-portes";
 
 const TYPES = ["gache_immeuble", "gache_logement", "portail"] as const;
 const PROFILS = ["standard", "strict", "libre"] as const;
@@ -26,6 +33,8 @@ function texte(donnees: FormData, nom: string): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsPortes(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const portes = new DrizzlePortesRepository();
@@ -95,7 +104,7 @@ export const load: PageServerLoad = async (event) => {
     );
   }
 
-  return {
+  return { t,
     langue: langueRequete(event),
     // Aucun jeton, aucune URL de jeton : `baseUrl` n'est pas renvoyé à l'UI.
     sites: sites.map((site) => ({
@@ -105,6 +114,15 @@ export const load: PageServerLoad = async (event) => {
       boxId: site.boxId,
       runtime: site.runtime,
       enLigne: enLigne.get(site.boxId) ?? false,
+      // Agent local : jamais le hash ni le jeton, seulement de quoi savoir
+      // s'il est appairé et quand il a parlé pour la dernière fois.
+      agent: {
+        actif: Boolean(site.agentTokenHash),
+        prefixe: site.agentTokenPrefixe,
+        transport: site.agentTransport,
+        dernierContactLe: site.agentDernierContactLe,
+        version: site.agentVersion,
+      },
       intercoms: (intercoms.get(site.id) ?? []).map((i) => ({
         id: i.id,
         deviceApiId: i.deviceApiId,
@@ -172,6 +190,76 @@ export const actions: Actions = {
     });
     if (!resultat.ok) return { erreur: "erreurCodePris" };
     return { ok: "okSiteCree" };
+  },
+
+  /**
+   * Appaire (ou ré-appaire) l'agent local du site. Le jeton en clair n'est
+   * rendu qu'ici, une seule fois : la base ne garde que son empreinte.
+   */
+  agentJeton: async (event) => {
+    const session = requireRole(event, ["admin"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const siteId = texte(donnees, "siteId");
+
+    const portes = new DrizzlePortesRepository();
+    const site = siteId ? await portes.trouverSite(tenantId, siteId) : null;
+    if (!site) return { erreur: "erreurChampsRequis" };
+
+    const jeton = genererJetonAgent();
+    await new DrizzleCommandesLocalesRepository().definirJetonAgent(
+      tenantId,
+      siteId,
+      { hash: jeton.hash, prefixe: jeton.prefixe },
+    );
+    return { ok: "okAgentJeton", jeton: jeton.jeton };
+  },
+
+  agentTransport: async (event) => {
+    const session = requireRole(event, ["admin"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const siteId = texte(donnees, "siteId");
+    const transport = texte(donnees, "transport");
+    if (!siteId || !transportAgentValide(transport)) {
+      return { erreur: "erreurChampsRequis" };
+    }
+    const site = await new DrizzlePortesRepository().trouverSite(
+      tenantId,
+      siteId,
+    );
+    if (!site) return { erreur: "erreurChampsRequis" };
+    await new DrizzleCommandesLocalesRepository().definirTransportAgent(
+      tenantId,
+      siteId,
+      transport,
+    );
+    return { ok: "okAgentTransport" };
+  },
+
+  agentRevoquer: async (event) => {
+    const session = requireRole(event, ["admin"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const siteId = texte(donnees, "siteId");
+    const site = siteId
+      ? await new DrizzlePortesRepository().trouverSite(tenantId, siteId)
+      : null;
+    if (!site) return { erreur: "erreurChampsRequis" };
+
+    // Deux étapes (FR-039) : révoquer coupe l'agent et ses commandes en cours.
+    exigerConfirmation(donnees, {
+      action: "agentRevoquer",
+      retour: "/hote/portes",
+      cible: siteId,
+    });
+
+    await new DrizzleCommandesLocalesRepository().definirJetonAgent(
+      tenantId,
+      siteId,
+      { hash: null, prefixe: null },
+    );
+    return { ok: "okAgentRevoque" };
   },
 
   creerIntercom: async (event) => {

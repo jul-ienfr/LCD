@@ -10,6 +10,9 @@ import { DrizzlePagesSiteRepository } from "@/infrastructure/db/repositories/pag
 import { DrizzleSitesTenantsRepository } from "@/infrastructure/db/repositories/sites-tenants-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
 import { choisirLangue } from "@/domain/page-publique";
+import { catalogueInvite } from "@/lib/i18n/catalogues/invite";
+import { traductionsSite } from "@/lib/i18n-site";
+import { langueRequetePublique } from "@/lib/server/langue";
 import { env } from "@/lib/env";
 import { moduleFermePour } from "@/lib/server/modules-tenant";
 import {
@@ -34,26 +37,27 @@ function referenceDemande(parties: (string | null)[]): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const tErreur = traductionsSite(langueRequetePublique(event));
   const tenant = await new DrizzleTenantRepository().trouverParSlug(
     event.params.slug,
   );
-  if (!tenant) error(404, "Site introuvable.");
+  if (!tenant) error(404, tErreur.introuvable);
   // SC-011 : le module « Site et paiement » fermé retire le site public. Un
   // visiteur n'a pas de session, donc le hook ne peut pas le faire : on répond
   // comme pour un site non publié, sans révéler l'existence de l'espace.
   if (await moduleFermePour(tenant.id, "site_paiement")) {
-    error(404, "Site introuvable.");
+    error(404, tErreur.introuvable);
   }
 
   const site = await new DrizzleSitesTenantsRepository().trouverParTenant(
     tenant.id,
   );
-  if (!site || site.statut !== "publie") error(404, "Site non publié.");
+  if (!site || site.statut !== "publie") error(404, tErreur.nonPublie);
 
   const pagesRepo = new DrizzlePagesSiteRepository();
   const slugPage = event.params.page ?? "accueil";
   const page = await pagesRepo.trouverParSlug(tenant.id, slugPage);
-  if (!page || page.statut !== "publie") error(404, "Page introuvable.");
+  if (!page || page.statut !== "publie") error(404, tErreur.pageIntrouvable);
 
   const blocs = await pagesRepo.listerBlocs(tenant.id, page.id);
   const pages = (await pagesRepo.listerParSite(tenant.id, site.id)).filter(
@@ -97,6 +101,8 @@ export const load: PageServerLoad = async (event) => {
       publieLe: avis.publieLe,
     })),
     langue,
+    t: catalogueInvite(langue).site,
+    tPages: catalogueInvite(langue).sitePages,
     template,
     canonical,
     jsonLd: {

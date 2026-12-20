@@ -17,6 +17,8 @@ import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleUserRepository } from "@/infrastructure/db/repositories/user-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsAdministration } from "@/lib/i18n-administration";
+import { traductionsPerimetre } from "@/lib/i18n-perimetre";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
 import {
@@ -47,6 +49,9 @@ function emailDejaUtilise(error: unknown): boolean {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsAdministration(langue);
   const session = requireRole(event, ["admin"]);
   const tenantId = tenantIdDeSession(session);
   const params = event.url.searchParams;
@@ -94,7 +99,6 @@ export const load: PageServerLoad = async (event) => {
     );
   });
   const aujourdHui = new Date().toISOString().slice(0, 10);
-  const langue = langueRequete(event);
   // Message rejoue apres la redirection d'une action (FR-026 : la page qui
   // contient le compte vise est reaffichee, pas la page 1, et le message de
   // l'action doit survivre au rechargement — d'ou `ok=<geste>` dans l'URL).
@@ -106,20 +110,27 @@ export const load: PageServerLoad = async (event) => {
     const email = compteVise.email;
     switch (params.get("ok")) {
       case "creation":
-        return `Compte créé pour ${email}.`;
+        return tf(t.uCompteCree, { email }, langue);
       case "actif":
-        return `Compte de ${email} réactivé.`;
+        return tf(t.uCompteReactive, { email }, langue);
       case "desactiver":
-        return `Compte de ${email} désactivé. Ses sessions sont fermées.`;
+        return tf(t.uCompteDesactive, { email }, langue);
       case "role":
         // Le rôle se lit ici comme un nom commun : « changé en comptable ».
-        return `Rôle de ${email} changé en ${libelleRole(compteVise.role).toLowerCase()}.`;
+        return tf(
+          t.uRoleChange,
+          {
+            email,
+            role: (t.roles[compteVise.role] ?? libelleRole(compteVise.role)).toLowerCase(),
+          },
+          langue,
+        );
       case "motdepasse":
-        return `Mot de passe réinitialisé pour ${email}. Ses sessions ont été fermées.`;
+        return tf(t.uMdpReinit, { email }, langue);
       case "rc":
         return compteVise.rcExpireLe
-          ? `RC de ${email} valable jusqu’au ${compteVise.rcExpireLe}.`
-          : `RC retirée pour ${email} : dispatch bloqué.`;
+          ? tf(t.uRcValable, { email, date: compteVise.rcExpireLe }, langue)
+          : tf(t.uRcRetiree, { email }, langue);
       default:
         return null;
     }
@@ -138,13 +149,13 @@ export const load: PageServerLoad = async (event) => {
 
   return {
     langue,
-    t: traductionsAdministration(langue),
+    t,
     utilisateurs: tries.map((utilisateur) => ({
       id: utilisateur.id,
       name: utilisateur.name,
       email: utilisateur.email,
       role: utilisateur.role,
-      roleLibelle: libelleRole(utilisateur.role),
+      roleLibelle: t.roles[utilisateur.role] ?? libelleRole(utilisateur.role),
       actif: utilisateur.actif,
       twoFactorEnabled: Boolean(utilisateur.deuxFacteurs),
       soi: utilisateur.id === session.user.id,
@@ -164,7 +175,7 @@ export const load: PageServerLoad = async (event) => {
     lienSuivant: pageCourante < pages ? lien(pageCourante + 1) : null,
     roles: ROLES_UTILISATEUR.map((role) => ({
       id: role,
-      label: LIBELLES_ROLE[role],
+      label: t.roles[role] ?? LIBELLES_ROLE[role],
     })),
     deuxfacteurs: event.url.searchParams.get("deuxfacteurs"),
   };
@@ -174,6 +185,8 @@ export const actions = {
   creer: async (event) => {
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsAdministration(langue);
     const donnees = await event.request.formData();
     try {
       const utilisateur = await new CreerUtilisateur(
@@ -205,16 +218,18 @@ export const actions = {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) return fail(400, { message: error.message });
       if (emailDejaUtilise(error)) {
-        return fail(400, { message: "Un compte utilise déjà cette adresse email." });
+        return fail(400, { message: t.uEmailDejaUtilise });
       }
       logErreur("utilisateurs.creer", error, { tenantId });
-      return fail(500, { message: "Erreur inattendue. Réessayez." });
+      return fail(500, { message: t.erreurInattendue });
     }
   },
 
   actif: async (event) => {
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsAdministration(langue);
     const donnees = await event.request.formData();
     const id = texte(donnees, "userId");
     const actif = texte(donnees, "actif") === "true";
@@ -258,13 +273,15 @@ export const actions = {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) return fail(400, { message: error.message });
       logErreur("utilisateurs.actif", error, { tenantId, id });
-      return fail(500, { message: "Erreur inattendue." });
+      return fail(500, { message: t.erreurInattendue });
     }
   },
 
   role: async (event) => {
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsAdministration(langue);
     const donnees = await event.request.formData();
     const id = texte(donnees, "userId");
     try {
@@ -291,23 +308,25 @@ export const actions = {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) return fail(400, { message: error.message });
       logErreur("utilisateurs.role", error, { tenantId, id });
-      return fail(500, { message: "Erreur inattendue." });
+      return fail(500, { message: t.erreurInattendue });
     }
   },
 
   motdepasse: async (event) => {
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsAdministration(langue);
     const donnees = await event.request.formData();
     const id = texte(donnees, "userId");
     const password = String(donnees.get("password") ?? "");
     const confirmation = String(donnees.get("confirmation") ?? "");
     if (password !== confirmation) {
-      return fail(400, { message: "Les deux mots de passe ne correspondent pas." });
+      return fail(400, { message: t.uMdpDifferent });
     }
     if (id === session.user.id) {
       return fail(400, {
-        message: "Pour votre propre compte, utilisez la page Sécurité.",
+        message: t.uPropreCompte,
       });
     }
     try {
@@ -333,19 +352,21 @@ export const actions = {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) return fail(400, { message: error.message });
       logErreur("utilisateurs.motdepasse", error, { tenantId, id });
-      return fail(500, { message: "Erreur inattendue." });
+      return fail(500, { message: t.erreurInattendue });
     }
   },
 
   rc: async (event) => {
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsAdministration(langue);
     const donnees = await event.request.formData();
     const id = texte(donnees, "userId");
     const valeur = texte(donnees, "rcExpireLe");
     const rcExpireLe = valeur || null;
     if (rcExpireLe && !/^\d{4}-\d{2}-\d{2}$/.test(rcExpireLe)) {
-      return fail(400, { message: "Date de RC invalide (AAAA-MM-JJ)." });
+      return fail(400, { message: t.uRcInvalide });
     }
     try {
       const utilisateur = await new DrizzleUserRepository().definirRcExpireLe(
@@ -353,7 +374,11 @@ export const actions = {
         id,
         rcExpireLe,
       );
-      if (!utilisateur) return fail(404, { message: "Compte introuvable." });
+      if (!utilisateur) {
+        return fail(404, {
+          message: traductionsPerimetre(langue).erreurCompte,
+        });
+      }
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({
           tenantId,
@@ -367,12 +392,15 @@ export const actions = {
     } catch (error) {
       if (isRedirect(error)) throw error;
       logErreur("utilisateurs.rc", error, { tenantId, id });
-      return fail(500, { message: "Erreur inattendue." });
+      return fail(500, { message: t.erreurInattendue });
     }
   },
 
-  deuxfacteurs: async (event) => {    const session = requireRole(event, ["admin"]);
+  deuxfacteurs: async (event) => {
+    const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsAdministration(langue);
     const donnees = await event.request.formData();
     const id = texte(donnees, "userId");
     try {
@@ -397,7 +425,7 @@ export const actions = {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) return fail(400, { message: error.message });
       logErreur("utilisateurs.2fa", error, { tenantId, id });
-      return fail(500, { message: "Erreur inattendue." });
+      return fail(500, { message: t.erreurInattendue });
     }
     // Le compte vise reste dans l'URL : la confirmation s'affiche sur la page
     // qui le contient, et la ligne reste sous les yeux de l'admin ensuite.

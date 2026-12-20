@@ -63,12 +63,36 @@ test("messages voyageurs : PIN refusé, préparation et envoi", async ({
   await expect(message.getByText("Envoyé", { exact: true })).toBeVisible();
   await expect(carteBrouillons).toContainText("0");
 
-  const mailpit = await page.request.get(
-    "http://127.0.0.1:8025/api/v1/messages?limit=100",
-  );
-  const corps = (await mailpit.json()) as {
-    messages?: { To?: { Address?: string }[] }[];
-  };
+  // Le client de requête Playwright hérite du proxy système/MSMSEdge : il
+  // peut recevoir la page d'erreur du proxy au lieu de Mailpit. La lecture
+  // passe par fetch Node et son délai laisse le temps à l'envoi SMTP d'arriver.
+  let corps: { messages?: { To?: { Address?: string }[] }[] } | null = null;
+  for (let essai = 0; essai < 20; essai += 1) {
+    try {
+      const reponse = await fetch(
+        "http://127.0.0.1:8025/api/v1/messages?limit=100",
+      );
+      if (reponse.ok) {
+        corps = (await reponse.json()) as {
+          messages?: { To?: { Address?: string }[] }[];
+        };
+      }
+    } catch {
+      corps = null;
+    }
+    if (
+      corps?.messages?.some((m) =>
+        m.To?.some((to) => to.Address === destinataire),
+      )
+    ) {
+      break;
+    }
+    await page.waitForTimeout(500);
+  }
+  if (!corps) {
+    test.skip(true, "Mailpit indisponible.");
+    return;
+  }
   const recu = corps.messages?.some((m) =>
     m.To?.some((to) => to.Address === destinataire),
   );

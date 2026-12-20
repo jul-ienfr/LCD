@@ -18,11 +18,16 @@ import {
   canalValide,
   type ConsentementsFil,
 } from "@/domain/fil-voyageur";
+import {
+  fenetreServiceOuverte,
+  heuresFenetreRestantes,
+} from "@/domain/message-canal";
 import { creerGenerateurBrouillon } from "@/infrastructure/adapters/generateur-brouillon";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleConsommationsAssistantRepository } from "@/infrastructure/db/repositories/consommations-assistant-repository";
 import { DrizzleFilsVoyageurRepository } from "@/infrastructure/db/repositories/fils-voyageur-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
+import { DrizzleMessagesCanalRepository } from "@/infrastructure/db/repositories/messages-canal-repository";
 import { DrizzleParametresSiteRepository } from "@/infrastructure/db/repositories/parametres-site-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsFils } from "@/lib/i18n-fils";
@@ -36,6 +41,8 @@ import { creerSmsBrevo, smsConfigured } from "@/infrastructure/adapters/sms-brev
 import { creerWhatsAppCloud, whatsappConfigured } from "@/infrastructure/adapters/whatsapp-cloud";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { messageFils } from "@/lib/i18n-fils";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
@@ -59,14 +66,41 @@ function canalMessage() {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsFils(langue);
+
+  const statuts = traductionsStatuts(langue);
   const session = requireRole(event, ["admin", "hote", "operateur"]);
   const tenantId = tenantIdDeSession(session);
-  const langue = langueRequete(event);
   const depot = new DrizzleFilsVoyageurRepository();
   const fil = await depot.trouverParId(tenantId, event.params.id);
   if (!fil) throw error(404, "Fil introuvable.");
 
-  const messages = await depot.listerMessages(tenantId, fil.id);
+  // L'inbox fusionne les messages programmés (`messages_voyageur`) et les
+  // messages entrants des canaux (`messages_canal`), triés par date.
+  const depotCanal = new DrizzleMessagesCanalRepository();
+  const entrants = await depotCanal.listerParFil(tenantId, fil.id);
+  const messages = [
+    ...(await depot.listerMessages(tenantId, fil.id)),
+    ...entrants.map((message) => ({
+      id: message.id,
+      tenantId: message.tenantId,
+      filId: message.filId,
+      ref: `canal-${message.id}`,
+      canal: message.canal,
+      sens: message.sens,
+      contenu: message.contenu,
+      destinataire: message.destinataire,
+      expediteur: message.expediteur,
+      externalId: message.externalId,
+      statut: message.statut,
+      envoyeAt: message.recuLe,
+      luAt: message.luAt,
+      createdAt: message.recuLe,
+    })),
+  ].sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  );
   // FR-027 : une requête pour toutes les pièces jointes du fil.
   const piecesParMessage = await depot.listerPiecesJointesParMessages(
     tenantId,
@@ -76,6 +110,25 @@ export const load: PageServerLoad = async (event) => {
     messageId: message.id,
     elements: piecesParMessage.get(message.id) ?? [],
   }));
+  const dernierEntrantWhatsApp = await depotCanal.dernierEntrantLe(
+    tenantId,
+    fil.id,
+    "whatsapp",
+  );
+  const fenetreWhatsApp = {
+    ouverte: fenetreServiceOuverte(dernierEntrantWhatsApp),
+    heuresRestantes: heuresFenetreRestantes(dernierEntrantWhatsApp),
+  };
+  const modeleWhatsApp = {
+    nom: env.WHATSAPP_TEMPLATE_NAME,
+    langue: env.WHATSAPP_TEMPLATE_LANGUE,
+  };
+  // Ouvrir le fil vaut lecture : les badges de non-lus se vident, quel que
+  // soit le canal d'origine.
+  await Promise.all([
+    depot.marquerMessagesLus(tenantId, fil.id),
+    depotCanal.marquerLus(tenantId, fil.id),
+  ]);
   const logement = fil.logementId
     ? await new DrizzleLogementRepository().trouverParId(tenantId, fil.logementId)
     : null;
@@ -83,12 +136,14 @@ export const load: PageServerLoad = async (event) => {
     new DrizzleParametresSiteRepository(),
   );
 
-  return {
-    t: traductionsFils(langue),
+  return { statuts,
+    t,
     fil,
     logement: logement ? { id: logement.id, nom: logement.nom } : null,
     messages,
     pieces,
+    fenetreWhatsApp,
+    modeleWhatsApp,
     envoiActif: env.MESSAGES_AUTO_ENABLED,
     assistantActif: configuration.actif,
     traductionActive: env.TRADUCTION_ENABLED && llmConfigured(),
@@ -102,6 +157,7 @@ export const load: PageServerLoad = async (event) => {
       libelle: LIBELLES_TON[valeur],
     })),
     ok: OK[event.url.searchParams.get("ok") ?? ""] ?? null,
+    okMessage: (() => { const code = OK[event.url.searchParams.get("ok") ?? ""]; return code ? messageFils(t, code) : null; })(),
   };
 };
 
@@ -116,14 +172,26 @@ export const actions: Actions = {
     const sujet = texte(donnees, "sujet");
     const ref = texte(donnees, "ref") || `MSG-${Date.now()}`;
     const brouillonId = texte(donnees, "brouillonId");
+    const modeleDemande = texte(donnees, "modele") === "1";
 
     if (!canalValide(canal)) {
       return fail(400, { erreur: "Canal inconnu." });
     }
 
     const depot = new DrizzleFilsVoyageurRepository();
-    const envoyer = new EnvoyerMessageFil(depot, canalMessage());
+    const envoyer = new EnvoyerMessageFil(
+      depot,
+      canalMessage(),
+      new DrizzleMessagesCanalRepository(),
+    );
     const expediteur = session.user?.email ?? null;
+    const modele = modeleDemande
+      ? {
+          nom: env.WHATSAPP_TEMPLATE_NAME,
+          langue: env.WHATSAPP_TEMPLATE_LANGUE,
+          parametres: [contenu],
+        }
+      : null;
     try {
       const resultat = brouillonId
         ? await envoyer.envoyerBrouillon({
@@ -131,6 +199,7 @@ export const actions: Actions = {
             filId,
             messageId: brouillonId,
             expediteur,
+            modele,
           })
         : await envoyer.executer({
             tenantId,
@@ -140,6 +209,7 @@ export const actions: Actions = {
             contenu,
             ...(sujet ? { sujet } : {}),
             expediteur,
+            modele,
           });
       await withTenant(tenantId, async (tx) => {
         await tx.insert(auditLogs).values({
@@ -163,11 +233,12 @@ export const actions: Actions = {
   pieceJointe: async (event) => {
     const session = requireRole(event, ["admin", "hote", "operateur"]);
     const tenantId = tenantIdDeSession(session);
+    const t = traductionsFils(langueRequete(event));
     const donnees = await event.request.formData();
     const messageId = texte(donnees, "messageId");
     const fichier = donnees.get("fichier");
     if (!(fichier instanceof File) || fichier.size === 0) {
-      return fail(400, { erreur: "Aucun fichier reçu." });
+      return fail(400, { erreur: t.aucunFichierRecu });
     }
     const ajouter = new AjouterPieceJointe(
       new DrizzleFilsVoyageurRepository(),
@@ -202,6 +273,7 @@ export const actions: Actions = {
   assistant: async (event) => {
     const session = requireRole(event, ["admin", "hote", "operateur"]);
     const tenantId = tenantIdDeSession(session);
+    const t = traductionsFils(langueRequete(event));
     const donnees = await event.request.formData();
     const filId = event.params.id;
     const intention = texte(donnees, "intention");
@@ -213,10 +285,7 @@ export const actions: Actions = {
       new DrizzleParametresSiteRepository(),
     );
     if (!configuration.actif) {
-      return fail(400, {
-        erreur:
-          "L’assistant est temporairement désactivé par le super-administrateur.",
-      });
+      return fail(400, { erreur: t.assistantDesactive });
     }
 
     try {
@@ -269,14 +338,14 @@ export const actions: Actions = {
   traduire: async (event) => {
     const session = requireRole(event, ["admin", "hote", "operateur"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsFils(langue);
     if (!env.TRADUCTION_ENABLED || !llmConfigured()) {
-      return fail(400, { erreur: "La traduction n’est pas configurée." });
+      return fail(400, { erreur: t.traductionNonConfiguree });
     }
     const donnees = await event.request.formData();
     const messageId = texte(donnees, "messageId");
-    const vers =
-      texte(donnees, "vers") ||
-      langueRequete(event);
+    const vers = texte(donnees, "vers") || langue;
     try {
       const resultat = await new TraduireMessageFil(
         new DrizzleFilsVoyageurRepository(),
@@ -314,12 +383,14 @@ export const actions: Actions = {
   traduireReponse: async (event) => {
     const session = requireRole(event, ["admin", "hote", "operateur"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsFils(langue);
     if (!env.TRADUCTION_ENABLED || !llmConfigured()) {
-      return fail(400, { erreur: "La traduction n’est pas configurée." });
+      return fail(400, { erreur: t.traductionNonConfiguree });
     }
     const donnees = await event.request.formData();
     const contenu = texte(donnees, "contenu");
-    const de = langueRequete(event);
+    const de = langue;
     try {
       const resultat = await new TraduireMessageFil(
         new DrizzleFilsVoyageurRepository(),

@@ -1,11 +1,12 @@
-<script lang="ts">
-  import { traductionsDetails } from "@/lib/i18n-details";
-  import type { ActionData, PageData } from "./$types";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+    import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
-  const t = $derived(traductionsDetails((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -21,7 +22,7 @@
   {#if erreur}
     <p class="ui-alerte ui-alerte--erreur" role="alert">{erreur}</p>
   {:else if data.ok}
-    <p class="ui-alerte" role="status">{t.pOk(data.ok)}</p>
+    <p class="ui-alerte" role="status">{tf(t.pOk, { code: data.ok }, data.langue)}</p>
   {/if}
 
   <section class="ui-carte space-y-4">
@@ -85,14 +86,14 @@
 
   <section class="ui-carte space-y-4">
     <h2 class="text-lg font-semibold">
-      {t.pListe(data.promotions.length)}
+      {tf(t.pListe, { n: data.promotions.length }, data.langue)}
     </h2>
     {#if data.promotions.length === 0}
       <p class="text-sm text-encre-douce">{t.pAucune}</p>
     {:else}
       <table class="w-full text-sm">
         <thead>
-          <tr class="text-left text-encre-douce">
+          <tr class="text-start text-encre-douce">
             <th class="py-2">{t.pColCode}</th>
             <th class="py-2">{t.pColRemise}</th>
             <th class="py-2">{t.pColConditions}</th>
@@ -107,10 +108,10 @@
               <td class="py-2">{promotion.valeurAffichee}</td>
               <td class="py-2">
                 {#if promotion.conditions.minNuits}
-                  ≥ {t.pNuits(promotion.conditions.minNuits)}
+                  ≥ {tf(t.pNuits, { n: promotion.conditions.minNuits }, data.langue)}
                 {/if}
                 {#if promotion.conditions.maxNuits}
-                  · ≤ {t.pNuits(promotion.conditions.maxNuits)}
+                  · ≤ {tf(t.pNuits, { n: promotion.conditions.maxNuits }, data.langue)}
                 {/if}
                 {#if promotion.conditions.minMontantCentimes}
                   · ≥ {promotion.conditions.minMontantCentimes / 100} €

@@ -1,18 +1,30 @@
 <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
 
   let { data }: { data: PageData } = $props();
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const tNav = $derived(data.tNav);
+  const t = $derived(data.t);
 
-  const themes = [
-    { id: "sejour", nom: "Séjour" },
-    { id: "ocean", nom: "Océan" },
-    { id: "sable", nom: "Sable" },
-    { id: "nuit", nom: "Nuit" },
-    { id: "foret", nom: "Forêt" },
-    { id: "ardoise", nom: "Ardoise" },
-  ];
+  const CLES_THEME: Record<string, string> = {
+    sejour: "themeSejour",
+    ocean: "themeOcean",
+    sable: "themeSable",
+    nuit: "themeNuit",
+    foret: "themeForet",
+    ardoise: "themeArdoise",
+  };
+  const nomTheme = (id: string): string => {
+    const cle = CLES_THEME[id];
+    return cle ? t[cle as keyof typeof t] : id;
+  };
+
+  const themes = $derived(
+    ["sejour", "ocean", "sable", "nuit", "foret", "ardoise"].map((id) => ({
+      id,
+      nom: nomTheme(id),
+    })),
+  );
 
   const mode = $derived(data.mode);
   const themeAffiche = $derived(data.themeAffiche);
@@ -37,43 +49,41 @@
 </script>
 
 <svelte:head>
-  <title>Aperçu des composants — Supervision</title>
+  <title>{t.titreMeta}</title>
   <meta name="robots" content="noindex" />
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-5xl space-y-8 px-6 py-10">
   <header class="ui-entete space-y-3">
     <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-      Supervision · Réservé au super-admin
+      {t.surtitre}
     </p>
-    <h1 class="text-3xl font-semibold tracking-tight">Aperçu des composants</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
     <p class="max-w-2xl text-encre-douce">
-      Les composants critiques rendus par le thème actif, en clair et en sombre.
-      Contrôlez les contrastes, la hauteur des cibles (44 px minimum) et la
-      lisibilité des états avant de publier une version.
+      {t.intro}
     </p>
     <p>
-      <a class="ui-lien-action" href="/supervision/apparence">← Retour à l’apparence</a>
+      <a class="ui-lien-action" href="/supervision/apparence">{t.retourApparence}</a>
     </p>
   </header>
 
-  <nav class="ui-carte flex flex-wrap items-center gap-3" aria-label="Choix de l’aperçu">
-    <span class="ui-label">Mode</span>
+  <nav class="ui-carte flex flex-wrap items-center gap-3" aria-label={t.choixApercu}>
+    <span class="ui-label">{t.mode}</span>
     <a
       class="ui-bouton {mode === "clair" ? "ui-bouton--encre" : "ui-bouton--secondaire"}"
       href="?mode=clair"
-      aria-current={mode === "clair" ? "page" : undefined}>Clair</a
+      aria-current={mode === "clair" ? "page" : undefined}>{t.clair}</a
     >
     <a
       class="ui-bouton {mode === "sombre" ? "ui-bouton--encre" : "ui-bouton--secondaire"}"
       href="?mode=sombre"
-      aria-current={mode === "sombre" ? "page" : undefined}>Sombre</a
+      aria-current={mode === "sombre" ? "page" : undefined}>{t.sombre}</a
     >
-    <span class="ui-label ml-4">Thème</span>
+    <span class="ui-label ms-4">{t.theme}</span>
     <a
       class="ui-bouton {themeAffiche ? 'ui-bouton--secondaire' : 'ui-bouton--encre'}"
       href="?mode={mode}"
-      aria-current={themeAffiche ? undefined : "page"}>Actif</a
+      aria-current={themeAffiche ? undefined : "page"}>{t.actif}</a
     >
     {#each themes as theme (theme.id)}
       <a
@@ -88,145 +98,146 @@
   </nav>
 
   <p class="ui-alerte ui-alerte--attention" role="status">
-    Mode <strong>{mode}</strong>
-    {#if themeAffiche}· thème forcé <strong>{themeAffiche.nom}</strong>{:else}· thème actif du site{/if}
-    . Les jetons de couleur sont appliqués localement à cet aperçu.
+    {t.mode} <strong>{mode}</strong>
+    {#if themeAffiche}
+      · {tf(t.themeForce, { theme: nomTheme(themeAffiche.id) })}
+    {:else}
+      · {t.themeActifSite}
+    {/if}
+    . {t.jetonsLocaux}
   </p>
 
   <div class="space-y-8" style={styleApercu}>
     <section class="ui-carte space-y-4">
-      <h2 class="text-xl font-semibold">Boutons</h2>
+      <h2 class="text-xl font-semibold">{t.boutonsTitre}</h2>
       <div class="flex flex-wrap gap-3">
-        <button class="ui-bouton ui-bouton--primaire" type="button">Primaire</button>
-        <button class="ui-bouton ui-bouton--secondaire" type="button">Secondaire</button>
-        <button class="ui-bouton ui-bouton--encre" type="button">Encre</button>
-        <button class="ui-bouton ui-bouton--fantome" type="button">Fantôme</button>
-        <button class="ui-bouton ui-bouton--danger" type="button">Danger</button>
+        <button class="ui-bouton ui-bouton--primaire" type="button">{t.primaire}</button>
+        <button class="ui-bouton ui-bouton--secondaire" type="button">{t.secondaire}</button>
+        <button class="ui-bouton ui-bouton--encre" type="button">{t.encre}</button>
+        <button class="ui-bouton ui-bouton--fantome" type="button">{t.fantome}</button>
+        <button class="ui-bouton ui-bouton--danger" type="button">{t.danger}</button>
         <button class="ui-bouton ui-bouton--large ui-bouton--primaire" type="button">
-          Large
+          {t.large}
         </button>
         <button class="ui-bouton ui-bouton--primaire" type="button" disabled>
-          Désactivé
+          {t.desactive}
         </button>
       </div>
       <p class="text-sm text-encre-douce">
-        Chaque bouton doit mesurer au moins 44 px de haut (largeur ou hauteur) et
-        rester lisible dans les deux modes.
+        {t.boutonsAide}
       </p>
     </section>
 
     <section class="ui-carte space-y-4">
-      <h2 class="text-xl font-semibold">Champs et formulaire</h2>
+      <h2 class="text-xl font-semibold">{t.champsTitre}</h2>
       <div class="grid gap-4 md:grid-cols-2">
         <label class="space-y-2">
-          <span class="ui-label">Arrivée</span>
+          <span class="ui-label">{t.arrivee}</span>
           <input class="ui-champ" type="date" name="arrivee" />
         </label>
         <label class="space-y-2">
-          <span class="ui-label">Voyageurs</span>
+          <span class="ui-label">{t.voyageurs}</span>
           <select class="ui-champ" name="voyageurs">
-            <option value="1">1 voyageur</option>
-            <option value="2">2 voyageurs</option>
-            <option value="4">4 voyageurs</option>
+            <option value="1">{t.voyageur1}</option>
+            <option value="2">{t.voyageur2}</option>
+            <option value="4">{t.voyageur4}</option>
           </select>
         </label>
         <label class="space-y-2 md:col-span-2">
-          <span class="ui-label">Message</span>
-          <textarea class="ui-champ" name="message" rows="3" placeholder="Bonjour…"
+          <span class="ui-label">{t.message}</span>
+          <textarea class="ui-champ" name="message" rows="3" placeholder={t.messagePlaceholder}
           ></textarea>
         </label>
         <label class="flex min-h-11 min-w-11 items-center gap-3 text-sm md:col-span-2">
           <input type="checkbox" name="consentement" />
-          <span>J’accepte de recevoir une réponse par e-mail.</span>
+          <span>{t.consentement}</span>
         </label>
       </div>
       <div class="flex flex-wrap gap-3">
-        <button class="ui-bouton ui-bouton--primaire" type="button">Envoyer</button>
-        <button class="ui-bouton ui-bouton--secondaire" type="button">Annuler</button>
+        <button class="ui-bouton ui-bouton--primaire" type="button">{t.envoyer}</button>
+        <button class="ui-bouton ui-bouton--secondaire" type="button">{t.annuler}</button>
       </div>
       <p class="text-sm text-encre-douce">
-        Chaque champ porte un libellé visible ; les erreurs sont décrites dans
-        une alerte bloquante.
+        {t.champsAide}
       </p>
     </section>
 
     <section class="ui-carte space-y-4">
-      <h2 class="text-xl font-semibold">Alertes et états</h2>
-      <p class="ui-alerte ui-alerte--ok" role="status">Succès : demande envoyée.</p>
+      <h2 class="text-xl font-semibold">{t.alertesTitre}</h2>
+      <p class="ui-alerte ui-alerte--ok" role="status">{t.alerteSucces}</p>
       <p class="ui-alerte ui-alerte--attention" role="status">
-        Attention : vérifiez les dates avant de valider.
+        {t.alerteAttention}
       </p>
       <p class="ui-alerte ui-alerte--danger" role="alert">
-        Erreur : le logement n’est plus disponible à ces dates.
+        {t.alerteErreur}
       </p>
-      <p class="text-sm text-encre-faine">État vide : aucune donnée pour le moment.</p>
-      <p class="text-sm text-encre-faine">Chargement : mise à jour en cours…</p>
+      <p class="text-sm text-encre-faine">{t.etatVide}</p>
+      <p class="text-sm text-encre-faine">{t.chargement}</p>
     </section>
 
     <section class="ui-carte space-y-4">
-      <h2 class="text-xl font-semibold">Badges</h2>
+      <h2 class="text-xl font-semibold">{t.badgesTitre}</h2>
       <div class="flex flex-wrap gap-3">
-        <span class="ui-badge ui-badge--accent">Accent</span>
-        <span class="ui-badge ui-badge--ok">Confirmé</span>
-        <span class="ui-badge ui-badge--alerte">En attente</span>
-        <span class="ui-badge ui-badge--danger">Annulé</span>
+        <span class="ui-badge ui-badge--accent">{t.badgeAccent}</span>
+        <span class="ui-badge ui-badge--ok">{t.badgeConfirme}</span>
+        <span class="ui-badge ui-badge--alerte">{t.badgeEnAttente}</span>
+        <span class="ui-badge ui-badge--danger">{t.badgeAnnule}</span>
       </div>
       <p class="text-sm text-encre-douce">
-        Les badges portent une information courte ; leur contraste doit rester
-        supérieur à 4,5:1.
+        {t.badgesAide}
       </p>
     </section>
 
     <section class="ui-carte space-y-4">
-      <h2 class="text-xl font-semibold">Tableau</h2>
+      <h2 class="text-xl font-semibold">{t.tableauTitre}</h2>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div role="region" tabindex="0" aria-label={tNav.tableauDefilant}  class="overflow-x-auto">
         <table class="ui-tableau w-full">
-          <caption class="sr-only">Exemple de tableau de séjours</caption>
+          <caption class="sr-only">{t.tableauCaption}</caption>
           <thead>
             <tr>
-              <th scope="col">Logement</th>
-              <th scope="col">Arrivée</th>
-              <th scope="col">Statut</th>
-              <th scope="col">Montant</th>
+              <th scope="col">{t.colLogement}</th>
+              <th scope="col">{t.colArrivee}</th>
+              <th scope="col">{t.colStatut}</th>
+              <th scope="col">{t.colMontant}</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>Studio Vieux-Port</td>
               <td>2026-12-04</td>
-              <td><span class="ui-badge ui-badge--ok">Confirmé</span></td>
+              <td><span class="ui-badge ui-badge--ok">{t.badgeConfirme}</span></td>
               <td>412 €</td>
             </tr>
             <tr>
               <td>Loft Bellecour</td>
               <td>2026-12-11</td>
-              <td><span class="ui-badge ui-badge--alerte">En attente</span></td>
+              <td><span class="ui-badge ui-badge--alerte">{t.badgeEnAttente}</span></td>
               <td>688 €</td>
             </tr>
             <tr>
               <td>Maison Calanques</td>
               <td>2026-12-20</td>
-              <td><span class="ui-badge ui-badge--danger">Annulé</span></td>
+              <td><span class="ui-badge ui-badge--danger">{t.badgeAnnule}</span></td>
               <td>1 240 €</td>
             </tr>
           </tbody>
         </table>
       </div>
       <p class="text-sm text-encre-douce">
-        Le tableau défile horizontalement plutôt que de casser la page à 320 px.
+        {t.tableauAide}
       </p>
     </section>
 
     <section class="ui-carte space-y-3">
-      <h2 class="text-xl font-semibold">Liens</h2>
+      <h2 class="text-xl font-semibold">{t.liensTitre}</h2>
       <p class="text-encre-douce">
-        Un lien de texte inline comme <a class="ui-lien" href="/design">celui-ci</a>
-        est exclu du seuil 44 px, contrairement à un lien-bouton.
+        {t.liensAvant} <a class="ui-lien" href="/design">{t.liensLien}</a>
+        {t.liensApres}
       </p>
       <p>
         <a class="ui-bouton ui-bouton--secondaire" href="/design">
-          Lien-bouton vers le design system
+          {t.lienBouton}
         </a>
       </p>
     </section>

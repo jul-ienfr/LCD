@@ -9,6 +9,7 @@ import {
   genererCodeAcces,
   libelleFournisseurSerrure,
   refAcces,
+  resumerAccesSerrures,
   revoquerAcces,
   type CodeAcces,
 } from "@/domain/acces-serrure";
@@ -180,5 +181,59 @@ describe("revoquerAcces", () => {
 
   it("refuse une révocation sans identité", () => {
     expect(() => revoquerAcces(acces(), { par: "  " })).toThrow(ErreurMetier);
+  });
+});
+
+describe("résumé des accès serrure", () => {
+  it("distingue actif, à venir, expiré, révoqué et à renouveler", () => {
+    const resume = resumerAccesSerrures(
+      [
+        { logementId: "log-1", statut: "actif", valideDe: "2026-12-01T15:00:00.000Z", valideA: "2026-12-20T11:00:00.000Z" },
+        { logementId: "log-1", statut: "actif", valideDe: "2026-12-01T15:00:00.000Z", valideA: "2026-12-10T12:00:00.000Z" },
+        { logementId: "log-1", statut: "actif", valideDe: "2026-12-15T15:00:00.000Z", valideA: "2026-12-20T11:00:00.000Z" },
+        { logementId: "log-1", statut: "expire", valideDe: "2026-11-01T15:00:00.000Z", valideA: "2026-11-05T11:00:00.000Z" },
+        { logementId: "log-1", statut: "revoque", valideDe: "2026-11-01T15:00:00.000Z", valideA: "2026-11-05T11:00:00.000Z" },
+      ],
+      "2026-12-10T10:00:00.000Z",
+    );
+
+    expect(resume).toMatchObject({
+      total: 5,
+      actifs: 2,
+      aVenir: 1,
+      expires: 1,
+      revoques: 1,
+      aRenouveler: 1,
+      tauxRevocation: 0.2,
+    });
+    expect(resume.parLogement[0]).toMatchObject({
+      logementId: "log-1",
+      total: 5,
+      actifs: 2,
+      expires: 1,
+      revoques: 1,
+    });
+  });
+});
+
+describe("résumé des accès — cas vides et tri par logement", () => {
+  it("renvoie un taux nul et un tri stable sans accès", () => {
+    expect(
+      resumerAccesSerrures([], "2026-12-10T10:00:00.000Z"),
+    ).toMatchObject({ tauxRevocation: null, parLogement: [] });
+  });
+
+  it("trie les logements à total égal par identifiant", () => {
+    const resume = resumerAccesSerrures(
+      [
+        { logementId: "log-2", statut: "actif", valideDe: "2026-12-01T15:00:00.000Z", valideA: "2026-12-20T11:00:00.000Z" },
+        { logementId: "log-1", statut: "actif", valideDe: "2026-12-01T15:00:00.000Z", valideA: "2026-12-20T11:00:00.000Z" },
+      ],
+      "2026-12-10T10:00:00.000Z",
+    );
+    expect(resume.parLogement.map((e) => e.logementId)).toEqual([
+      "log-1",
+      "log-2",
+    ]);
   });
 });

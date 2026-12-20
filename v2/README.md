@@ -73,22 +73,28 @@ historique, bail distribué) dans un tenant jetable supprimé à la fin. `db:tes
 
 ### Qualité et rituel mensuel
 
-Audits ergonomie et accessibilité (plan 004). Ces scripts n’ont pas de script
-npm dédié : les lancer depuis `v2/`, serveur de prévisualisation démarré sur
-`http://127.0.0.1:4173`.
+Audits ergonomie, accessibilité et performance (plans 004 et 009). Lancer
+depuis `v2/`, serveur de prévisualisation démarré sur
+`http://127.0.0.1:4173` (ou `BASE_URL`).
 
 ```bash
-node scripts/audit-a11y.mjs          # axe-core, une entrée par route
-node scripts/mesurer-cibles.mjs      # cibles 44 px, débordement 320 px
-node scripts/audit-ergonomie.mjs     # audit 320 px + rapport agrégé
-node scripts/audit-ergonomie.mjs --ecrire --sans-audit   # rapport seul
-node scripts/audit-ergonomie.mjs --verifier              # gate, sort 1 si régression
+npm run audit:a11y:public      # axe-core, routes publiques, gate
+npm run audit:a11y:staff       # axe-core, routes staff (session requise)
+npm run audit:cibles           # cibles 44 px, débordement 320 px
+npm run audit:js               # budget JS du build (total et plus gros chunk)
+npm run audit:ergonomie        # audit 320 px + rapport agrégé
+npm run audit:ergonomie:ecrire -- --sans-audit   # rapport seul
+npm run audit:ergonomie:verifier                 # gate, sort 1 si régression
 npx vitest run tests/ergonomie/      # contrastes des 6 thèmes, mesure, primitives
 ```
 
+Les scripts utilisent le navigateur système (`msedge` sur Windows) quand le
+Chromium fourni par Playwright n’est pas installé ; `PLAYWRIGHT_CHANNEL`
+surcharge ce choix, et `CI=true` laisse Playwright choisir son navigateur.
+
 Variables utiles : `BASE_URL`, `AUDIT_PAGES`, `AUDIT_OUT`, `AUDIT_SEUIL_PX`,
 `AUDIT_STORAGE`, `AUDIT_HEADERS`, `AUDIT_OUT_NAME`, `ERGONOMIE_P1`,
-`ERGONOMIE_VERIFIER=1`.
+`ERGONOMIE_VERIFIER=1`, `BUDGET_JS_TOTAL_KO`, `BUDGET_JS_CHUNK_KO`.
 
 Rapports produits :
 
@@ -97,11 +103,12 @@ Rapports produits :
 - `specs/004-ergonomie-experience-client/baseline/rapport-agrege.md`.
 
 Lighthouse n’est **pas ajouté aux dépendances** du projet : il est mesuré par
-`npx lighthouse` (13.6.0). Dernière mesure le 2026-11-13 sur le build final :
-mobile 100 partout sauf `/reserver` (93–95 selon la passe, LCP simulé 3,12 s,
-CLS 0,03), desktop 100 partout. La CI
-`.github/workflows/qualite-ergonomie.yml` exécute axe, les cibles 320 px et le
-gate de non-régression, avec Lighthouse en `continue-on-error`.
+`npx lighthouse` (13.7.0). Dernière mesure desktop le 2026-12-06 sur le build de
+production : 99 performance, 100 accessibilité, bonnes pratiques et SEO ;
+LCP 1,0 s, TBT 0 ms, CLS 0,002. La mesure mobile du 2026-11-13 donnait 100
+partout sauf `/reserver` (93–95 selon la passe, LCP simulé 3,12 s, CLS 0,03).
+La CI `.github/workflows/qualite-ergonomie.yml` exécute axe, les cibles 320 px
+et le gate de non-régression, avec Lighthouse en `continue-on-error`.
 
 Le rituel de revue mensuelle (45 min : mesures, décisions, trois corrections
 maximum) est décrit dans
@@ -211,11 +218,91 @@ Smoobu, Host Port et Nobeds — est activable uniquement par le super-admin dans
 `/supervision/fournisseurs`, puis affecté logement par logement. Voir
 [FOURNISSEURS-CHANNEL-MANAGER.md](./FOURNISSEURS-CHANNEL-MANAGER.md). Les API
 natives Airbnb/Booking/Expedia ne sont jamais appelées hors fournisseur certifié.
+Le mode « direct certifié » et le mode « via fournisseur », leurs garde-fous et
+les preuves attendues sont décrits dans
+[distribution-directe.md](./docs/distribution-directe.md).
 Dans **Hôte → Prix**, un prix peut être saisi à la journée ou appliqué sur une
 plage (366 jours maximum) avec filtre par jour de semaine ; les plans tarifaires
-permettent plusieurs prix et règles par logement. La réservation directe refuse
-les nuits en stop-sell, les arrivées/départs interdits et les séjours hors durée
-minimale ou maximale.
+permettent plusieurs prix et règles par logement. Les **saisons** remplacent le
+prix de base sur une période (priorité, puis logement avant global), les
+**règles last-minute** appliquent une remise aux nuits futures dans leur
+fenêtre, les **gap nights** bradent une nuit libre isolée entre deux séjours et
+les **remises long séjour** s'appliquent à partir d'un palier de nuits ; un
+**plancher** par logement borne toutes ces remises. Une **règle de prix par
+canal** (ajustement en % ou prix fixe) est appliquée au rate plan dont
+`external_listing_id` correspond à l'identifiant externe (`externalRatePlanId`)
+poussé au fournisseur. Ordre de calcul : prix de base → saison → règle de canal
+→ last-minute → gap night → remise long séjour → plancher. La réservation
+directe refuse les nuits en stop-sell, les arrivées/départs interdits et les
+séjours hors durée minimale ou maximale. Chaque logement peut porter une
+**capacité maximale** (1 à 20 voyageurs, vide pour les anciens logements) :
+au-delà, la réservation directe est refusée et le site affiche la limite. Le
+devis détaille le supplément par personne au-delà des occupants inclus.
+
+## Widget de réservation
+
+Un site externe intègre la réservation avec une seule balise : `static/widget.js`
+insère une iframe `/api/widget` sans écrire dans la page hôte. Attributs :
+`data-tenant` (obligatoire), `data-theme` (`clair`, `sombre`, `auto`),
+`data-hauteur`, `data-titre`. Les paramètres `utm_source`, `utm_medium`,
+`utm_campaign` et `code` de la page sont transmis à la réservation. Le widget
+répond 404 si le module « Site et paiement » de l'espace est fermé. Exemple :
+
+```html
+<script src="https://votre-domaine.fr/widget.js"
+        data-tenant="lcd"
+        data-theme="auto"
+        data-hauteur="720"></script>
+```
+
+## Paiement et caution
+
+Chaque logement porte un `mode_reservation` : `instant` (défaut des nouveaux
+logements) ou `demande` (défaut de l'existant). En instantané, `/reserver`
+appelle `ReserverDirect` : la réservation est créée `confirmee`, la taxe et la
+remise sont calculées, puis un échéancier acompte/solde est enregistré. En
+demande, la réservation reste `brouillon` jusqu'à l'acceptation de l'hôte.
+
+Le paiement d'une échéance passe par `/reserver/[ref]/checkout` (Stripe
+Checkout). Le webhook `/api/stripe/webhook` marque l'échéance payée de façon
+idempotente.
+
+La caution par empreinte est gérée dans `/hote/cautions` : prise d'empreinte
+via Stripe Checkout en capture manuelle (`payment_intent_data[capture_method]
+=manual`), capture partielle ou totale, libération et renouvellement. Le
+webhook traite aussi `payment_intent.amount_capturable_updated`, `succeeded`
+et `canceled`. Une capture au-dessus de
+`SEUIL_VALIDATION_CAUTION_CENTIMES` passe par la validation à quatre yeux.
+
+Le remboursement se fait depuis la facture (`?/rembourser`, ou
+`POST /hote/factures/[id]/rembourser`). La ligne créée porte
+`type=remboursement`, `rembourse_de` et `motif` ; elle réduit le reste dû et
+produit l'écriture inverse dans l'export comptable. Un paiement carte lié à
+Stripe est remboursé par l'API (session `cs_` résolue en PaymentIntent) ; les
+autres modes sont constatés. Un remboursement crypto reste manuel.
+
+**Multi-PSP** : `PSP_ACTIFS` (ex. `stripe,btcpay`) choisit les prestataires
+proposés. `stripe` est le défaut ; `btcpay` ajoute le paiement crypto
+(BTC, Lightning, ETH, USDT, USDC, EURC) via une facture BTCPay en EUR et un
+webhook signé. Stancer et Mollie sont déclarés dans le registre mais pas
+implémentés.
+
+Variables : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Sans clé, les écrans
+affichent « paiement indisponible » et n'effectuent aucun débit.
+Côté crypto : `BTCPAY_URL`, `BTCPAY_STORE_ID`, `BTCPAY_API_KEY`,
+`BTCPAY_WEBHOOK_SECRET` (détail dans `docs/ops/CRYPTO-COMPTA.md`).
+
+**Relances d'échéances** : le cron `relances-sejour` envoie aux cadences
+J-30, J-7, J-1, jour même, puis J+1, J+7, J+15 et J+30 — pas un email par
+jour pour une échéance impayée. `?simulation=1` liste sans envoyer.
+
+**Notifications push** : `/hote/installation` propose l'abonnement de
+l'appareil. Les clés se génèrent avec `npx web-push generate-vapid-keys` et se
+placent dans `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Sans
+elles, l'abonnement est désactivé proprement (503 côté API) et une
+notification locale de confirmation reste possible. Le cron `push` envoie un
+résumé quotidien par appareil (messages non lus, arrivées, départs) et supprime
+les abonnements expirés (404/410).
 
 ## Déploiement
 

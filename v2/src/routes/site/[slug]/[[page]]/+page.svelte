@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { ActionData, PageData } from "./$types";
   import BlocSite from "@/lib/site/blocs/BlocSite.svelte";
-  import { traductionsSite } from "@/lib/i18n-site";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  const t = $derived(traductionsSite(data.langue));
+  const t = $derived(data.t);
+  const tPages = $derived(data.tPages);
 
   const titre = $derived(
     data.page.seo.title || data.site.seoDefaut.title || data.tenant.nom,
@@ -12,7 +12,7 @@
   const description = $derived(
     data.page.seo.description ||
       data.site.seoDefaut.description ||
-      "Séjournez chez nous.",
+      tPages.descriptionDefaut,
   );
   const jsonLd = $derived(
     JSON.stringify(data.jsonLd).replace(/</g, "\\u003c"),
@@ -22,6 +22,9 @@
     accueil: t.accueil,
     logement: t.logement,
     region: t.region,
+    blog: tPages.navBlog,
+    faq: tPages.navFaq,
+    ville: tPages.navVilles,
     contact: t.contact,
   });
 
@@ -66,7 +69,7 @@
 
   <main id="contenu">
     {#each data.blocs as bloc (bloc.id)}
-      <BlocSite {bloc} avisPublies={data.avisPublies} />
+      <BlocSite {bloc} avisPublies={data.avisPublies} libelles={data.tPages} />
     {/each}
     {#if data.blocs.length === 0}
       <section class="mx-auto max-w-3xl space-y-4 px-6 py-16">

@@ -3,9 +3,12 @@ import { ErreurMetier } from "@/domain/erreurs";
 import type { Facture } from "@/domain/facture";
 import {
   modePaiementValide,
+  montantCryptoEnCentimes,
   montantPaiementValide,
   refPaiementValide,
   resteAPayer,
+  type DetailsCrypto,
+  type FournisseurPaiement,
   type ModePaiement,
   type Paiement,
 } from "@/domain/paiement";
@@ -18,6 +21,8 @@ export interface EnregistrerPaiementInput {
   ref: string;
   montantCentimes: number;
   mode: ModePaiement;
+  fournisseur?: FournisseurPaiement;
+  crypto?: DetailsCrypto | null;
   datePaiement: string;
   reference?: string | null;
   notes?: string | null;
@@ -84,6 +89,24 @@ export class EnregistrerPaiement {
     if (!modePaiementValide(input.mode)) {
       throw new ErreurMetier("PAIEMENT_INVALIDE", "Mode de paiement invalide.");
     }
+    if (input.mode === "crypto") {
+      if (!input.crypto || !input.crypto.txid) {
+        throw new ErreurMetier(
+          "PAIEMENT_INVALIDE",
+          "Un paiement crypto exige un txid.",
+        );
+      }
+      const calcule = montantCryptoEnCentimes(
+        input.crypto.montantCrypto,
+        input.crypto.tauxEur,
+      );
+      if (calcule === null || Math.abs(calcule - input.montantCentimes) > 100) {
+        throw new ErreurMetier(
+          "PAIEMENT_INVALIDE",
+          "Le montant crypto ne correspond pas au montant encaissé.",
+        );
+      }
+    }
     if (!dateIsoValide(input.datePaiement)) {
       throw new ErreurMetier("PAIEMENT_INVALIDE", "Date de paiement invalide.");
     }
@@ -121,6 +144,8 @@ export class EnregistrerPaiement {
       ref,
       montantCentimes: input.montantCentimes,
       mode: input.mode,
+      fournisseur: input.fournisseur ?? "manuel",
+      crypto: input.crypto ?? null,
       datePaiement: input.datePaiement,
       reference: input.reference?.trim() || null,
       notes: input.notes?.trim() || null,

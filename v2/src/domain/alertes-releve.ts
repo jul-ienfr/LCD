@@ -14,7 +14,10 @@ import type { LigneReleve } from "./releve-proprietaire";
 export type TypeAlerteReleve =
   | "ecart_rapprochement"
   | "impaye"
-  | "marge_negative";
+  | "marge_negative"
+  | "occupation_basse"
+  | "dso_eleve"
+  | "annulations_elevees";
 
 export type SeveriteAlerteReleve = "danger" | "alerte";
 
@@ -145,6 +148,79 @@ export function alerterSurMargesNegatives(
  * Combine les trois sources d'alerte et les trie : danger d'abord, puis
  * montant décroissant. Toutes les entrées sont optionnelles.
  */
+export const SEUILS_ALERTES_KPI = {
+  occupationMin: 0.4,
+  dsoMaxJours: 60,
+  annulationsMax: 0.2,
+} as const;
+
+/**
+ * Alertes de pilotage sur les seuils par défaut. Un indicateur `null` (pas de
+ * dénominateur) ne produit jamais d'alerte : pas de faux positif sur des
+ * données vides.
+ */
+export function construireAlertesKpi(
+  input: {
+    tauxOccupation: number | null;
+    dsoJours: number | null;
+    tauxAnnulation: number | null;
+  },
+  seuils = SEUILS_ALERTES_KPI,
+): AlerteReleve[] {
+  const alertes: AlerteReleve[] = [];
+  if (
+    input.tauxOccupation !== null &&
+    input.tauxOccupation < seuils.occupationMin
+  ) {
+    const pourcentage = Math.round(input.tauxOccupation * 100);
+    alertes.push({
+      id: "kpi:occupation",
+      type: "occupation_basse",
+      severite: input.tauxOccupation < seuils.occupationMin / 2 ? "danger" : "alerte",
+      logementId: null,
+      logementNom: null,
+      proprietaireId: null,
+      proprietaireNom: null,
+      montantCentimes: 0,
+      message: `Taux d’occupation à ${pourcentage} %, sous le seuil de ${Math.round(seuils.occupationMin * 100)} %.`,
+    });
+  }
+  if (input.dsoJours !== null && input.dsoJours > seuils.dsoMaxJours) {
+    alertes.push({
+      id: "kpi:dso",
+      type: "dso_eleve",
+      severite: input.dsoJours > seuils.dsoMaxJours * 1.5 ? "danger" : "alerte",
+      logementId: null,
+      logementNom: null,
+      proprietaireId: null,
+      proprietaireNom: null,
+      montantCentimes: 0,
+      message: `DSO à ${input.dsoJours} jours, au-delà du seuil de ${seuils.dsoMaxJours} jours.`,
+    });
+  }
+  if (
+    input.tauxAnnulation !== null &&
+    input.tauxAnnulation > seuils.annulationsMax
+  ) {
+    const pourcentage = Math.round(input.tauxAnnulation * 100);
+    alertes.push({
+      id: "kpi:annulations",
+      type: "annulations_elevees",
+      severite:
+        input.tauxAnnulation > seuils.annulationsMax * 1.5
+          ? "danger"
+          : "alerte",
+      logementId: null,
+      logementNom: null,
+      proprietaireId: null,
+      proprietaireNom: null,
+      montantCentimes: 0,
+      message: `Taux d’annulation à ${pourcentage} %, au-delà du seuil de ${Math.round(seuils.annulationsMax * 100)} %.`,
+    });
+  }
+  return alertes;
+}
+
 export function construireAlertesReleves(input: {
   ecartRapprochement?: EcartRapprochementAlerte | null;
   impayes?: readonly ImpayeAlerte[];

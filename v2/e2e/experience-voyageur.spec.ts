@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { afficherLogement } from "./aide-planning";
 import postgres from "postgres";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@lcd.test";
@@ -136,8 +137,7 @@ test("guide signé : section publiée lisible sans compte, jeton falsifié refus
   await page.goto(`/hote/planning?mois=${MOIS_ARRIVEE}`, {
     waitUntil: "domcontentloaded",
   });
-  await page.selectOption('select[name="logement"]', { label: NOM_LOGEMENT });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, NOM_LOGEMENT);
   await page.fill('input[name="ref"]', REF_RESERVATION);
   await page.fill('input[name="clientNom"]', "Voyageur Guide");
   await page.fill('input[name="debut"]', ARRIVEE);
@@ -282,9 +282,9 @@ test("guide signé : section publiée lisible sans compte, jeton falsifié refus
     'textarea[name="commentaire"]',
     "Logement impeccable, arrivée très simple.",
   );
-  await page.getByRole("button", { name: "Envoyer mon avis" }).click();
+  await page.getByRole("button", { name: "Publier mon avis" }).click();
   await expect(
-    page.getByText("Merci, votre avis a bien été enregistré.", { exact: false }),
+    page.getByText("Merci pour votre avis.", { exact: false }),
   ).toBeVisible();
 
   await connecter(page);

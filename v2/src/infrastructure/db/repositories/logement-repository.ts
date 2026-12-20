@@ -1,6 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type {
   CreerLogementData,
+  EnregistrementLogementData,
+  EnregistrementLogementRepository,
   LogementRepository,
   ProlongationLogementRepository,
 } from "@/application/ports/logement-repository";
@@ -15,6 +17,7 @@ function versDomaine(row: typeof logements.$inferSelect): Logement {
     tenantId: row.tenantId,
     code: row.code,
     nom: row.nom,
+    siteId: row.siteId,
     adresse: row.adresse ?? undefined,
     checkinHeure: row.checkinHeure ?? undefined,
     checkoutHeure: row.checkoutHeure ?? undefined,
@@ -40,6 +43,11 @@ function versDomaine(row: typeof logements.$inferSelect): Logement {
     cutoffJours: row.cutoffJours,
     bufferJours: row.bufferJours,
     strategiePrix: row.strategiePrix as Logement["strategiePrix"],
+    modeReservation:
+      (row.modeReservation as Logement["modeReservation"]) ?? "demande",
+    capaciteMax: row.capaciteMax,
+    numeroEnregistrement: row.numeroEnregistrement,
+    enregistrementObligatoire: row.enregistrementObligatoire,
     publication: row.publication as Logement["publication"],
     statut: row.statut as Logement["statut"],
     zoneId: row.zoneId,
@@ -49,7 +57,10 @@ function versDomaine(row: typeof logements.$inferSelect): Logement {
 }
 
 export class DrizzleLogementRepository
-  implements LogementRepository, ProlongationLogementRepository
+  implements
+    LogementRepository,
+    ProlongationLogementRepository,
+    EnregistrementLogementRepository
 {
   async creer(data: CreerLogementData): Promise<Logement> {
     return withTenant(data.tenantId, async (tx) => {
@@ -60,6 +71,8 @@ export class DrizzleLogementRepository
           code: data.code,
           nom: data.nom,
           adresse: data.adresse,
+          modeReservation: data.modeReservation ?? "instant",
+          capaciteMax: data.capaciteMax ?? null,
         })
         .returning();
 
@@ -194,6 +207,25 @@ export class DrizzleLogementRepository
     return this.trouverParId(tenantId, id);
   }
 
+  /**
+   * Rattache le logement à un site (box HA de l'appartement). C'est ce lien
+   * qui permet à l'agent local de savoir quelles commandes concernent sa box.
+   * `null` détache le logement : aucun agent ne sera sollicité.
+   */
+  async definirSite(
+    tenantId: string,
+    id: string,
+    siteId: string | null,
+  ): Promise<Logement | null> {
+    await withTenant(tenantId, async (tx) => {
+      await tx
+        .update(logements)
+        .set({ siteId, updatedAt: new Date() })
+        .where(and(eq(logements.tenantId, tenantId), eq(logements.id, id)));
+    });
+    return this.trouverParId(tenantId, id);
+  }
+
   async definirCopro(
     tenantId: string,
     id: string,
@@ -221,6 +253,20 @@ export class DrizzleLogementRepository
       await tx
         .update(logements)
         .set({ cutoffJours: jours, updatedAt: new Date() })
+        .where(and(eq(logements.tenantId, tenantId), eq(logements.id, id)));
+    });
+    return this.trouverParId(tenantId, id);
+  }
+
+  async definirCapaciteMax(
+    tenantId: string,
+    id: string,
+    capaciteMax: number | null,
+  ): Promise<Logement | null> {
+    await withTenant(tenantId, async (tx) => {
+      await tx
+        .update(logements)
+        .set({ capaciteMax, updatedAt: new Date() })
         .where(and(eq(logements.tenantId, tenantId), eq(logements.id, id)));
     });
     return this.trouverParId(tenantId, id);
@@ -277,6 +323,25 @@ export class DrizzleLogementRepository
       await tx
         .update(logements)
         .set({ publication, updatedAt: new Date() })
+        .where(and(eq(logements.tenantId, tenantId), eq(logements.id, id)));
+    });
+    return this.trouverParId(tenantId, id);
+  }
+
+  /** Numéro d'enregistrement et obligation de la commune (spec 011, FR-015). */
+  async definirEnregistrement(
+    tenantId: string,
+    id: string,
+    data: EnregistrementLogementData,
+  ): Promise<Logement | null> {
+    await withTenant(tenantId, async (tx) => {
+      await tx
+        .update(logements)
+        .set({
+          numeroEnregistrement: data.numeroEnregistrement,
+          enregistrementObligatoire: data.enregistrementObligatoire,
+          updatedAt: new Date(),
+        })
         .where(and(eq(logements.tenantId, tenantId), eq(logements.id, id)));
     });
     return this.trouverParId(tenantId, id);

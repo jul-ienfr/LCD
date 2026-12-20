@@ -38,6 +38,8 @@ function dateOuNull(donnees: FormData, nom: string): Date | null {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsDetails(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const promotions = await new DrizzlePromotionsRepository().listerParTenant(

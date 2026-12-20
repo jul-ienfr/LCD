@@ -1,4 +1,4 @@
-import type { IdentiteSite } from "../identite-site";
+import type { IdentiteSite } from "./noyau";
 
 export type Mode = "clair" | "sombre";
 

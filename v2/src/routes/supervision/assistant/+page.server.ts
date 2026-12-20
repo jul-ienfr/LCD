@@ -5,6 +5,7 @@ import {
   LIBELLES_TON,
   TONS_ASSISTANT,
   routerModele,
+  type CodeRaisonRoutage,
 } from "@/domain/assistant";
 import { ErreurMetier } from "@/domain/erreurs";
 import {
@@ -19,17 +20,44 @@ import { env } from "@/lib/env";
 import { logErreur } from "@/lib/logger";
 import { requireSuperAdmin, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsAssistant } from "@/lib/i18n-staff";
 
 function hoteUrl(url: string | undefined): string | null {
   if (!url) return null;
   try {
     return new URL(url).host;
   } catch {
-    return "URL invalide";
+    return "";
   }
 }
 
+const CLES_INTENTION = {
+  arrivee: "intentionArrivee",
+  depart: "intentionDepart",
+  retard: "intentionRetard",
+  menage: "intentionMenage",
+  avis: "intentionAvis",
+} as const;
+
+const CLES_TON = {
+  chaleureux: "tonChaleureux",
+  neutre: "tonNeutre",
+  concis: "tonConcis",
+} as const;
+
+const CLES_RAISON: Record<CodeRaisonRoutage, string> = {
+  local: "raisonLocal",
+  sensible: "raisonSensible",
+  chaleureux: "raisonChaleureux",
+  premium: "raisonPremium",
+};
+
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const tNav = traductionsNavigation(langue);
+  const t = traductionsAssistant(langue);
   const session = requireSuperAdmin(event);
   const configuration = await lireConfigurationAssistant(
     new DrizzleParametresSiteRepository(),
@@ -40,12 +68,12 @@ export const load: PageServerLoad = async (event) => {
   const modelePremiumEffectif =
     configuration.modelePremium || env.LLM_MODEL_PREMIUM || env.LLM_MODEL;
 
-  return {
+  return { tNav, t,
     email: session.user.email ?? null,
     configuration,
     fournisseur: {
       configure,
-      hote: hoteUrl(env.LLM_API_URL),
+      hote: hoteUrl(env.LLM_API_URL) || null,
       modeleEnv: env.LLM_MODEL,
       modelePremiumEnv: env.LLM_MODEL_PREMIUM ?? null,
       modeleStandardEffectif,
@@ -57,8 +85,10 @@ export const load: PageServerLoad = async (event) => {
         return {
           intention,
           intentionLibelle: LIBELLES_INTENTION[intention],
+          intentionCle: CLES_INTENTION[intention],
           ton,
           tonLibelle: LIBELLES_TON[ton],
+          tonCle: CLES_TON[ton],
           niveau: routage.niveau,
           modele: routage.modele,
           modeleEffectif: configure
@@ -67,6 +97,7 @@ export const load: PageServerLoad = async (event) => {
               : modeleStandardEffectif
             : "local",
           raison: routage.raison,
+          raisonCle: CLES_RAISON[routage.raisonCode],
           cout: routage.coutEstimeCentimes,
         };
       }),
@@ -112,7 +143,7 @@ export const actions = {
       logErreur("supervision.assistant.configurer", error);
       return fail(500, {
         ok: false,
-        message: "Erreur inattendue pendant l’enregistrement.",
+        message: traductionsAssistant(langueRequete(event)).erreurEnregistrement,
       });
     }
   },

@@ -16,12 +16,17 @@ import { logErreur } from "@/lib/logger";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 function texte(donnees: FormData, cle: string): string {
   return String(donnees.get(cle) ?? "").trim();
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsFinance(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote", "comptable"]);
   const tenantId = tenantIdDeSession(session);
   const sorties = await new DrizzleValidationSensibleRepository().listerParTypes(
@@ -29,9 +34,8 @@ export const load: PageServerLoad = async (event) => {
     TYPES_SORTIE_ARGENT,
   );
   const role = session.user.role ?? "";
-  const langue = langueRequete(event);
 
-  return {
+  return { tNav,
     langue,
     t: traductionsFinance(langue),
     moi: session.user.id,
@@ -58,6 +62,8 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
   demander: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsFinance(langue);
     const session = requireRole(event, ["admin", "hote", "comptable"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -68,7 +74,7 @@ export const actions = {
       if (montantCentimes === null) {
         throw new ErreurMetier(
           "VALIDATION_SENSIBLE_INVALIDE",
-          "Le montant est invalide.",
+          t.errMontantInvalide,
         );
       }
       const validation = await new SortiesArgent(
@@ -107,12 +113,14 @@ export const actions = {
       logErreur("sorties.demander", error, { tenantId });
       return fail(500, {
         ok: false,
-        message: "Erreur inattendue pendant la demande.",
+        message: t.errDemande,
       });
     }
   },
 
   decider: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsFinance(langue);
     const session = requireRole(event, ["admin", "comptable"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -120,7 +128,7 @@ export const actions = {
     const decision = texte(donnees, "decision");
     const motifDecision = texte(donnees, "motifDecision").slice(0, 500) || null;
     if (decision !== "approuvee" && decision !== "rejetee") {
-      return fail(400, { ok: false, message: "Décision invalide." });
+      return fail(400, { ok: false, message: t.errDecisionInvalide });
     }
 
     try {
@@ -155,12 +163,14 @@ export const actions = {
       logErreur("sorties.decider", error, { tenantId, validationId });
       return fail(500, {
         ok: false,
-        message: "Erreur inattendue pendant la décision.",
+        message: t.errDecision,
       });
     }
   },
 
   payer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsFinance(langue);
     const session = requireRole(event, ["admin", "comptable"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -195,7 +205,7 @@ export const actions = {
       logErreur("sorties.payer", error, { tenantId, validationId });
       return fail(500, {
         ok: false,
-        message: "Erreur inattendue pendant le marquage payé.",
+        message: t.errPaiement,
       });
     }
   },

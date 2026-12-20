@@ -186,6 +186,23 @@ export function bufferJoursValide(jours: number): boolean {
   return Number.isInteger(jours) && jours >= 0 && jours <= BUFFER_MAX_JOURS;
 }
 
+/**
+ * Prix de canal valide : un ajustement entre -90 % et +500 %, ou un prix fixe
+ * strictement positif et plafonné à 100 000 €.
+ */
+export function prixCanalValide(
+  mode: string,
+  valeur: number,
+): mode is ModePrixCanal {
+  if (mode === "regle") {
+    return Number.isInteger(valeur) && valeur >= -9_000 && valeur <= 50_000;
+  }
+  if (mode === "fixe") {
+    return Number.isInteger(valeur) && valeur > 0 && valeur <= 10_000_000;
+  }
+  return false;
+}
+
 export function cleCanal(
   code: string,
   externalListingId: string | null,
@@ -193,6 +210,8 @@ export function cleCanal(
   const identifiant = externalListingId?.trim().toLowerCase() || "principal";
   return `${code}:${identifiant}`;
 }
+
+export type ModePrixCanal = "regle" | "fixe";
 
 export interface Canal {
   id: string;
@@ -205,6 +224,10 @@ export interface Canal {
   actif: boolean;
   exportActif: boolean;
   bufferJours: number;
+  /** Prix du canal : ajustement en points de base ou prix imposé. */
+  prixMode: ModePrixCanal;
+  /** bp si `regle` (peut être négatif), centimes si `fixe`. */
+  prixValeur: number;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;

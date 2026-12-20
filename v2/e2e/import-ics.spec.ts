@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { afficherLogement } from "./aide-planning";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@lcd.test";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe-2026!";
@@ -33,8 +34,7 @@ test("import ICS : réservation, blocage, idempotence et conflit", async ({
 
   // Flux OTA : validation d'URL puis enregistrement.
   await page.goto("/hote/planning?mois=2027-01");
-  await page.selectOption('select[name="logement"]', { label: nom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, nom);
   await page.getByRole("link", { name: "Importer un calendrier OTA" }).click();
   await expect(page).toHaveURL(/\/hote\/planning\/import\?logement=/);
   await page.fill('input[name="libelle"]', "Airbnb");
@@ -110,8 +110,7 @@ END:VCALENDAR
 
   // Le planning affiche la réservation importée et le blocage.
   await page.goto("/hote/planning?mois=2027-01");
-  await page.selectOption('select[name="logement"]', { label: nom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, nom);
   await expect(page.getByText("Alice Martin").first()).toBeVisible();
   await expect(page.getByText("Airbnb (Not available)").first()).toBeVisible();
   await expect(page.getByText("Bloqué").first()).toBeVisible();

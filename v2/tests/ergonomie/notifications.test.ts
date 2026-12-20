@@ -149,8 +149,6 @@ describe("branchement dans la racine (FR-042)", () => {
         expect(t[cle], `${langue}.${cle}`).toBeTruthy();
       }
     }
-    expect(traductionsPubliques("pt").notifSucces).toBe(
-      traductionsPubliques("fr").notifSucces,
-    );
+    expect(traductionsPubliques("pt").notifSucces).toBe("Ação registada.");
   });
 });

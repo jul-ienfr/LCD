@@ -31,6 +31,9 @@ function versAvis(row: AvisVoyageurRow): AvisVoyageur {
     recuLe: row.recuLe ? row.recuLe.toISOString() : null,
     publieLe: row.publieLe ? row.publieLe.toISOString() : null,
     reponseHote: row.reponseHote,
+    rappelEnvoyeLe: row.rappelEnvoyeLe
+      ? row.rappelEnvoyeLe.toISOString()
+      : null,
   };
 }
 
@@ -54,6 +57,9 @@ export class DrizzleAvisVoyageurRepository implements AvisVoyageurRepository {
           recuLe: avis.recuLe ? new Date(avis.recuLe) : null,
           publieLe: avis.publieLe ? new Date(avis.publieLe) : null,
           reponseHote: avis.reponseHote,
+          rappelEnvoyeLe: avis.rappelEnvoyeLe
+            ? new Date(avis.rappelEnvoyeLe)
+            : null,
         })
         .onConflictDoNothing({
           target: [avisVoyageur.tenantId, avisVoyageur.reservationId],
@@ -188,6 +194,9 @@ export class DrizzleAvisVoyageurRepository implements AvisVoyageurRepository {
           recuLe: avis.recuLe ? new Date(avis.recuLe) : null,
           publieLe: avis.publieLe ? new Date(avis.publieLe) : null,
           reponseHote: avis.reponseHote,
+          rappelEnvoyeLe: avis.rappelEnvoyeLe
+            ? new Date(avis.rappelEnvoyeLe)
+            : null,
           updatedAt: new Date(),
         })
         .where(and(eq(avisVoyageur.tenantId, tenantId), eq(avisVoyageur.id, avis.id)))

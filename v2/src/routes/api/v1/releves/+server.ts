@@ -1,10 +1,14 @@
 ﻿import { moisValide } from "@/domain/calendrier";
 import { DrizzleRelevesProprietairesRepository } from "@/infrastructure/db/repositories/releves-repository";
 import { authentifierApi, erreurApi } from "@/lib/server/api-auth";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 import { erreurInterne, reponseListe } from "@/lib/server/api-v1";
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = async ({ request, url, locals }) => {
+export const GET: RequestHandler = async ({ request, url, locals, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   const auth = await authentifierApi({ request, url, locals }, "releves:lire");
   if (!auth.ok) return auth.reponse;
 
@@ -14,7 +18,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
     return erreurApi(
       400,
       "parametre_invalide",
-      "ParamÃ¨tre Â« moisDebut Â» au format AAAA-MM requis.",
+      tApi.parametreMoisDebut,
       auth.requestId,
       auth.headers,
     );
@@ -23,7 +27,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
     return erreurApi(
       400,
       "parametre_invalide",
-      "ParamÃ¨tre Â« moisFin Â» au format AAAA-MM requis.",
+      tApi.parametreMoisFin,
       auth.requestId,
       auth.headers,
     );
@@ -54,7 +58,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
       auth.headers,
     );
   } catch (erreur) {
-    return erreurInterne(auth.requestId, auth.headers, erreur);
+    return erreurInterne(auth.requestId, auth.headers, erreur, langue);
   }
 };
 

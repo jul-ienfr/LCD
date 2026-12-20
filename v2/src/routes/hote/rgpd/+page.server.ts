@@ -17,8 +17,12 @@ import { echecSaisie } from "@/lib/server/saisie";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsConformite(langueRequete(event));
+  const tNav = traductionsNavigation(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const registre = await new DrizzleRegistresRgpdRepository().trouver(tenantId);
@@ -29,16 +33,16 @@ export const load: PageServerLoad = async (event) => {
   }
   const resume = completudeRegistre({
     dpoContact: registre?.dpoContact ?? null,
-    hebergement: registre?.hebergement ?? "Union européenne",
+    hebergement: registre?.hebergement ?? t.hebergementDefaut,
     entrees,
   });
 
-  return {
+  return { tNav,
     t: traductionsConformite(langueRequete(event)),
     registre: {
       dpoNom: registre?.dpoNom ?? "",
       dpoContact: registre?.dpoContact ?? "",
-      hebergement: registre?.hebergement ?? "Union européenne",
+      hebergement: registre?.hebergement ?? t.hebergementDefaut,
     },
     traitements: TRAITEMENTS_RGPD.map((traitement) => ({
       code: traitement.code,

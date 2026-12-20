@@ -16,7 +16,6 @@
 import { error, fail } from "@sveltejs/kit";
 import { CreerAccesSerrure } from "@/application/use-cases/creer-acces-serrure";
 import {
-  libelleFournisseurSerrure,
   revoquerAcces,
   type CodeAcces,
   type FournisseurSerrure,
@@ -37,26 +36,23 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { traductionsSerrure } from "@/lib/i18n-serrure";
+import { formaterDate, formaterDateHeure } from "@/lib/i18n/formater";
 
 /** Longueur minimale du motif de révocation (action tracée). */
 const MOTIF_REVOCATION_MIN = 10;
-
-const LIBELLES_STATUT: Record<StatutAcces, string> = {
-  actif: "Actif",
-  revoque: "Révoqué",
-  expire: "Expiré",
-};
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
 }
 
-function formaterInstant(iso: string | null): string {
+function formaterInstant(iso: string | null, code: string): string {
   if (!iso) return "—";
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
     ? iso
-    : date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+    : formaterDateHeure(date, code, "short");
 }
 
 /**
@@ -96,16 +92,19 @@ function enCodeAcces(row: {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const statuts = traductionsStatuts(langue);
+  const t = traductionsSerrure(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   if (!peutVoirLogement(await perimetreDeSession(session, tenantId), event.params.id)) {
-    error(404, "Logement introuvable");
+    error(404, t.erreurLogementIntrouvable);
   }
   const logement = await new DrizzleLogementRepository().trouverParId(
     tenantId,
     event.params.id,
   );
-  if (!logement) error(404, "Logement introuvable");
+  if (!logement) error(404, t.erreurLogementIntrouvable);
 
   const aujourdhui = jourParis();
   // FR-026 : séjours à venir du seul logement, bornés côté SQL.
@@ -129,8 +128,9 @@ export const load: PageServerLoad = async (event) => {
 
   const serrureDisponible = creerSerrureNuki().estDisponible();
 
-  return {
-    langue: langueRequete(event),
+  return { statuts,
+    t,
+    langue,
     logement: { id: logement.id, code: logement.code, nom: logement.nom },
     serrureDisponible,
     acces: acces
@@ -142,23 +142,20 @@ export const load: PageServerLoad = async (event) => {
         code: row.code ?? "—",
         type: row.type,
         statut: row.statut,
-        libelleStatut: LIBELLES_STATUT[row.statut] ?? row.statut,
-        fournisseur:
-          row.fournisseur === "nuki"
-            ? libelleFournisseurSerrure("nuki")
-            : libelleFournisseurSerrure("manuel"),
-        valideDe: formaterInstant(row.valideDe),
-        valideA: formaterInstant(row.valideA),
-        revoqueLe: formaterInstant(row.revoqueLe),
+        libelleStatut: t.statuts[row.statut] ?? row.statut,
+        fournisseur: row.fournisseur === "nuki" ? "Nuki" : t.fournisseurManuel,
+        valideDe: formaterInstant(row.valideDe, langue),
+        valideA: formaterInstant(row.valideA, langue),
+        revoqueLe: formaterInstant(row.revoqueLe, langue),
         revoquePar: row.revoquePar,
         reservationId: row.reservationId,
       })),
     reservations: aVenir.map((reservation) => ({
       id: reservation.id,
       ref: reservation.ref,
-      clientNom: reservation.clientNom ?? "Voyageur",
-      debut: reservation.debut,
-      fin: reservation.fin,
+      clientNom: reservation.clientNom ?? t.voyageur,
+      debut: formaterDate(reservation.debut, langue, "short"),
+      fin: formaterDate(reservation.fin, langue, "short"),
       statut: reservation.statut,
       aUnCode: acces.some(
         (row) => row.reservationId === reservation.id && row.statut === "actif",
@@ -194,19 +191,13 @@ export const actions: Actions = {
             reservationId,
           );
         if (!reservation || reservation.logementId !== logementId) {
-          return fail(400, {
-            ok: false,
-            message: "Réservation introuvable pour ce logement.",
-          });
+          return fail(400, { ok: false, code: "reservation" });
         }
         arrivee = reservation.debut;
         depart = reservation.fin;
       }
       if (!arrivee || !depart) {
-        return fail(400, {
-          ok: false,
-          message: "Indiquez une réservation ou une plage de dates.",
-        });
+        return fail(400, { ok: false, code: "dates" });
       }
 
       const creer = new CreerAccesSerrure(
@@ -241,21 +232,15 @@ export const actions: Actions = {
 
       return {
         ok: true,
-        message: acces.existant
-          ? `Code ${acces.code} déjà programmé pour cette période.`
-          : acces.fallback
-            ? `Code manuel ${acces.code} préparé (serrure indisponible).`
-            : `Code ${acces.code} programmé sur la serrure.`,
+        code: acces.existant ? "existant" : acces.fallback ? "manuel" : "programme",
+        codeAcces: acces.code,
       };
     } catch (erreur) {
       if (erreur instanceof ErreurMetier) {
-        return fail(400, { ok: false, message: erreur.message });
+        return fail(400, { ok: false, code: "creation" });
       }
       logErreur("serrure.creer", erreur, { tenantId, logementId });
-      return fail(500, {
-        ok: false,
-        message: "La création du code a échoué.",
-      });
+      return fail(500, { ok: false, code: "creation" });
     }
   },
 
@@ -270,14 +255,15 @@ export const actions: Actions = {
     if (motif.length < MOTIF_REVOCATION_MIN) {
       return fail(400, {
         ok: false,
-        message: `Un motif de révocation d'au moins ${MOTIF_REVOCATION_MIN} caractères est requis.`,
+        code: "motif",
+        n: MOTIF_REVOCATION_MIN,
       });
     }
 
     const depot = new DrizzleAccesSerrureRepository();
     const existant = await depot.trouverParId(tenantId, accesId);
     if (!existant) {
-      return fail(404, { ok: false, message: "Code d'accès introuvable." });
+      return fail(404, { ok: false, code: "introuvable" });
     }
 
     // Révocation = écriture : niveau `gestion` sur le logement de l'accès.
@@ -288,7 +274,7 @@ export const actions: Actions = {
       );
     } catch (erreur) {
       if (erreur instanceof ErreurMetier) {
-        return fail(403, { ok: false, message: erreur.message });
+        return fail(403, { ok: false, code: "acces" });
       }
       throw erreur;
     }
@@ -311,7 +297,7 @@ export const actions: Actions = {
         par: session.user.email ?? "staff",
       });
       if (!revoque) {
-        return fail(404, { ok: false, message: "Code d'accès introuvable." });
+        return fail(404, { ok: false, code: "introuvable" });
       }
 
       await withTenant(tenantId, (tx) =>
@@ -329,16 +315,13 @@ export const actions: Actions = {
         }),
       );
 
-      return { ok: true, message: `Code ${existant.code ?? ""} révoqué.` };
+      return { ok: true, code: "revoque", codeAcces: existant.code ?? "" };
     } catch (erreur) {
       if (erreur instanceof ErreurMetier) {
-        return fail(400, { ok: false, message: erreur.message });
+        return fail(400, { ok: false, code: "revocation" });
       }
       logErreur("serrure.revoquer", erreur, { tenantId, accesId });
-      return fail(500, {
-        ok: false,
-        message: "La révocation a échoué.",
-      });
+      return fail(500, { ok: false, code: "revocation" });
     }
   },
 };

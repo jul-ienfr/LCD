@@ -7,6 +7,11 @@ export interface RelancePaiement {
   ref: string;
   clientNom: string | null;
   email: string | null;
+  /** Langue du voyageur pour l'e-mail ; absent = français. */
+  langue?: string;
+  logementNom: string;
+  debut: string;
+  fin: string;
   type: string;
   montantCentimes: number;
   exigibleLe: string;
@@ -20,6 +25,11 @@ export interface LigneRelance {
   ref: string;
   clientNom: string | null;
   email: string | null;
+  /** Langue du voyageur pour l'e-mail ; absent = français. */
+  langue?: string;
+  logementNom: string;
+  debut: string;
+  fin: string;
   type: string;
   montantCentimes: number;
   exigibleLe: string;
@@ -29,7 +39,21 @@ export interface ParametresRelance {
   tenantId: string;
   aujourdhui: string;
   fenetreJours?: number;
+  /**
+   * Jours de relance autorisés, exprimés en jours restants signés
+   * (positif = avant l'échéance, négatif = après). Absent = tous les jours.
+   * Évite un email quotidien pour une échéance impayée.
+   */
+  joursDeRelance?: readonly number[];
 }
+
+/**
+ * Cadence des relances d'échéance : J-30, J-7, J-1, jour même, puis
+ * J+1, J+7, J+15 et J+30 après l'impayé. Une seule relance par jour de cron.
+ */
+export const CADENCES_RELANCE_PAIEMENT: readonly number[] = [
+  30, 7, 1, 0, -1, -7, -15, -30,
+];
 
 /**
  * Sélectionne les échéances à relancer : dues ou à échoir dans la fenêtre
@@ -41,6 +65,7 @@ export function echeancesARelancer(
 ): RelancePaiement[] {
   const fenetre = parametres.fenetreJours ?? 30;
   const limite = ajouterJours(parametres.aujourdhui, fenetre);
+  const cadence = parametres.joursDeRelance;
 
   return lignes
     .filter((ligne) => ligne.exigibleLe <= limite)
@@ -57,6 +82,10 @@ export function echeancesARelancer(
         ref: ligne.ref,
         clientNom: ligne.clientNom,
         email: ligne.email,
+        langue: ligne.langue,
+        logementNom: ligne.logementNom,
+        debut: ligne.debut,
+        fin: ligne.fin,
         type: ligne.type,
         montantCentimes: ligne.montantCentimes,
         exigibleLe: ligne.exigibleLe,
@@ -64,6 +93,9 @@ export function echeancesARelancer(
         enRetard: joursRestants < 0,
       };
     })
+    .filter(
+      (relance) => !cadence || cadence.includes(relance.joursRestants),
+    )
     .sort((a, b) => a.exigibleLe.localeCompare(b.exigibleLe));
 }
 

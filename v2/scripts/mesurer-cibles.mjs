@@ -36,7 +36,8 @@ const viewport = { width: 320, height: 568 };
 
 await mkdir(path.dirname(outFile), { recursive: true });
 
-const browser = await chromium.launch();
+const canal = process.env.PLAYWRIGHT_CHANNEL ?? (process.env.CI ? undefined : "msedge");
+const browser = await chromium.launch(canal ? { channel: canal } : {});
 const results = [];
 
 try {

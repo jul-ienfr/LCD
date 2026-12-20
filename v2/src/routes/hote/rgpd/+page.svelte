@@ -1,15 +1,17 @@
-<script lang="ts">
-  import { traductionsConformite } from "@/lib/i18n-conformite";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
-  const t = $derived(traductionsConformite((data as { langue?: string }).langue ?? "fr"));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -37,7 +39,7 @@
       <div>
         <h2 class="text-lg font-semibold">{t.rAvancement}</h2>
         <p class="mt-1 text-sm text-encre-douce">
-          {t.rResume(data.resume.documentes, data.resume.actifs, data.resume.pourcentage)}
+          {tf(t.rResume, { documentes: data.resume.documentes, actifs: data.resume.actifs, pourcentage: data.resume.pourcentage }, data.langue)}
         </p>
       </div>
       <span class={data.resume.complet ? "ui-badge ui-badge--accent" : "ui-badge ui-badge--alerte"}>
@@ -46,7 +48,7 @@
     </div>
     {#if data.resume.manquants.length > 0}
       <p class="mt-3 text-sm text-alerte">
-        {t.rManquants(data.resume.manquants.join(", "))}
+        {tf(t.rManquants, { liste: data.resume.manquants.join(", ") }, data.langue)}
       </p>
     {/if}
     {#if !data.registre.dpoContact}
@@ -104,7 +106,7 @@
               <td>
                 <label class="flex min-h-11 min-w-11 items-center gap-2">
                   <input defaultChecked={traitement.entree.actif} name={`actif-${traitement.code}`} type="checkbox" />
-                  <span class="sr-only">{t.actifSr(traitement.finalite)}</span>
+                  <span class="sr-only">{tf(t.actifSr, { finalite: traitement.finalite }, data.langue)}</span>
                 </label>
               </td>
               <td>
@@ -125,7 +127,7 @@
     </div>
 
     <p class="text-xs text-encre-douce">
-      {t.rDurees(data.dureeMax)}
+      {tf(t.rDurees, { max: data.dureeMax }, data.langue)}
     </p>
 
     <button class="ui-bouton ui-bouton--primaire" type="submit">{t.enregistrerRegistre}</button>

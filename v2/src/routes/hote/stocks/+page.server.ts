@@ -19,15 +19,18 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsStocks } from "@/lib/i18n-stocks";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
 }
 
-function nombre(donnees: FormData, nom: string): number {
+function nombre(donnees: FormData, nom: string, message: string): number {
   const valeur = texte(donnees, nom);
   if (!/^\d+$/.test(valeur)) {
-    throw new ErreurMetier("STOCK_INVALIDE", `Le champ « ${nom} » doit être un entier positif.`);
+    throw new ErreurMetier("STOCK_INVALIDE", message);
   }
   return Number(valeur);
 }
@@ -90,6 +93,9 @@ async function mouvement(
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsStocks(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const perimetre = await perimetreDeSession(session, tenantId);
@@ -107,8 +113,8 @@ export const load: PageServerLoad = async (event) => {
     ? await new CalculerCourses(repo).executer(tenantId, logement.id)
     : { ruptures: [], bas: [], totalArticles: 0 };
 
-  return {
-    langue: langueRequete(event),
+  return { t, tNav,
+    langue,
     logements: logements.map((entree) => ({ id: entree.id, nom: entree.nom })),
     logement: logement ? { id: logement.id, nom: logement.nom } : null,
     items: items.map((item) => ({
@@ -140,8 +146,12 @@ export const actions = {
   enregistrer: async (event) => {
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
+    const langue = langueRequete(event);
+    const t = traductionsStocks(langue);
     const donnees = await event.request.formData();
     const logementId = texte(donnees, "logementId");
+    const entier = (nom: string) =>
+      nombre(donnees, nom, tf(t.msgEntierPositif, { nom }, langue));
 
     try {
       await new EnregistrerConsommable(new DrizzleConsommablesRepository()).executer({
@@ -149,11 +159,11 @@ export const actions = {
         logementId,
         code: texte(donnees, "code"),
         label: texte(donnees, "label"),
-        stock: nombre(donnees, "stock"),
-        unite: texte(donnees, "unite") || "unité",
-        seuil: nombre(donnees, "seuil"),
-        cible: nombre(donnees, "cible"),
-        consoRotation: nombre(donnees, "consoRotation"),
+        stock: entier("stock"),
+        unite: texte(donnees, "unite") || t.uniteLabel,
+        seuil: entier("seuil"),
+        cible: entier("cible"),
+        consoRotation: entier("consoRotation"),
       });
 
       await withTenant(tenantId, (tx) =>
@@ -164,9 +174,9 @@ export const actions = {
           cible: texte(donnees, "code"),
           payload: {
             logementId,
-            stock: nombre(donnees, "stock"),
-            seuil: nombre(donnees, "seuil"),
-            cible: nombre(donnees, "cible"),
+            stock: entier("stock"),
+            seuil: entier("seuil"),
+            cible: entier("cible"),
           },
         }),
       );

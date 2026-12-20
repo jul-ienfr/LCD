@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { afficherLogement } from "./aide-planning";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@lcd.test";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe-2026!";
@@ -23,12 +24,17 @@ test("cycle de vie : publication, archivage doux, restauration et blocage", asyn
   await page.fill('input[name="nom"]', nom);
   await page.getByRole("button", { name: "Créer le logement" }).click();
   await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
-  const lien = await page
+  const lienLogement = page
     .locator("li")
     .filter({ hasText: code })
-    .getByRole("link", { name: "Guide" })
-    .getAttribute("href");
+    .getByRole("link", { name: "Guide" });
+  await expect(lienLogement).toBeVisible();
+  const lien = await lienLogement.getAttribute("href");
   const logementId = lien?.split("/").pop() ?? "";
+  // Sans cette garde, une liste pas encore rafraîchie donnerait un identifiant
+  // vide : le test archiverait le premier logement du parc et entrerait en
+  // collision avec les autres scénarios.
+  expect(logementId).toMatch(/^[0-9a-f-]{36}$/);
 
   await page.goto(`/hote/annonce?logement=${logementId}`);
   await page
@@ -41,9 +47,19 @@ test("cycle de vie : publication, archivage doux, restauration et blocage", asyn
   await expect(page.getByText("Publication : publiée")).toBeVisible();
 
   await page.goto(`/hote/annonce?logement=${logementId}`);
-  await page.getByRole("button", { name: "Archiver le logement" }).click();
+  // `requestSubmit()` plutôt qu'un clic : sous charge, Playwright peut rejouer
+  // un clic qui a déclenché une navigation, et le garde anti-doublon refuse
+  // alors — à raison — la seconde soumission identique. On cible le formulaire
+  // par son bouton : l'attribut `action` est résolu par le navigateur.
+  await page
+    .locator("form")
+    .filter({ has: page.getByRole("button", { name: "Archiver le logement" }) })
+    .evaluate((formulaire) => (formulaire as HTMLFormElement).requestSubmit());
   await expect(page.getByText("Confirmer l’archivage de")).toBeVisible();
-  await page.getByRole("button", { name: "Confirmer l’archivage" }).click();
+  await page
+    .locator("form")
+    .filter({ has: page.getByRole("button", { name: "Confirmer l’archivage" }) })
+    .evaluate((formulaire) => (formulaire as HTMLFormElement).requestSubmit());
   await expect(
     page.getByText("Logement archivé : il reste dans l’historique"),
   ).toBeVisible();
@@ -58,8 +74,7 @@ test("cycle de vie : publication, archivage doux, restauration et blocage", asyn
   await expect(page.getByText("Publication : brouillon")).toBeVisible();
 
   await page.goto("/hote/planning?mois=2027-06");
-  await page.selectOption('select[name="logement"]', { label: nom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, nom);
   await page.fill('input[name="ref"]', refResa);
   await page.fill('input[name="clientNom"]', "Client Archivage");
   await page.fill('input[name="debut"]', "2027-06-10");
@@ -69,8 +84,18 @@ test("cycle de vie : publication, archivage doux, restauration et blocage", asyn
   await expect(page.getByText(`Réservation ${refResa} créée`)).toBeVisible();
 
   await page.goto(`/hote/annonce?logement=${logementId}`);
-  await page.getByRole("button", { name: "Archiver le logement" }).click();
-  await page.getByRole("button", { name: "Confirmer l’archivage" }).click();
+  // La première archive a laissé une empreinte anti-doublon : la seconde
+  // soumission identique est un vrai second geste, on laisse la fenêtre
+  // de 2 s expirer avant de la rejouer.
+  await page.waitForTimeout(2_100);
+  await page
+    .locator("form")
+    .filter({ has: page.getByRole("button", { name: "Archiver le logement" }) })
+    .evaluate((formulaire) => (formulaire as HTMLFormElement).requestSubmit());
+  await page
+    .locator("form")
+    .filter({ has: page.getByRole("button", { name: "Confirmer l’archivage" }) })
+    .evaluate((formulaire) => (formulaire as HTMLFormElement).requestSubmit());
   await expect(page.getByText(/bloquent l’archivage/)).toBeVisible();
   await expect(page.getByText(refResa)).toBeVisible();
   await expect(page.getByText("Statut actuel : actif")).toBeVisible();

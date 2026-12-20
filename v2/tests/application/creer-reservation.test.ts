@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CreerReservation } from "@/application/use-cases/creer-reservation";
+import type { ReservationRepository } from "@/application/ports/reservation-repository";
 import { BlocageRepositoryMemoire } from "../helpers/blocage-repository-memoire";
 import { ReservationRepositoryMemoire } from "../helpers/reservation-repository-memoire";
 
@@ -68,5 +69,51 @@ describe("CreerReservation", () => {
     await expect(
       useCase().executer({ ...base, voyageurs: 0 }),
     ).rejects.toMatchObject({ code: "VOYAGEURS_INVALIDE" });
+  });
+
+  it("délègue la transaction combinée quand le dépôt la propose", async () => {
+    const memoire = new ReservationRepositoryMemoire();
+    const appels: number[] = [];
+    const repo = Object.assign(memoire, {
+      async creerAvecEcheances(
+        data: Parameters<ReservationRepository["creer"]>[0],
+        echeances: { type: "acompte"; montantCentimes: number; exigibleLe: string }[],
+      ) {
+        appels.push(echeances.length);
+        const reservation = await memoire.creer(data);
+        return {
+          reservation,
+          echeances: echeances.map((echeance, index) => ({
+            id: `echeance-${index}`,
+            tenantId: data.tenantId,
+            reservationId: reservation.id,
+            type: echeance.type,
+            montantCentimes: echeance.montantCentimes,
+            exigibleLe: echeance.exigibleLe,
+            statut: "a_payer" as const,
+            paiementId: null,
+          })),
+        };
+      },
+    }) as unknown as ReservationRepository;
+
+    const resultat = await new CreerReservation(
+      repo,
+      new BlocageRepositoryMemoire(),
+    ).executerComplet({
+      ...base,
+      echeances: [
+        {
+          tenantId,
+          type: "acompte",
+          montantCentimes: 13_500,
+          exigibleLe: "2026-11-01",
+        },
+      ],
+    });
+
+    expect(appels).toEqual([1]);
+    expect(resultat.echeances).toHaveLength(1);
+    expect(resultat.echeances[0]?.reservationId).toBe(resultat.reservation.id);
   });
 });

@@ -4,16 +4,18 @@ import {
   EvaluerMenage,
 } from "@/application/use-cases/menage";
 import { AjouterPhotoPreuve } from "@/application/use-cases/ajouter-photo-preuve";
+import { CreerTicket } from "@/application/use-cases/creer-ticket";
+import { PRIORITES_TICKET, type PrioriteTicket } from "@/domain/ticket";
+import { DrizzleTicketRepository } from "@/infrastructure/db/repositories/ticket-repository";
+import { emettreEvenement } from "@/lib/evenements";
 import { ErreurMetier } from "@/domain/erreurs";
 import {
   avancementMenage,
   avancementPieces,
-  LIBELLES_STATUT_MENAGE,
   piecesDepuisTaches,
   STATUTS_MENAGE,
 } from "@/domain/menage";
 import {
-  LIBELLES_PHASE_PHOTO,
   PHOTO_TAILLE_MAX_OCTETS,
   TYPES_PHOTO_ACCEPTES,
 } from "@/domain/photo-preuve";
@@ -21,6 +23,7 @@ import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleConsommablesRepository } from "@/infrastructure/db/repositories/consommables-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleMenagesRepository } from "@/infrastructure/db/repositories/menages-repository";
+import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { DrizzlePhotoPreuveRepository } from "@/infrastructure/db/repositories/photo-preuve-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { centimesDepuisSaisie } from "@/lib/format";
@@ -30,6 +33,8 @@ import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { stockageFichiers } from "@/lib/server/stockage";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsMenage } from "@/lib/i18n-menage";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 function tachesDepuisFormulaire(
   donnees: FormData,
@@ -52,13 +57,16 @@ function lien(id: string, params: Record<string, string> = {}): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsMenage(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const menage = await new DrizzleMenagesRepository().trouverParId(
     tenantId,
     event.params.id,
   );
-  if (!menage) error(404, "Ménage introuvable");
+  if (!menage) error(404, t.menageIntrouvable);
+  const statuts = { planifie: t.statutPlanifie, fait: t.statutFait };
 
   const logement = await new DrizzleLogementRepository().trouverParId(
     tenantId,
@@ -80,14 +88,16 @@ export const load: PageServerLoad = async (event) => {
     menage.id,
   );
 
-  return {
+  return { t,
     langue: langueRequete(event),
     menage: {
       id: menage.id,
       ref: menage.ref,
       date: menage.date,
       statut: menage.statut,
-      statutLabel: LIBELLES_STATUT_MENAGE[menage.statut],
+      statutLabel: statuts[menage.statut] ?? menage.statut,
+      probleme: menage.probleme ?? null,
+      faitLe: menage.faitLe?.toISOString() ?? null,
       notes: menage.notes,
       score: menage.score,
       coutEuros:
@@ -99,7 +109,7 @@ export const load: PageServerLoad = async (event) => {
     },
     logement: logement
       ? { id: logement.id, nom: logement.nom, code: logement.code }
-      : { id: menage.logementId, nom: "Logement introuvable", code: "—" },
+      : { id: menage.logementId, nom: t.logementIntrouvable, code: "—" },
     avancement,
     pieces,
     avancementParPiece,
@@ -111,7 +121,7 @@ export const load: PageServerLoad = async (event) => {
       id: photo.id,
       url: `/api/photos/${photo.id}`,
       phase: photo.phase,
-      phaseLabel: LIBELLES_PHASE_PHOTO[photo.phase],
+      phaseLabel: photo.phase === "avant" ? t.avant : t.apres,
       piece: photo.piece,
       tailleMo: (photo.tailleOctets / 1024 / 1024).toFixed(1),
       creeLe: photo.createdAt.toISOString(),
@@ -120,7 +130,11 @@ export const load: PageServerLoad = async (event) => {
     photoTypes: TYPES_PHOTO_ACCEPTES.join(","),
     statuts: STATUTS_MENAGE.map((valeur) => ({
       valeur,
-      libelle: LIBELLES_STATUT_MENAGE[valeur],
+      libelle: statuts[valeur] ?? valeur,
+    })),
+    priorites: PRIORITES_TICKET.map((valeur) => ({
+      valeur,
+      libelle: t.priorites[valeur],
     })),
     ok: event.url.searchParams.get("ok"),
     evincees: event.url.searchParams.get("evincees"),
@@ -140,6 +154,8 @@ export const actions = {
       const menage = await new EnregistrerMenage(
         new DrizzleMenagesRepository(),
         new DrizzleConsommablesRepository(),
+        new DrizzleReservationRepository(),
+        new DrizzleLogementRepository(),
       ).executer({
         tenantId,
         id,
@@ -147,6 +163,7 @@ export const actions = {
         notes: String(donnees.get("notes") ?? ""),
         taches: tachesDepuisFormulaire(donnees),
         qui: session.user.email,
+        maintenant: new Date(),
       });
 
       await withTenant(tenantId, (tx) =>
@@ -172,6 +189,7 @@ export const actions = {
   },
 
   evaluer: async (event) => {
+    const t = traductionsMenage(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -182,7 +200,7 @@ export const actions = {
     const coutCentimes = coutTexte ? centimesDepuisSaisie(coutTexte) : null;
 
     if (coutTexte && coutCentimes === null) {
-      redirect(303, lien(id, { erreur: "Le coût est invalide." }));
+      redirect(303, lien(id, { erreur: t.coutInvalide }));
     }
 
     try {
@@ -223,6 +241,7 @@ export const actions = {
   },
 
   photo: async (event) => {
+    const t = traductionsMenage(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -230,7 +249,7 @@ export const actions = {
     const fichier = donnees.get("photo");
 
     if (!(fichier instanceof File) || fichier.size === 0) {
-      redirect(303, lien(id, { erreur: "Choisissez une photo." }));
+      redirect(303, lien(id, { erreur: t.photoRequise }));
     }
 
     try {
@@ -283,6 +302,7 @@ export const actions = {
   },
 
   supprimerPhoto: async (event) => {
+    const t = traductionsMenage(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -300,7 +320,7 @@ export const actions = {
     try {
       const photo = await photos.trouverParId(tenantId, photoId);
       if (!photo || photo.menageId !== id) {
-        redirect(303, lien(id, { erreur: "Photo introuvable." }));
+        redirect(303, lien(id, { erreur: t.photoIntrouvable }));
       }
       await stockageFichiers().delete(photo.chemin).catch((erreur) => {
         logErreur("menage.photo.supprimer.fichier", erreur, { photoId });
@@ -323,5 +343,75 @@ export const actions = {
     }
 
     redirect(303, lien(id, { ok: "photo-supprimee" }));
+  },
+
+  signaler: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsMenage(langue);
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const id = String(donnees.get("id") ?? "");
+    const priorite = String(
+      donnees.get("priorite") ?? "normale",
+    ) as PrioriteTicket;
+    if (!PRIORITES_TICKET.includes(priorite)) {
+      redirect(303, lien(id, { erreur: t.prioriteInvalide }));
+    }
+
+    const menage = await new DrizzleMenagesRepository().trouverParId(
+      tenantId,
+      id,
+    );
+    if (!menage) error(404, t.menageIntrouvable);
+
+    try {
+      const resultat = await new CreerTicket(
+        new DrizzleTicketRepository(),
+      ).executer({
+        tenantId,
+        createdByUserId: session.user.id,
+        ref: `SUP-${crypto.randomUUID()}`,
+        sujet:
+          String(donnees.get("sujet") ?? "").trim() ||
+          tf(t.sujetProblemeDefaut, { ref: menage.ref }, langue),
+        priorite,
+        message: String(donnees.get("message") ?? ""),
+        auteurLabel: session.user.email,
+        logementId: menage.logementId,
+        reservationId: menage.reservationId,
+      });
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "ticket.creer",
+          cible: resultat.ticket.id,
+          ref: resultat.ticket.ref,
+          payload: {
+            priorite: resultat.ticket.priorite,
+            source: "menage",
+            menageId: menage.id,
+            logementId: menage.logementId,
+          },
+        }),
+      );
+      await emettreEvenement(tenantId, "ticket.created", {
+        ticketId: resultat.ticket.id,
+        ref: resultat.ticket.ref,
+        priorite: resultat.ticket.priorite,
+        sujet: resultat.ticket.sujet,
+        logementId: menage.logementId,
+      });
+    } catch (erreur) {
+      if (isRedirect(erreur)) throw erreur;
+      if (erreur instanceof ErreurMetier) {
+        redirect(303, lien(id, { erreur: erreur.message }));
+      }
+      logErreur("menage.signaler", erreur, { tenantId, id });
+      redirect(303, lien(id, { erreur: "inattendu" }));
+    }
+
+    redirect(303, lien(id, { ok: "probleme" }));
   },
 } satisfies Actions;

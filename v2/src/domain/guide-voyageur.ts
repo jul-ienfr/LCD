@@ -11,6 +11,7 @@
  * anomalie et ne lève jamais d'exception.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { LANGUES_PUBLIQUES, type LanguePublique } from "./page-publique";
 
 // --- Langues ---
 
@@ -18,8 +19,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * Langues du guide, alignées sur `LANGUES_PUBLIQUES` (page-publique.ts) :
  * le guide s'adresse aux voyageurs, pas au staff.
  */
-export const LANGUES_GUIDE = ["fr", "en", "es", "it", "de", "nl"] as const;
-export type LangueGuide = (typeof LANGUES_GUIDE)[number];
+export const LANGUES_GUIDE = LANGUES_PUBLIQUES;
+export type LangueGuide = LanguePublique;
 
 export function langueGuideValide(valeur: string): valeur is LangueGuide {
   return (LANGUES_GUIDE as readonly string[]).includes(valeur);
@@ -67,10 +68,8 @@ export interface GuideVoyageur {
   telUrgence: string | null;
 }
 
-const LONGUEUR_MAX_TITRE = 120;
-const LONGUEUR_MAX_CORPS = 5000;
-
-/**
+export const LONGUEUR_MAX_TITRE = 120;
+export const LONGUEUR_MAX_CORPS = 5000;/**
  * Valide un contenu de section. Retourne la liste des erreurs (vide si OK).
  * Purement fonctionnel : ne lève jamais.
  */

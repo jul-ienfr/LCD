@@ -1,11 +1,13 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsConfigurationPortable } from "@/lib/i18n-configuration-portable";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  const t = $derived(traductionsConfigurationPortable(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 
   const ok = $derived(data.ok);
   const crees = $derived(data.crees);
@@ -39,7 +41,7 @@
 
   {#if ok === "applique"}
     <p class="ui-alerte ui-alerte--ok" role="status">
-      {t.importApplique(crees, modifies)}
+      {tf(t.importApplique, { crees: crees, modifies: modifies }, data.langue)}
     </p>
   {:else if ok === "rien"}
     <p class="ui-alerte ui-alerte--alerte" role="status">{t.importRien}</p>
@@ -48,7 +50,7 @@
   {#if erreurs && erreurs.length > 0}
     <div class="ui-alerte ui-alerte--danger" role="alert">
       <p class="font-semibold">{t.importErreurs}</p>
-      <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">
+      <ul class="mt-2 list-disc space-y-1 ps-5 text-sm">
         {#each erreurs as erreur}
           <li>{erreur}</li>
         {/each}
@@ -59,7 +61,7 @@
   {#if avertissements && avertissements.length > 0}
     <div class="ui-alerte ui-alerte--alerte" role="status">
       <p class="font-semibold">{t.importAvertissements}</p>
-      <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">
+      <ul class="mt-2 list-disc space-y-1 ps-5 text-sm">
         {#each avertissements as avertissement}
           <li>{avertissement}</li>
         {/each}
@@ -70,7 +72,7 @@
   <section class="ui-carte space-y-4">
     <h2 class="text-xl font-semibold">{t.exportTitre}</h2>
     <p class="text-sm text-encre-douce">{t.exportAide}</p>
-    <ul class="list-disc space-y-1 pl-5 text-sm text-encre-douce">
+    <ul class="list-disc space-y-1 ps-5 text-sm text-encre-douce">
       {#each t.exportContient as ligne}
         <li>{ligne}</li>
       {/each}
@@ -115,23 +117,19 @@
     <section class="space-y-4">
       <h2 class="text-xl font-semibold">{t.importDiffTitre}</h2>
       <p class="text-sm text-encre-douce">
-        {t.importSource(fichierSource.slug, fichierSource.exporteLe)}
+        {tf(t.importSource, { slug: fichierSource.slug, date: fichierSource.exporteLe }, data.langue)}
       </p>
       <p class="text-sm">
-        {t.importResume(
-          apercu.resume.crees,
-          apercu.resume.modifies,
-          apercu.resume.inchanges,
-        )}
+        {tf(t.importResume, { crees: apercu.resume.crees, modifies: apercu.resume.modifies, inchanges: apercu.resume.inchanges }, data.langue)}
       </p>
       {#if apercu.resume.zonesACreer > 0}
-        <p class="text-sm">{t.importZones(apercu.resume.zonesACreer)}</p>
+        <p class="text-sm">{tf(t.importZones, { n: apercu.resume.zonesACreer }, data.langue)}</p>
       {/if}
       <p class="text-sm">
         {apercu.resume.fiscal ? t.importFiscalChange : t.importFiscalInchange}
       </p>
       {#if apercu.resume.modules > 0}
-        <p class="text-sm">{t.importModules(apercu.resume.modules)}</p>
+        <p class="text-sm">{tf(t.importModules, { n: apercu.resume.modules }, data.langue)}</p>
       {/if}
 
       {#if apercu.logements.length > 0}
@@ -142,7 +140,7 @@
           aria-label={tNav.tableauDefilant}
           class="overflow-x-auto rounded-carte border border-bordure bg-surface"
         >
-          <table class="w-full min-w-[720px] text-left text-sm">
+          <table class="w-full min-w-[720px] text-start text-sm">
             <thead
               class="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine"
             >

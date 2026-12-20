@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
+import { LOCALES } from "@/domain/langue";
 import { traductionsVitrine, VITRINE } from "@/lib/i18n/public/vitrine";
+import { aCatalogueInvite } from "@/lib/i18n/catalogues/invite";
 
 /**
  * Chemins de toutes les feuilles d'une traduction : les listes sont dépliées
@@ -40,7 +42,7 @@ function textes(
 
 describe("dictionnaire de la vitrine", () => {
   it("couvre exactement les six langues", () => {
-    expect(Object.keys(VITRINE).sort()).toEqual([...LANGUES_PUBLIQUES].sort());
+    expect(Object.keys(VITRINE).sort()).toEqual(LOCALES.map((l) => l.code).sort());
   });
 
   it("présente les mêmes clés et la même forme dans les six langues", () => {
@@ -68,13 +70,13 @@ describe("dictionnaire de la vitrine", () => {
   });
 
   it("traduit réellement (aucune langue identique au français)", () => {
-    for (const langue of LANGUES_PUBLIQUES.filter((code) => code !== "fr")) {
+    for (const langue of LANGUES_PUBLIQUES.filter((code) => aCatalogueInvite(code) && code !== "fr")) {
       expect(VITRINE[langue].heroTitre, langue).not.toBe(VITRINE.fr.heroTitre);
     }
   });
 
   it("replie sur le français pour une langue inconnue ou absente", () => {
-    expect(traductionsVitrine("pt")).toBe(VITRINE.fr);
+    expect(traductionsVitrine("xx")).toBe(VITRINE.fr);
     expect(traductionsVitrine("FR")).toBe(VITRINE.fr);
     expect(traductionsVitrine(null)).toBe(VITRINE.fr);
     expect(traductionsVitrine(undefined)).toBe(VITRINE.fr);

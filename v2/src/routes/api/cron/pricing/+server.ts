@@ -4,6 +4,8 @@ import { env } from "@/lib/env";
 import { cronAvecJournal } from "@/lib/server/cron-journal";
 import { executerImportPricing } from "@/lib/server/planificateur-pricing";
 import type { RequestHandler } from "@sveltejs/kit";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 /**
  * Importe les recommandations de prix de tous les logements actifs.
@@ -12,17 +14,19 @@ import type { RequestHandler } from "@sveltejs/kit";
  * propositions à valider sur `/hote/prix/recommandations`.
  */
 async function executer(request: Request, url: URL) {
+  const langue = langueRequeteApi({ request, url });
+  const tApi = traductionsApiInterne(langue);
   if (!env.CRON_SECRET) {
-    return json({ ok: false, erreur: "CRON_SECRET non configuré." }, { status: 503 });
+    return json({ ok: false, erreur: tApi.cronSecretNonConfigure }, { status: 503 });
   }
   if (!cronSecretValide(request.headers.get("authorization"), env.CRON_SECRET)) {
-    return json({ ok: false, erreur: "Non autorisé." }, { status: 401 });
+    return json({ ok: false, erreur: tApi.nonAutorise }, { status: 401 });
   }
   if (!env.PRICING_IMPORT_ENABLED) {
     return json(
       {
         ok: false,
-        erreur: "Import pricing désactivé (PRICING_IMPORT_ENABLED=false).",
+        erreur: tApi.importPricingDesactive,
       },
       { status: 503 },
     );

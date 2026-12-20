@@ -44,6 +44,29 @@ jobs:
       - name: Contrôle de fraîcheur documentaire
         run: pwsh ./v2/scripts/test-docs.ps1
 
+  # Garde-fou architecture (spec 011, FR-018) : Archify rejoue le diagnostic
+  # sur v2/src avec la baseline versionnée. Un nouveau cycle ou une nouvelle
+  # fonction au-dessus des seuils fait échouer le job en nommant le constat.
+  archify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Archify code-analysis (baseline versionnée, nouveaux constats bloquants)
+        run: |
+          # Pas de `--compare` : le dossier de sortie n'existe pas dans le
+          # checkout (`.archify/code-analysis-*/` est ignoré). Sans comparaison,
+          # `--new-only` fait échouer tout constat non accepté par la baseline.
+          node .claude/skills/archify/bin/archify.mjs code-analysis check v2/src \
+            --language ts \
+            --baseline .archify/code-analysis-baseline.json \
+            --fail-on warning \
+            --new-only \
+            --out .archify/code-analysis-ci \
+            --json
+
   web:
     runs-on: ubuntu-latest
     defaults:
@@ -81,12 +104,22 @@ jobs:
       - run: npm run db:check
       - run: npm run db:role-app
       - run: npm run db:test-migrations
+      # Les tests d'intégration parlent à la base `lcd` du service : sans
+      # migrations, `portes-repository` échoue sur `relation "tenants" does
+      # not exist`. `db:test-migrations` ne migre qu'une base jetable.
+      - run: npm run db:migrate
+      # Parité i18n : une clé ajoutée au français sans traduction casse ces
+      # contrôles avant tout build (spec 010, FR-016).
+      - run: npm run i18n:parite
+      - run: npm run i18n:etat
+      - run: npm run i18n:emails
+      - run: npm run i18n:placeholders
       # Le build précède les tests : `tests/budget-js.test.ts` garde le poids
       # des chunks produits (constitution III) et échoue sans build.
       - run: npm run build
-      # Couverture mesurée avec seuil (SC-013, FR-030) : 80 % minimum sur
+      # Couverture mesurée avec seuil (SC-013, FR-030) : 100 % exigé sur
       # `src/domain` et `src/application` ; sous le seuil, la CI échoue.
-      - name: Tests unitaires et couverture (seuil 80 %, SC-013)
+      - name: Tests unitaires et couverture (seuil 100 %, SC-013)
         run: npm run test:coverage
       - name: Publier le résumé de couverture
         if: always()
@@ -129,6 +162,10 @@ jobs:
       # Les specs e2e appellent des routes cron (police, relevés) : le serveur
       # de production et les tests doivent partager la même valeur.
       CRON_SECRET: release-only-cron-secret-32-characters-min
+      # Aucun SMTP en CI : sans cet interrupteur, les parcours « envoyer un
+      # message / une facture » échouent sur `ECONNREFUSED 127.0.0.1:1025`.
+      # Le mode désactivé trace l'envoi localement, comme en développement.
+      EMAIL_ENABLED: "false"
       SEED_ADMIN_EMAIL: admin@lcd.test
       SEED_ADMIN_PASSWORD: ChangeMe-2026!
       SEED_TENANT_SLUG: lcd

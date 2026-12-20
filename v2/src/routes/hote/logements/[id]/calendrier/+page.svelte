@@ -1,9 +1,10 @@
-<script lang="ts">
-  import { traductionsDetails } from "@/lib/i18n-details";
-  import type { PageData } from "./$types";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+    import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
-  const t = $derived(traductionsDetails((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
 
   const urlComplete = $derived(
     typeof window === "undefined" ? data.url : new URL(data.url, window.location.origin).toString(),
@@ -11,7 +12,7 @@
 </script>
 
 <svelte:head>
-  <title>{t.cTitrePage(data.logement.nom)}</title>
+  <title>{tf(t.cTitrePage, { nom: data.logement.nom }, data.langue)}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-3xl space-y-8 px-6 py-12">
@@ -20,7 +21,7 @@
       {t.cSurtitre}
     </p>
     <h1 class="text-3xl font-semibold tracking-tight">{t.cTitre}</h1>
-    <p class="text-encre-douce">{t.cDescription(data.logement.nom, data.logement.code)}</p>
+    <p class="text-encre-douce">{tf(t.cDescription, { nom: data.logement.nom, code: data.logement.code }, data.langue)}</p>
   </header>
 
   <section class="ui-carte space-y-4">

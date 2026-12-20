@@ -1,50 +1,14 @@
-import { TraiterDemandesSync } from "@/application/use-cases/traiter-demandes-sync";
 import { QueueOutbox } from "@/infrastructure/adapters/queue-outbox";
 import { DrizzleDemandeSyncRepository } from "@/infrastructure/db/repositories/demande-sync-repository";
-import { logErreur, logInfo } from "@/lib/logger";
-import { executerCycleFournisseurs } from "./fournisseur-sync";
+import { logErreur } from "@/lib/logger";
+import { brancherHandlersOutbox } from "./handlers-outbox";
 import { drainerJobsOutbox } from "./outbox-jobs";
 
-export async function traiterDemandesSync(
-  options: {
-    tenantId?: string;
-    logementId?: string;
-    limite?: number;
-  } = {},
-) {
-  const traiteur = new TraiterDemandesSync(
-    new DrizzleDemandeSyncRepository(),
-    async (cible) => {
-      const resultat = await executerCycleFournisseurs(cible);
-      return {
-        total: resultat.total,
-        erreurs: resultat.erreurs,
-        verrouille: resultat.verrouille,
-        ownerDisponible: resultat.ownerDisponible,
-        details: resultat.details.map((detail) => ({
-          statut: detail.statut,
-          message: detail.message,
-        })),
-      };
-    },
-  );
-  try {
-    const resultat = await traiteur.executer(options);
-    if (resultat.total > 0) {
-      logInfo("fournisseur.demandes.traitees", { ...resultat });
-    }
-    return resultat;
-  } catch (erreur) {
-    logErreur("fournisseur.demandes.traitement", erreur);
-    return {
-      total: 0,
-      reussies: 0,
-      echecs: 1,
-      ownerDisponible: true,
-      ignoree: false,
-    };
-  }
-}
+// Compatibilité historique (spec 011, T033) : le traitement des demandes vit
+// dans le module feuille `fournisseur-demandes.ts`, les points d'entrée
+// existants (cron HTTP, planificateur, supervision) continuent d'importer
+// `traiterDemandesSync` depuis ici.
+export { traiterDemandesSync } from "./fournisseur-demandes";
 
 /**
  * Debounce durable (FR-025). La demande est écrite dans `demandes_sync`
@@ -74,6 +38,7 @@ export function planifierSyncFournisseur(
     )
     .then(() => {
       const timer = setTimeout(() => {
+        brancherHandlersOutbox();
         void drainerJobsOutbox({ limite: 5 }).catch((erreur) => {
           logErreur("fournisseur.outbox.drain", erreur);
         });

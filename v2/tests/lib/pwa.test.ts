@@ -39,10 +39,21 @@ describe("PWA (T610)", () => {
     expect(sw).toContain('addEventListener("notificationclick"');
     expect(sw).toContain("showNotification");
     expect(sw).toContain("/offline");
-    expect(sw).toContain('VERSION = "lcd-v2-2026-11-10-1"');
+    expect(sw).toContain('VERSION = "lcd-v2-2026-12-05-1"');
     // Les espaces staff et l'API ne doivent jamais être mis en cache.
     expect(sw).toContain('"/hote"');
     expect(sw).toContain('"/api/"');
+    // Le guide voyageur est rendu sans hydratation : son script doit être
+    // disponible hors ligne, donc précaché.
+    expect(sw).toContain('"/voyageur.js"');
+  });
+
+  it("le script du guide déplie à l'impression et suit l'état réseau", () => {
+    const source = readFileSync(join(RACINE, "static/voyageur.js"), "utf8");
+    expect(source).toContain('addEventListener("beforeprint"');
+    expect(source).toContain("data-section-repliable");
+    expect(source).toContain("data-hors-ligne");
+    expect(source).toContain('addEventListener("offline"');
   });
 
   it("l'îlot d'installation reste léger et détecte installation + notifications", () => {

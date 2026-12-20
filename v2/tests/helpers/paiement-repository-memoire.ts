@@ -23,6 +23,11 @@ export class PaiementRepositoryMemoire implements PaiementRepository {
       ref: data.ref,
       montantCentimes: data.montantCentimes,
       mode: data.mode,
+      fournisseur: data.fournisseur ?? "manuel",
+      crypto: data.crypto ?? null,
+      type: data.type ?? "paiement",
+      rembourseDe: data.rembourseDe ?? null,
+      motif: data.motif ?? null,
       datePaiement: data.datePaiement,
       reference: data.reference ?? null,
       notes: data.notes ?? null,
@@ -36,6 +41,28 @@ export class PaiementRepositoryMemoire implements PaiementRepository {
   async trouverParRef(tenantId: string, ref: string): Promise<Paiement | null> {
     return (
       this.rows.find((p) => p.tenantId === tenantId && p.ref === ref) ?? null
+    );
+  }
+
+  async trouverParId(
+    tenantId: string,
+    paiementId: string,
+  ): Promise<Paiement | null> {
+    return (
+      this.rows.find((p) => p.tenantId === tenantId && p.id === paiementId) ??
+      null
+    );
+  }
+
+  async listerRemboursements(
+    tenantId: string,
+    paiementId: string,
+  ): Promise<Paiement[]> {
+    return this.rows.filter(
+      (p) =>
+        p.tenantId === tenantId &&
+        p.rembourseDe === paiementId &&
+        p.type === "remboursement",
     );
   }
 

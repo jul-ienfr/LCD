@@ -16,10 +16,14 @@
    * sont français : les appelants existants (espace voyageur, réservation)
    * gardent exactement le rendu attendu. La langue active est signalée par
    * `aria-current="page"`, stylé par `.ui-nav-lien[aria-current="page"]`.
+   *
+   * Les textes viennent de la section `commun` du catalogue invité, résolus
+   * côté serveur et passés en prop (`t`), pour les 18 locales du registre
+   * sans importer de catalogue côté client (spec 010).
    */
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
-  import { traductionsPubliques, type LanguePublique } from "@/lib/i18n-public";
+  import type { LanguePublique, TraductionsPubliques } from "@/lib/i18n-public";
   import SelecteurLangue from "@/lib/components/ui/selecteur-langue.svelte";
 
   interface LienEntete {
@@ -35,6 +39,7 @@
     liens = [],
     actions,
     langue,
+    t,
     afficherLangue,
     accesProprietaire = true,
     maxEntrees = 5,
@@ -49,6 +54,8 @@
     liens?: LienEntete[];
     /** Contenu additionnel rendu en fin de navigation (bouton, formulaire). */
     actions?: Snippet;
+    /** Textes communs déjà résolus côté serveur (18 locales). */
+    t: TraductionsPubliques;
     /** Langue des libellés ; active aussi le sélecteur de langue. */
     langue?: LanguePublique;
     /** Force ou masque le sélecteur de langue. */
@@ -58,8 +65,6 @@
     /** Plafond d'entrées de navigation, accès propriétaire inclus. */
     maxEntrees?: number;
   } = $props();
-
-  const t = $derived(traductionsPubliques(langue));
 
   /** Chemin courant : sert à `aria-current` et aux liens de langue. */
   const chemin = $derived(page.url.pathname);

@@ -40,6 +40,9 @@ import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/r
 import { auditLogs } from "@/infrastructure/db/schema";
 import { formaterEuros } from "@/lib/format";
 import { dictionnaire, langueDepuisParam } from "@/lib/i18n";
+import { traductionsVoyageur } from "@/lib/i18n/public/voyageur";
+import { traductionsDashboard } from "@/lib/i18n-dashboard";
+import { catalogueInvite } from "@/lib/i18n/catalogues/invite";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
 import { mesurerParcours } from "@/lib/server/mesure-ergonomie";
@@ -62,16 +65,18 @@ export const load: PageServerLoad = async (event) => {
   const token = url.searchParams.get("t") ?? "";
   const langue = langueDepuisParam(url.searchParams.get("lang") ?? undefined);
   const d = dictionnaire(langue);
+  const tv = traductionsVoyageur(langue);
+  const tPolice = catalogueInvite(langue).police;
   const { apparence } = await event.parent();
   const identite = { nom: apparence.identite.nom, logoUrl: apparence.identite.logoUrl };
 
   if (!token) {
-    return { invalide: false, token: null, langue, d, identite };
+    return { invalide: false, token: null, langue, d, tv, tPolice, identite };
   }
 
   const payload = verifierTokenVoyageur(token);
   if (!payload) {
-    return { invalide: true, token: null, langue, d, identite };
+    return { invalide: true, token: null, langue, d, tv, tPolice, identite };
   }
 
   const reservation = await new DrizzleReservationRepository().trouverParId(
@@ -79,14 +84,14 @@ export const load: PageServerLoad = async (event) => {
     payload.reservationId,
   );
   if (!reservation || reservation.logementId !== payload.logementId) {
-    return { invalide: true, token: null, langue, d, identite };
+    return { invalide: true, token: null, langue, d, tv, tPolice, identite };
   }
   const logement = await new DrizzleLogementRepository().trouverParId(
     payload.tenantId,
     payload.logementId,
   );
   if (!logement) {
-    return { invalide: true, token: null, langue, d, identite };
+    return { invalide: true, token: null, langue, d, tv, tPolice, identite };
   }
 
   const [incidents, extras, commandes, lieux, memoire, preferences, avis, fiches] =
@@ -157,6 +162,8 @@ export const load: PageServerLoad = async (event) => {
     miseAJourLe: new Date().toISOString(),
     etapesDepart: [...ETAPES_DEPART],
     d,
+    tv,
+    tPolice,
     identite,
     reservation: {
       ref: reservation.ref,
@@ -261,6 +268,7 @@ export const actions = {
     const donnees = await request.formData();
     const token = texte(donnees, "token");
     const langue = langueDepuisParam(texte(donnees, "langue"));
+    const t = dictionnaire(langue);
     const payload = verifierTokenVoyageur(token);
     if (!payload) retour(token, langue, "depart=erreur");
 
@@ -298,7 +306,7 @@ export const actions = {
           reservationId: reservation.id,
           ref: `men-${reservation.id}`,
           date: reservation.fin,
-          notes: "Créé automatiquement à la confirmation du départ voyageur.",
+          notes: t.noteMenageDepart,
         });
         menageId = menage.id;
       } catch (erreurMenage) {
@@ -319,7 +327,7 @@ export const actions = {
           reservationId: reservation.id,
           ref: `edl-${reservation.id}`,
           date: reservation.fin,
-          notes: "Brouillon créé automatiquement au départ voyageur.",
+          notes: t.noteEtatDesLieuxDepart,
         });
         etatDesLieuxId = etat.id;
       } catch (erreurEtat) {
@@ -542,7 +550,10 @@ export const actions = {
       await new MemoriserVoyageur(repo).executer({
         tenantId: payload.tenantId,
         email: reservation.clientEmail,
-        nom: texte(donnees, "nom") || reservation.clientNom || "Voyageur",
+        nom:
+          texte(donnees, "nom") ||
+          reservation.clientNom ||
+          traductionsDashboard(langue).colVoyageur,
         preferences: texte(donnees, "preferences"),
         consentement: donnees.get("consentement") === "on",
       });

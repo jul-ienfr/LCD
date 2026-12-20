@@ -58,3 +58,11 @@ v2/e2e/zz-*.spec.ts
 v2/tmp-*
 tmp-*.diff
 tmp-*.txt
+
+# Archify (spec 011) : la baseline est versionnée, les rapports de run ne le sont pas.
+.archify/*
+!.archify/code-analysis-baseline.json
+
+# Brouillons locaux de session (inventaires, vérifications ponctuelles)
+v2/.tmp-*/
+v2/.check-out.txt

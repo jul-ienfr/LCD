@@ -1,11 +1,12 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsMenage } from "@/lib/i18n-menage";
-
+  
   let { data }: { data: PageData } = $props();
 
-  const t = $derived(traductionsMenage(data.langue));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -20,12 +21,7 @@
     <h1 class="text-3xl font-semibold tracking-tight">{t.inventairePhotosTitre}</h1>
     <p class="text-encre-douce">{t.inventairePhotosDescription}</p>
     <p class="text-sm text-encre-faine">
-      {t.inventairePhotosLimites(
-        data.limites.photosParPiece,
-        data.limites.piece,
-        data.limites.legende,
-        data.limites.poidsMo,
-      )}
+      {tf(t.inventairePhotosLimites, { photosParPiece: data.limites.photosParPiece, piece: data.limites.piece, legende: data.limites.legende, poidsMo: data.limites.poidsMo }, data.langue)}
     </p>
   </header>
 
@@ -120,7 +116,7 @@
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h2 class="text-lg font-semibold">{entree.piece}</h2>
           <p class="text-xs text-encre-faine">
-            {t.photosDeLaPiece(entree.photos.length, data.limites.photosParPiece)}
+            {tf(t.photosDeLaPiece, { nb: entree.photos.length, max: data.limites.photosParPiece }, data.langue)}
           </p>
         </div>
 

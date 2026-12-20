@@ -6,6 +6,25 @@ export interface AvisPublieSite {
   publieLe: string | null;
 }
 
+/**
+ * Libellés de secours des blocs éditoriaux quand l'auteur n'a pas saisi de
+ * texte pour le bloc. Lus dans la section invité `sitePages` (18 langues),
+ * résolue côté serveur et passées par la page.
+ */
+export interface LibellesBlocs {
+  defautHeroTitre: string;
+  defautHeroLibelle: string;
+  defautEquipementsTitre: string;
+  defautCarteTitre: string;
+  defautCarteOuvrir: string;
+  defautAvisTitre: string;
+  avisVoyageur: string;
+  avisVoyageurVerifie: string;
+  defautCtaTitre: string;
+  defautCtaLibelle: string;
+  defautFaqTitre: string;
+}
+
 export function texte(
   contenu: Record<string, unknown>,
   cle: string,

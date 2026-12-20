@@ -1,10 +1,14 @@
 import type {
   CreerLogementData,
+  EnregistrementLogementData,
+  EnregistrementLogementRepository,
   LogementRepository,
 } from "@/application/ports/logement-repository";
 import type { Logement } from "@/domain/logement";
 
-export class LogementRepositoryMemoire implements LogementRepository {
+export class LogementRepositoryMemoire
+  implements LogementRepository, EnregistrementLogementRepository
+{
   private readonly logements: Logement[] = [];
 
   async creer(data: CreerLogementData): Promise<Logement> {
@@ -15,6 +19,8 @@ export class LogementRepositoryMemoire implements LogementRepository {
       code: data.code,
       nom: data.nom,
       adresse: data.adresse,
+      capaciteMax: data.capaciteMax ?? null,
+      modeReservation: data.modeReservation ?? "instant",
       coproVerifiee: false,
       strategiePrix: "equilibre",
       publication: "brouillon",
@@ -188,6 +194,19 @@ export class LogementRepositoryMemoire implements LogementRepository {
     const logement = await this.trouverParId(tenantId, id);
     if (!logement) return null;
     logement.strategiePrix = strategie;
+    logement.updatedAt = new Date();
+    return logement;
+  }
+
+  async definirEnregistrement(
+    tenantId: string,
+    id: string,
+    data: EnregistrementLogementData,
+  ): Promise<Logement | null> {
+    const logement = await this.trouverParId(tenantId, id);
+    if (!logement) return null;
+    logement.numeroEnregistrement = data.numeroEnregistrement;
+    logement.enregistrementObligatoire = data.enregistrementObligatoire;
     logement.updatedAt = new Date();
     return logement;
   }

@@ -68,10 +68,17 @@ export function tonValide(valeur: string): valeur is TonAssistant {
   return (TONS_ASSISTANT as readonly string[]).includes(valeur);
 }
 
+export type CodeRaisonRoutage =
+  | "local"
+  | "sensible"
+  | "chaleureux"
+  | "premium";
+
 export interface Routage {
   niveau: NiveauModele;
   modele: string;
   raison: string;
+  raisonCode: CodeRaisonRoutage;
   coutEstimeCentimes: number;
 }
 
@@ -81,24 +88,29 @@ export function routerModele(
 ): Routage {
   let niveau: NiveauModele = "local";
   let raison = "Message court et factuel : le modèle local suffit.";
+  let raisonCode: CodeRaisonRoutage = "local";
 
   if (intention === "avis" || intention === "retard") {
     niveau = "standard";
     raison = "Message sensible (relation ou imprévu) : ton à soigner.";
+    raisonCode = "sensible";
   }
   if (ton === "chaleureux" && intention !== "menage") {
     niveau = "standard";
     raison = "Ton chaleureux demandé : passage par le modèle standard.";
+    raisonCode = "chaleureux";
   }
   if (intention === "avis" && ton === "chaleureux") {
     niveau = "premium";
     raison = "Relance d’avis personnalisée : modèle premium pour la nuance.";
+    raisonCode = "premium";
   }
 
   return {
     niveau,
     modele: MODELES[niveau],
     raison,
+    raisonCode,
     coutEstimeCentimes: COUT_ESTIME_CENTIMES[niveau],
   };
 }

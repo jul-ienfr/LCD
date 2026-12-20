@@ -1,15 +1,17 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsIntegrations } from "@/lib/i18n-integrations";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
 
-  const t = $derived(traductionsIntegrations(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -24,17 +26,17 @@
     <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
     <p class="text-encre-douce">{t.description}</p>
     <p class="text-sm">
-      <a class="inline-flex min-h-11 items-center underline" href="/hote/integrations/api">Clés API et documentation →</a>
+      <a class="inline-flex min-h-11 items-center underline" href="/hote/integrations/api">{t.lienClesApi}</a>
       ·
-      <a class="inline-flex min-h-11 items-center underline" href="/hote/integrations/nuki">Serrures Nuki →</a>
+      <a class="inline-flex min-h-11 items-center underline" href="/hote/integrations/nuki">{t.lienNuki}</a>
       ·
-      <a class="inline-flex min-h-11 items-center underline" href="/hote/suivi">Mesure d’audience et publicité →</a>
+      <a class="inline-flex min-h-11 items-center underline" href="/hote/suivi">{t.lienMesureAudience}</a>
     </p>
   </header>
 
   {#if data.ok}
     <p role="status" class="ui-alerte ui-alerte--ok">
-      {data.ok === "supprime" ? t.okSupprime : t.okEnregistre(data.libelle)}
+      {data.ok === "supprime" ? t.okSupprime : tf(t.okEnregistre, { libelle: data.libelle }, data.langue)}
     </p>
   {/if}
   {#if erreur}
@@ -73,7 +75,7 @@
             <label class="flex min-h-11 min-w-11 items-center gap-2 rounded-xl border border-bordure p-3 text-sm">
               <input defaultChecked={evenement.coche} name="events" type="checkbox" value={evenement.id} />
               <span>{t.evenementsLabels[evenement.id] ?? evenement.id}</span>
-              <code class="ml-auto text-xs text-encre-faine">{evenement.id}</code>
+              <code class="ms-auto text-xs text-encre-faine">{evenement.id}</code>
             </label>
           {/each}
         </div>
@@ -83,7 +85,7 @@
   </section>
 
   <section class="space-y-3">
-    <h2 class="text-lg font-semibold">{t.webhooks(data.webhooks.length)}</h2>
+    <h2 class="text-lg font-semibold">{tf(t.webhooks, { n: data.webhooks.length }, data.langue)}</h2>
     {#if data.webhooks.length === 0}
       <p class="rounded-2xl border border-dashed border-bordure p-6 text-encre-douce">
         {t.aucunWebhook}

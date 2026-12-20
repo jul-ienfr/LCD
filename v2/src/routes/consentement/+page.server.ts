@@ -8,6 +8,8 @@ import {
   lireConsentementRequete,
   poserConsentement,
 } from "@/lib/server/suivi";
+import { catalogueInvite } from "@/lib/i18n/catalogues/invite";
+import { langueRequetePublique } from "@/lib/server/langue";
 import type { Actions, PageServerLoad } from "./$types";
 
 function retourValide(valeur: FormDataEntryValue | null): string {
@@ -15,9 +17,14 @@ function retourValide(valeur: FormDataEntryValue | null): string {
   return valeur.startsWith("/") && !valeur.startsWith("//") ? valeur : "/";
 }
 
-export const load: PageServerLoad = ({ cookies }) => ({
-  consentement: lireConsentementRequete({ cookies }),
-});
+export const load: PageServerLoad = (event) => {
+  const langue = langueRequetePublique(event);
+  return {
+    consentement: lireConsentementRequete({ cookies: event.cookies }),
+    langue,
+    t: catalogueInvite(langue).consentement,
+  };
+};
 
 export const actions: Actions = {
   tout: async ({ cookies, url, request }) => {

@@ -85,6 +85,7 @@ describe("retour d'action de l'espace prestataire (FR-038)", () => {
       "dispatch",
       "pointage",
       "preuve",
+      "signaler",
       "statut",
     ]);
   });
@@ -101,8 +102,8 @@ describe("retour d'action de l'espace prestataire (FR-038)", () => {
   });
 
   it("traduit tout le texte de la page et du layout", () => {
-    expect(PAGE).toContain("traductionsPresta(");
-    expect(LAYOUT).toContain("traductionsPresta(");
+    expect(PAGE).toContain("data.t");
+    expect(LAYOUT).toContain("data.t");
     const interdits = [
       "Bonjour",
       "Mes missions",
@@ -153,7 +154,7 @@ describe("retour d'action de l'espace prestataire (FR-038)", () => {
     // Le choix de la langue : formulaire GET vers `/api/langue`, cinq langues.
     expect(LAYOUT).toContain('action="/api/langue"');
     expect(LAYOUT).toContain("name=\"lang\"");
-    expect(LAYOUT).toContain("LANGUES");
+    expect(LAYOUT).toContain("languesStaff");
     // La langue servie est celle du serveur, pas une valeur devinée.
     expect(LAYOUT).toContain("data.langue");
   });

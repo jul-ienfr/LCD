@@ -2,10 +2,12 @@
   /**
    * Sélecteur de langue public (T035).
    *
-   * Six liens GET `?lang=xx` : aucun JavaScript, aucun menu déroulant dépendant
-   * du client, la langue est résolue côté serveur (`langueRequetePublique`). Chaque lien
-   * conserve le chemin courant (`chemin`), porte `hreflang`, et la langue active
-   * est signalée par `aria-current="true"` — jamais par la seule couleur.
+   * Un lien GET `?lang=xx` par langue publiée : aucun JavaScript, aucun menu
+   * déroulant dépendant du client, la langue est résolue côté serveur
+   * (`langueRequetePublique`). Chaque lien conserve le chemin courant
+   * (`chemin`), porte `hreflang`, et la langue active est signalée par
+   * `aria-current="true"` — jamais par la seule couleur. Le nom accessible
+   * est fourni par l'appelant (catalogue invité, clé `choisirLangue`).
    *
    * Cibles ≥ 44 px (`ui-puce` / `ui-puce-active`, `min-w-11`), libellés lisibles :
    * le code visible est complété par le nom natif de la langue en texte pour
@@ -17,18 +19,19 @@
     LANGUES_PUBLIQUES,
     type LanguePublique,
   } from "@/domain/page-publique";
+  import { langueInfo } from "@/domain/langue";
 
   let {
     langue,
-    libelle = "Choisir la langue",
+    libelle,
     langues = LANGUES_PUBLIQUES,
     chemin = "",
     classes = "flex flex-wrap items-center gap-1",
   }: {
     /** Langue affichée par la page. */
     langue: LanguePublique;
-    /** Nom accessible du repère `nav`. */
-    libelle?: string;
+    /** Nom accessible du repère `nav`, traduit par l'appelant. */
+    libelle: string;
     /** Langues proposées, dans l'ordre d'affichage. */
     langues?: readonly LanguePublique[];
     /** Chemin conservé par les liens (par défaut : URL courante, requête ôtée). */
@@ -38,14 +41,7 @@
   } = $props();
 
   /** Noms natifs : un lien de langue se lit dans la langue qu'il propose. */
-  const NOMS: Record<LanguePublique, string> = {
-    fr: "Français",
-    en: "English",
-    es: "Español",
-    it: "Italiano",
-    de: "Deutsch",
-    nl: "Nederlands",
-  };
+  const nomLangue = (code: LanguePublique): string => langueInfo(code).nom;
 </script>
 
 <nav class={classes} aria-label={libelle} data-selecteur-langue>
@@ -60,7 +56,7 @@
       aria-current={code === langue ? "true" : undefined}
     >
       {code}
-      <span class="sr-only">&nbsp;{NOMS[code]}</span>
+      <span class="sr-only">&nbsp;{nomLangue(code)}</span>
     </a>
   {/each}
 </nav>

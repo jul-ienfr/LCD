@@ -95,8 +95,8 @@
       <label class="ui-champ-groupe">
         <span class="ui-label">{t.langue}</span>
         <select class="ui-champ" name="langue">
-          {#each data.langues as langue (langue)}
-            <option value={langue} selected={langue === langueCourante}>{langue.toUpperCase()}</option>
+          {#each data.langues as langue (langue.code)}
+            <option value={langue.code} selected={langue.code === langueCourante}>{langue.nom}</option>
           {/each}
         </select>
         <span class="text-sm text-encre-douce">{t.langueAide}</span>

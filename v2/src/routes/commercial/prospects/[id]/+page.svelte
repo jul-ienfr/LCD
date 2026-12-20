@@ -1,48 +1,62 @@
 <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const statuts = $derived(traductionsStatuts(data.langue));
+  const statuts = $derived(data.statuts);
+  const t = $derived(data.t);
+  const langue = $derived(data.langue);
+  const libellesProspect = $derived(t.transitionsProspect as unknown as Record<string, string>);
+  const libellesOffre = $derived(t.transitionsOffre as unknown as Record<string, string>);
+  const sources = $derived<Record<string, string>>({
+    site: t.sourceSite,
+    manuel: t.sourceManuel,
+    recommandation: t.sourceRecommandation,
+    salon: t.sourceSalon,
+  });
 
-  const libellesProspect: Record<string, string> = {
-    nouveau: "Nouveau",
-    qualifie: "Qualifier",
-    visite: "Visite faite",
-    offre: "Passer en offre",
-    gagne: "Gagné",
-    perdu: "Perdu",
-  };
-  const libellesOffre: Record<string, string> = {
-    brouillon: "Brouillon",
-    envoyee: "Envoyer",
-    acceptee: "Accepter",
-    refusee: "Refuser",
-  };
+  function messageAction(valeur: { ok?: boolean; code?: string; message?: string; statut?: string; titre?: string } | null): string {
+    if (!valeur) return "";
+    if (valeur.code === "okStatutProspect") {
+      const code = valeur.statut ?? "";
+      return tf(t.okStatutProspect, { statut: statuts[code] ?? code }, langue);
+    }
+    if (valeur.code === "okStatutOffre") {
+      const code = valeur.statut ?? "";
+      return tf(t.okStatutOffre, { statut: statuts[code] ?? code }, langue);
+    }
+    if (valeur.code === "okOffreCreee") {
+      return tf(t.okOffreCreee, { titre: valeur.titre ?? "" }, langue);
+    }
+    if (valeur.code && valeur.code !== "metier") {
+      return (t as unknown as Record<string, string>)[valeur.code] ?? valeur.message ?? "";
+    }
+    return valeur.message ?? "";
+  }
 </script>
 
 <svelte:head>
-  <title>{data.prospect.nom} — Prospect</title>
+  <title>{tf(t.metaProspect, { nom: data.prospect.nom }, langue)}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-3xl space-y-8 px-6 py-12">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-2">
-      <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">Prospect</p>
+      <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">{t.surtitreProspect}</p>
       <h1 class="text-3xl font-semibold tracking-tight">{data.prospect.nom}</h1>
-      <p class="text-encre-douce">{data.prospect.source}{data.prospect.email ? ` · ${data.prospect.email}` : ""}{data.prospect.telephone ? ` · ${data.prospect.telephone}` : ""}</p>
+      <p class="text-encre-douce">{sources[data.prospect.source] ?? data.prospect.source}{data.prospect.email ? ` · ${data.prospect.email}` : ""}{data.prospect.telephone ? ` · ${data.prospect.telephone}` : ""}</p>
     </div>
-    <a class="ui-lien-action text-sm" href="/commercial">← Pipeline</a>
+    <a class="ui-lien-action text-sm" href="/commercial">{t.retourPipeline}</a>
   </header>
 
-  {#if form?.message}
-    <p class:ui-alerte--danger={!form.ok} class:ui-alerte--succes={form.ok} class="ui-alerte" role={form.ok ? "status" : "alert"}>{form.message}</p>
+  {#if form?.code}
+    <p class:ui-alerte--danger={!form.ok} class:ui-alerte--succes={form.ok} class="ui-alerte" role={form.ok ? "status" : "alert"}>{messageAction(form)}</p>
   {/if}
 
   <section class="ui-carte space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="text-lg font-semibold">Statut</h2>
+      <h2 class="text-lg font-semibold">{t.statut}</h2>
       <span class="ui-etiquette">{statuts[data.prospect.statut] ?? data.prospect.statut}</span>
     </div>
     {#if data.transitionsProspect.length > 0}
@@ -60,26 +74,26 @@
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-lg font-semibold">Nouvelle offre</h2>
+    <h2 class="text-lg font-semibold">{t.nouvelleOffre}</h2>
     <form method="POST" action="?/creerOffre" class="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="prospectId" value={data.prospect.id} />
-      <label class="ui-champ-groupe"><span class="ui-label">Titre</span><input class="ui-champ" name="titre" required /></label>
-      <label class="ui-champ-groupe"><span class="ui-label">Montant (€)</span><input class="ui-champ" name="montantEuros" inputmode="decimal" placeholder="1490,00" required /></label>
-      <label class="ui-champ-groupe"><span class="ui-label">Logement (facultatif)</span>
+      <label class="ui-champ-groupe"><span class="ui-label">{t.titreOffre}</span><input class="ui-champ" name="titre" required /></label>
+      <label class="ui-champ-groupe"><span class="ui-label">{t.montant}</span><input class="ui-champ" name="montantEuros" inputmode="decimal" placeholder={t.montantPlaceholder} required /></label>
+      <label class="ui-champ-groupe"><span class="ui-label">{t.logementFacultatif}</span>
         <select class="ui-champ" name="logementId">
-          <option value="">Aucun</option>
+          <option value="">{t.aucunLogement}</option>
           {#each data.logements as logement (logement.id)}<option value={logement.id}>{logement.nom}</option>{/each}
         </select>
       </label>
-      <label class="ui-champ-groupe"><span class="ui-label">Notes</span><input class="ui-champ" name="notes" /></label>
-      <div class="sm:col-span-2"><button class="ui-bouton ui-bouton--primaire" type="submit">Créer l’offre</button></div>
+      <label class="ui-champ-groupe"><span class="ui-label">{t.notes}</span><input class="ui-champ" name="notes" /></label>
+      <div class="sm:col-span-2"><button class="ui-bouton ui-bouton--primaire" type="submit">{t.creerOffre}</button></div>
     </form>
   </section>
 
   <section class="space-y-3">
-    <h2 class="text-lg font-semibold">Offres ({data.offres.length})</h2>
+    <h2 class="text-lg font-semibold">{tf(t.offresTitre, { n: data.offres.length }, langue)}</h2>
     {#if data.offres.length === 0}
-      <p class="ui-carte border-dashed text-encre-douce">Aucune offre pour ce prospect.</p>
+      <p class="ui-carte border-dashed text-encre-douce">{t.aucuneOffre}</p>
     {:else}
       <ul class="space-y-3">
         {#each data.offres as offre (offre.id)}

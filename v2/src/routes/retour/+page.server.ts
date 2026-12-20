@@ -7,6 +7,8 @@ import {
   validerRetour,
 } from "@/lib/mesure/retour";
 import { logErreur } from "@/lib/logger";
+import { langueRequetePublique } from "@/lib/server/langue";
+import { traductionsRetour } from "@/lib/i18n/public/retour";
 import {
   enregistrerEvenementSuivi,
   lireConsentementRequete,
@@ -16,9 +18,11 @@ import type { Actions, PageServerLoad } from "./$types";
 
 const SLUG_DEFAUT = "lcd";
 
-export const load: PageServerLoad = async ({ url }) => {
+export const load: PageServerLoad = async (event) => {
+  const { url } = event;
   const parcours = url.searchParams.get("parcours")?.trim() ?? "";
   return {
+    t: traductionsRetour(langueRequetePublique(event)),
     parcours: estParcoursRetour(parcours) ? parcours : "",
     merci: url.searchParams.get("merci") === "1",
     tenant: url.searchParams.get("tenant")?.trim() || SLUG_DEFAUT,

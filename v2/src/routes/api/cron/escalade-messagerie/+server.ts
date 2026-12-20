@@ -5,18 +5,22 @@ import { logErreur } from "@/lib/logger";
 import { cronAvecJournal } from "@/lib/server/cron-journal";
 import { verifierEscaladeMessagerie } from "@/lib/server/escalade-messagerie";
 import { lireReglesEscalade } from "@/lib/server/regles-escalade";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
-const handler: RequestHandler = async ({ request }) => {
+const handler: RequestHandler = async ({ request, url, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   // Même contrat que les autres crons (FR-001/FR-050) : sans secret
   // configuré la route se coupe, avec un secret invalide elle refuse.
   if (!env.CRON_SECRET) {
     return json(
-      { ok: false, erreur: "CRON_SECRET non configuré." },
+      { ok: false, erreur: tApi.cronSecretNonConfigure },
       { status: 503 },
     );
   }
   if (!cronSecretValide(request.headers.get("authorization"), env.CRON_SECRET)) {
-    return json({ ok: false, erreur: "Non autorisé." }, { status: 401 });
+    return json({ ok: false, erreur: tApi.nonAutorise }, { status: 401 });
   }
 
   try {
@@ -26,7 +30,7 @@ const handler: RequestHandler = async ({ request }) => {
   } catch (error) {
     logErreur("cronEscaladeMessagerie", error);
     return json(
-      { ok: false, erreur: "Erreur pendant le contrôle d'escalade." },
+      { ok: false, erreur: tApi.erreurEscalade },
       { status: 500 },
     );
   }

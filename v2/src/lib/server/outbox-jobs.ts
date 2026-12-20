@@ -37,48 +37,10 @@ export function enregistrerHandlerJob(nom: string, handler: HandlerJob): void {
   handlers.set(nom, handler);
 }
 
-const handlersIntegres: Record<string, HandlerJob> = {
-  // Debounce de synchronisation fournisseur : la demande durable vit dans
-  // `demandes_sync` (révision), ce job n'est que le déclencheur rejouable.
-  "fournisseur.sync": async (payload): Promise<
-    { compteurs?: Record<string, number> } | void
-  > => {
-    const tenantId = typeof payload.tenantId === "string" ? payload.tenantId : "";
-    const logementId =
-      typeof payload.logementId === "string" ? payload.logementId : "";
-    if (!tenantId || !logementId) {
-      throw new Error("payload fournisseur.sync incomplet (tenantId, logementId).");
-    }
-    // Import dynamique : évite le cycle fournisseur-outbox → worker → outbox.
-    const { traiterDemandesSync } = await import("./fournisseur-outbox");
-    const demandes = await traiterDemandesSync({ tenantId, logementId });
-    if (demandes.echecs > 0) {
-      throw new Error(
-        `${demandes.echecs} échec(s) de synchronisation fournisseur.`,
-      );
-    }
-    // Même repli que l'ancienne minuterie : si la demande n'a rien produit
-    // (verrou owner tenu, déjà traitée), un cycle ciblé reste déclenché.
-    if (!demandes.ignoree && demandes.ownerDisponible && demandes.total === 0) {
-      const { executerCycleFournisseurs } = await import("./fournisseur-sync");
-      const cycle = await executerCycleFournisseurs({ tenantId, logementId });
-      if (cycle.erreurs > 0) {
-        throw new Error(`${cycle.erreurs} erreur(s) du cycle fournisseur.`);
-      }
-      return { compteurs: { total: cycle.total } };
-    }
-    return {
-      compteurs: {
-        total: demandes.total,
-        reussies: demandes.reussies,
-      },
-    };
-  },
-};
-
-for (const [nom, handler] of Object.entries(handlersIntegres)) {
-  handlers.set(nom, handler);
-}
+// Le branchement des handlers intégrés vit dans `handlers-outbox.ts` (T033) :
+// ce module ne connaît que le registre, jamais les cas d'usage. Les points
+// d'entrée qui drainent (cron HTTP, planificateur fournisseur, worker)
+// appellent `brancherHandlersOutbox()` avant `drainerJobsOutbox()`.
 
 export interface ResultatDrain {
   /** Jobs réclamés pendant ce passage. */

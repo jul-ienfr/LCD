@@ -131,7 +131,7 @@ export default async function PageFacturePublique({
             Télécharger le PDF
           </a>
         </div>
-        <div className="text-left text-sm text-encre-douce sm:text-right">
+        <div className="text-start text-sm text-encre-douce sm:text-end">
           <p className="font-semibold text-encre">
             {tenant?.nom ?? "LCD Parc"}
           </p>
@@ -206,7 +206,7 @@ export default async function PageFacturePublique({
           ))}
         </ul>
 
-        <dl className="mt-4 ml-auto max-w-xs space-y-1 border-t border-bordure pt-4 text-sm">
+        <dl className="mt-4 ms-auto max-w-xs space-y-1 border-t border-bordure pt-4 text-sm">
           <div className="flex justify-between gap-4">
             <dt className="text-encre-douce">Total HT</dt>
             <dd>{formaterEuros(facture.montantHtCentimes)}</dd>

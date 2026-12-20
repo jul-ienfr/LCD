@@ -5,6 +5,7 @@ import {
   externalListingIdValide,
   ficheCanal,
   libelleCanalValide,
+  prixCanalValide,
   type Canal,
 } from "@/domain/canal";
 import { ErreurMetier } from "@/domain/erreurs";
@@ -24,6 +25,9 @@ export interface CreerCanalInput {
   actif?: boolean;
   exportActif?: boolean;
   bufferJours?: number;
+  /** `regle` (ajustement bp) ou `fixe` (prix imposé en centimes). */
+  prixMode?: string;
+  prixValeur?: number;
   notes?: string | null;
   url?: string | null;
   intervalleMinutes?: number;
@@ -72,6 +76,14 @@ export class CreerCanal {
         "Les notes doivent faire 500 caractères maximum.",
       );
     }
+    const prixMode = input.prixMode ?? "regle";
+    const prixValeur = input.prixValeur ?? 0;
+    if (!prixCanalValide(prixMode, prixValeur)) {
+      throw new ErreurMetier(
+        "CANAL_INVALIDE",
+        "Le prix du canal doit être un ajustement entre -90 % et +500 %, ou un prix fixe positif.",
+      );
+    }
 
     const url = input.url?.trim()
       ? input.url.trim().replace(/^webcals?:\/\//iu, "https://")
@@ -107,6 +119,8 @@ export class CreerCanal {
       actif: input.actif ?? true,
       exportActif: input.exportActif ?? fiche.exportIcs,
       bufferJours,
+      prixMode: prixMode as Canal["prixMode"],
+      prixValeur,
       notes,
       flux: url ? { url, intervalleMinutes } : null,
     });

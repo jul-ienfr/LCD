@@ -512,3 +512,18 @@ partout, CLS 0 sauf 0,03 sur `/reserver`**, cinq défauts corrigés et mesurés
 (`.artifacts/ergonomie/lighthouse-resume.md`, `apres-320.json`,
 `baseline-axe.json`, `baseline/rapport-agrege.md`). Seules réserves : le LCP
 simulé de `/reserver` mobile (3,12 s) et les indicateurs humains.
+
+## 8. Correctifs et preuves du 2026-12-05
+
+Trois échecs e2e du guide voyageur ont été diagnostiqués et corrigés :
+
+| Défaut | Cause | Correctif | Preuve |
+| --- | --- | --- | --- |
+| Débordement horizontal de 6 px à 320 px | QR Wi-Fi et bouton iPhone sur une ligne | bloc Wi-Fi empilé sous `sm`, QR borné par `max-w-full`, bouton qui revient à la ligne | `ergonomie-voyageur` 320 px, projets `js` et `sans-js` |
+| Impression du guide : sections repliées | page rendue sans hydratation (`csr = false`), donc `onMount` jamais exécuté | `static/voyageur.js` (avant impression + bandeau hors ligne), précaché par le service worker | test « feuille de style… » |
+| Cache hors ligne absent | premier rechargement en course avec l'activation du service worker | rechargement une fois sous contrôle avant de vérifier le cache | test « hors ligne après mise en cache » |
+
+Résultat : `ergonomie-voyageur` **9 passés, 3 ignorés** (les trois cas
+JavaScript uniquement) ; suite ciblée `sans-js` + `ergonomie-staff` +
+`ergonomie-voyageur` + `confiance` : **23/23**. Les recettes humaines
+(T007, T008, T011, T057 lecteur d'écran, T077, T107) restent seules ouvertes.

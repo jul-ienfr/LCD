@@ -135,7 +135,7 @@
               <tr>
                 <td>
                   <span class="font-medium">{logement.nom}</span>
-                  <span class="ml-2 text-xs text-encre-faine">{logement.code}</span>
+                  <span class="ms-2 text-xs text-encre-faine">{logement.code}</span>
                 </td>
                 <td>
                   <form
@@ -144,7 +144,11 @@
                     action="?/assigner"
                   >
                     <input type="hidden" name="logementId" value={logement.id} />
-                    <select class="ui-champ" name="zoneId">
+                    <select
+                      class="ui-champ"
+                      name="zoneId"
+                      aria-label={`${t.colZone} — ${logement.nom}`}
+                    >
                       <option value="" selected={logement.zoneId === null}>
                         {t.sansZone}
                       </option>

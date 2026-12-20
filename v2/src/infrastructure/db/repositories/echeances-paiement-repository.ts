@@ -1,4 +1,4 @@
-import { and, asc, eq, lt } from "drizzle-orm";
+import { and, asc, eq, gte, lt, lte } from "drizzle-orm";
 import type {
   CreerEcheancePaiementData,
   EcheancePaiement,
@@ -115,6 +115,46 @@ export class DrizzleEcheancesPaiementRepository
         )
         .orderBy(asc(echeancesPaiement.exigibleLe))
         .limit(200);
+      return rows.map((row) => versEcheance(row.echeance));
+    });
+  }
+
+  /** Échéances à payer dont la date tombe dans `[debut, fin]`. */
+  async listerAPayer(
+    tenantId: string,
+    debut: string,
+    fin: string,
+    zoneId?: string,
+  ): Promise<EcheancePaiement[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select({ echeance: echeancesPaiement })
+        .from(echeancesPaiement)
+        .innerJoin(
+          reservations,
+          and(
+            eq(reservations.id, echeancesPaiement.reservationId),
+            eq(reservations.tenantId, tenantId),
+          ),
+        )
+        .innerJoin(
+          logements,
+          and(
+            eq(logements.id, reservations.logementId),
+            eq(logements.tenantId, tenantId),
+            zoneId ? eq(logements.zoneId, zoneId) : undefined,
+          ),
+        )
+        .where(
+          and(
+            eq(echeancesPaiement.tenantId, tenantId),
+            eq(echeancesPaiement.statut, "a_payer"),
+            gte(echeancesPaiement.exigibleLe, debut),
+            lte(echeancesPaiement.exigibleLe, fin),
+          ),
+        )
+        .orderBy(asc(echeancesPaiement.exigibleLe))
+        .limit(500);
       return rows.map((row) => versEcheance(row.echeance));
     });
   }

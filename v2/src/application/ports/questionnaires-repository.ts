@@ -22,4 +22,9 @@ export interface QuestionnairesRepository {
     tenantId: string,
     logementId: string,
   ): Promise<Questionnaire[]>;
+  listerParTenant(
+    tenantId: string,
+    depuis: Date,
+    jusqua: Date,
+  ): Promise<Questionnaire[]>;
 }

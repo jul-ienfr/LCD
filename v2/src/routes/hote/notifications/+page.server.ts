@@ -2,6 +2,8 @@ import { DrizzleEcheancesPaiementRepository } from "@/infrastructure/db/reposito
 import { DrizzleFilsVoyageurRepository } from "@/infrastructure/db/repositories/fils-voyageur-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { traductionsFils } from "@/lib/i18n-fils";
+import { formaterMessage as tf } from "@/lib/i18n/message";
+import { formaterEuros } from "@/lib/i18n/formater";
 import { bornerPage, nombreDePages } from "@/domain/pagination";
 import { jourParis } from "@/lib/date-paris";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
@@ -21,6 +23,7 @@ export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote", "operateur"]);
   const tenantId = tenantIdDeSession(session);
   const langue = langueRequete(event);
+  const t = traductionsFils(langue);
   const notifications: Notification[] = [];
 
   const fils = new DrizzleFilsVoyageurRepository();
@@ -37,7 +40,7 @@ export const load: PageServerLoad = async (event) => {
     if (resume.nonLus > 0) {
       notifications.push({
         type: "message",
-        libelle: `${resume.nonLus} message(s) non lu(s) — ${fil.voyageurNom}`,
+        libelle: tf(t.notifNonLus, { n: resume.nonLus, nom: fil.voyageurNom }, langue),
         detail: dernier?.contenu.slice(0, 140) ?? "",
         href: `/hote/messages/fils/${fil.id}`,
         date: dernier?.createdAt.toISOString() ?? null,
@@ -46,8 +49,8 @@ export const load: PageServerLoad = async (event) => {
     if (resume.brouillons > 0) {
       notifications.push({
         type: "brouillon",
-        libelle: `${resume.brouillons} brouillon(s) à valider — ${fil.voyageurNom}`,
-        detail: "Aucun message automatique ne part sans validation.",
+        libelle: tf(t.notifBrouillons, { n: resume.brouillons, nom: fil.voyageurNom }, langue),
+        detail: t.notifBrouillonDetail,
         href: `/hote/messages/fils/${fil.id}`,
         date: fil.dernierMessageAt?.toISOString() ?? null,
       });
@@ -67,8 +70,16 @@ export const load: PageServerLoad = async (event) => {
   for (const reservation of brouillons) {
     notifications.push({
       type: "reservation",
-      libelle: `Réservation à confirmer — ${reservation.ref}`,
-      detail: `${reservation.clientNom ?? "Voyageur"} · du ${reservation.debut} au ${reservation.fin}`,
+      libelle: tf(t.notifReservation, { ref: reservation.ref }, langue),
+      detail: tf(
+        t.notifReservationDetail,
+        {
+          nom: reservation.clientNom ?? t.notifVoyageur,
+          debut: reservation.debut,
+          fin: reservation.fin,
+        },
+        langue,
+      ),
       href: "/hote/planning",
       date: reservation.debut,
     });
@@ -81,8 +92,12 @@ export const load: PageServerLoad = async (event) => {
   for (const echeance of retard.slice(0, 50)) {
     notifications.push({
       type: "paiement",
-      libelle: `Paiement en retard — ${echeance.type}`,
-      detail: `${(echeance.montantCentimes / 100).toFixed(2)} € exigible le ${echeance.exigibleLe}`,
+      libelle: tf(t.notifPaiement, { type: echeance.type }, langue),
+      detail: tf(
+        t.notifPaiementDetail,
+        { montant: formaterEuros(echeance.montantCentimes, langue), date: echeance.exigibleLe },
+        langue,
+      ),
       href: "/hote/compta",
       date: echeance.exigibleLe,
     });
@@ -132,7 +147,7 @@ export const load: PageServerLoad = async (event) => {
   };
 
   return {
-    t: traductionsFils(langue),
+    t,
     langue,
     notifications: affichees,
     parType,

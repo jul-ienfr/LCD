@@ -4,7 +4,8 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { sveltekitCookies } from "better-auth/svelte-kit";
 import { magicLink, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
-import { getRequestEvent } from "$app/server";import { db } from "@/infrastructure/db/client";
+import { getRequestEvent } from "$app/server";
+import { db } from "@/infrastructure/db/client";
 import {
   account,
   session,
@@ -15,12 +16,24 @@ import * as schema from "@/infrastructure/db/schema";
 import { creerEmailSmtp } from "@/infrastructure/adapters/email-smtp";
 import { env } from "@/lib/env";
 import { marque } from "@/lib/branding";
+import { traductionsConnexion } from "@/lib/i18n-staff";
 import { logErreur } from "@/lib/logger";
+import { langueRequete } from "@/lib/server/langue";
 import { envoyerLienMagique } from "@/lib/server/magic-link";
 
 const limiteConnexion = /localhost|127\.0\.0\.1/u.test(env.BETTER_AUTH_URL)
   ? 1_000
   : 100;
+
+/** Langue de la requête courante ; hors requête SvelteKit, repli français. */
+function langueCourante(): string | null {
+  try {
+    return langueRequete(getRequestEvent());
+  } catch {
+    // Scripts, tests ou tâches hors requête : le catalogue français s'applique.
+    return null;
+  }
+}
 
 export const auth = betterAuth({
   appName: marque(),
@@ -122,7 +135,8 @@ export const auth = betterAuth({
             .limit(1);
           if (!utilisateur || !utilisateur.actif) {
             throw new APIError("FORBIDDEN", {
-              message: "Compte désactivé. Contactez un administrateur.",
+              message: traductionsConnexion(langueCourante())
+                .erreurCompteDesactive,
             });
           }
         },

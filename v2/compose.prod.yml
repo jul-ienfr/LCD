@@ -41,10 +41,44 @@ services:
     environment:
       NODE_ENV: production
       BODY_SIZE_LIMIT: 12M
+      PROCESSUS_ROLE: web
+      # `true` uniquement quand le service `worker` est déployé à côté
+      # (scripts/deployer.sh le pose) : le web arrête alors ses planificateurs
+      # migrés et refuse les crons migrés en HTTP (spec 011, FR-005).
+      WORKER_ACTIF: ${WORKER_ACTIF:-false}
       # Le runtime n'a jamais la connexion owner : migrations, seed et
       # sauvegardes passent par le conteneur `tools` éphémère.
       MIGRATION_DATABASE_URL: ""
       # Tag git réellement déployé, injecté par scripts/deployer.sh.
+      LCD_VERSION: ${LCD_VERSION:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - photos:/var/lib/lcd/photos
+    networks:
+      - lcd
+
+  # Travail de fond séparé du web (spec 011, US2) : mêmes sources, même image
+  # `tools`, autre commande. Aucun port public, jamais la connexion owner.
+  # Un arrêt/redémarrage ne perd aucun job : la file durable vit en base et
+  # les baux expirés sont repris au passage suivant.
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: tools
+    container_name: lcd-worker
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["npm", "run", "worker"]
+    env_file:
+      - .env.prod
+    environment:
+      NODE_ENV: production
+      PROCESSUS_ROLE: worker
+      WORKER_ACTIF: "true"
+      MIGRATION_DATABASE_URL: ""
       LCD_VERSION: ${LCD_VERSION:-}
     depends_on:
       postgres:

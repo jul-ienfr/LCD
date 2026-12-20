@@ -3,7 +3,7 @@
 ```text
 Statut : ACTIF
 Propriétaire : fondateur
-Dernière vérification : 2026-12-04
+Dernière vérification : 2026-12-18
 Remplace / remplacé par : —
 Source de vérité : v2/src/, v2/drizzle/, v2/compose.prod.yml, docs/80-stack-sveltekit.md
 ```
@@ -33,6 +33,7 @@ PostgreSQL 18
 | Isolation | RLS multi-tenant, rôle `lcd_app` non propriétaire | `v2/drizzle/`, `npm run db:test-rls` |
 | Auth | Better Auth, 2FA admin, cookie de langue | `v2/src/lib/server/auth*` |
 | Emails | SMTP, templates localisés | `v2/src/lib/server/email*` |
+| i18n | 18 locales, catalogues invité et staff côté serveur, registre unique | `v2/src/domain/langue.ts`, `v2/src/lib/i18n/` |
 | Documents | PDF et Factur-X | `v2/src/lib/` |
 | Tâches | ICS, fournisseurs, relances, pricing | `v2/src/lib/server/*scheduler*` |
 | Déploiement | Docker Compose, Caddy, Uptime Kuma | `v2/compose.prod.yml` |
@@ -48,6 +49,30 @@ PostgreSQL 18
   (`v2/src/lib/server/env-production.ts`) ; une erreur bloque le boot.
 - `v2/scripts/preflight.ts` vérifie Node, secrets, base, RLS, migrations,
   disque et volume avant mise en service.
+
+## Internationalisation (i18n)
+
+- `src/domain/langue.ts` est le registre unique : 18 locales, nom natif, `dir`
+  (`rtl` pour `ar` et `ur`), code `Intl`, vague, surfaces. Les listes de
+  langues des pages, du sélecteur, des sitemaps et de `hooks.server.ts`
+  (`<html lang dir>`) en découlent.
+- Catalogues : `src/lib/i18n/catalogues/invite/<locale>.ts` (surface publique
+  et voyageur) et `src/lib/i18n/catalogues/staff/<locale>.ts` +
+  `domaines/` (staff). Chargés **côté serveur** ; les pages reçoivent `data.t`
+  et n'importent aucun dictionnaire. Les façades `src/lib/i18n-*.ts`
+  exposent `traductionsXxx(langue)`.
+- Moteur : `src/lib/i18n/resoudre.ts` (`?lang=` → cookie →
+  `Accept-Language` → `fr`, normalisation BCP-47), `message.ts` (ICU :
+  interpolation, pluriels, nombres, dates), `formater.ts` (`Intl`).
+- Repli : catalogue invité ou staff partiel fusionné par clé sur le français
+  (`fusionnerSections`), couverture `couvertureStaff(code)` affichée en badge
+  dans le sélecteur sous 100 %.
+- Rendu : `Vary: Accept-Language, Cookie` sur les réponses publiques ;
+  `canonical`, `hreflang` et `x-default` sur les pages publiques et sitemaps ;
+  `en-XA` en développement uniquement (`pseudo-locale.ts`).
+- Contrôles : `npm run i18n:parite`, `i18n:placeholders`, `i18n:emails`,
+  `i18n:rtl`, `i18n:etat` (CI avant le build) ; export/import CSV pour la
+  relecture native ; procédure dans `docs/runbooks/runbook-i18n-langue.md`.
 
 ## Tests
 

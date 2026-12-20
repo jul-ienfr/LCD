@@ -1,28 +1,39 @@
 import { fail, isRedirect, redirect } from "@sveltejs/kit";
 import { ObtenirParametresFiscaux } from "@/application/use-cases/parametres-fiscaux";
 import { DemanderReservationDirecte } from "@/application/use-cases/reservation-directe";
+import { ReserverDirect } from "@/application/use-cases/reserver-direct";
+import {
+  appliquerReglesPrix,
+  appliquerRemiseSejourTarifs,
+  choisirRemiseSejour,
+} from "@/application/prix-effectifs";
 import { normaliserAttribution, sourceValide } from "@/domain/attribution";
 import { moyenneAvis } from "@/domain/avis";
 import { ajouterJours, dateIsoValide, nuitsEntre } from "@/domain/calendrier";
 import { ErreurMetier } from "@/domain/erreurs";
 import { montantTaxeSejour } from "@/domain/fiscal";
-import { logementPubliable } from "@/domain/logement";
+import { logementPubliable, capaciteDepassee } from "@/domain/logement";
 import { sejourValide } from "@/domain/planning";
 import { devisDirect, referenceDirecte } from "@/domain/reservation-directe";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleAvisRepository } from "@/infrastructure/db/repositories/avis-repository";
 import { DrizzleBlocageRepository } from "@/infrastructure/db/repositories/blocage-repository";
+import { DrizzleEcheancesPaiementRepository } from "@/infrastructure/db/repositories/echeances-paiement-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleParametresFiscauxRepository } from "@/infrastructure/db/repositories/parametres-fiscaux-repository";
+import { DrizzlePromotionsRepository } from "@/infrastructure/db/repositories/promotions-repository";
 import { DrizzleRestrictionSejourRepository } from "@/infrastructure/db/repositories/restriction-sejour-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-repository";
+import { DrizzleTarificationRepository } from "@/infrastructure/db/repositories/tarification-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { jourParis } from "@/lib/date-paris";
 import { formaterEuros } from "@/lib/format";
 import { estLangue } from "@/lib/i18n-public";
+import { traductionsReservation } from "@/lib/i18n/public/reservation";
 import { logErreur } from "@/lib/logger";
+import { langueRequetePublique } from "@/lib/server/langue";
 import { moduleFermePour } from "@/lib/server/modules-tenant";
 import { planifierSyncFournisseur } from "@/lib/server/fournisseur-outbox";
 import { mesurerParcours } from "@/lib/server/mesure-ergonomie";
@@ -41,13 +52,22 @@ import type { Actions, PageServerLoad } from "./$types";
  */
 const JOURS_OUVERTURE = 548;
 const NUITS_MAX = 60;
+/**
+ * Logements affichés par page sur la liste publique (spec 011, T050).
+ * Sans plafond, un tenant qui accumule les annonces (ou une base de test)
+ * produit un HTML de plus de 150 Ko et un DOM de plusieurs centaines de
+ * cartes : chaque page reste légère, sans JavaScript, avec une pagination
+ * par lien GET `?page=N`.
+ */
+const LOGEMENTS_PAR_PAGE = 12;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Champ de formulaire concerné par une erreur de dates. */
-type ChampDevis = "debut" | "fin" | "dates";
+type ChampDevis = "debut" | "fin" | "dates" | "voyageurs";
 
 export const load: PageServerLoad = async (event) => {
+  const t = traductionsReservation(langueRequetePublique(event));
   const params = event.url.searchParams;
   const slug = params.get("tenant")?.trim() || "lcd";
   const dateMin = jourParis();
@@ -75,6 +95,7 @@ export const load: PageServerLoad = async (event) => {
 
   if (!tenant || tenant.statut !== "actif" || siteFerme) {
     return {
+      t,
       indisponible: true,
       slug,
       source,
@@ -82,6 +103,9 @@ export const load: PageServerLoad = async (event) => {
       tenant: null,
       ventesSuspendues: false,
       logements: [],
+      logementsTotal: 0,
+      pageLogements: 1,
+      pagesLogements: 1,
       logement: null,
       avis: [],
       moyenneLogement: null,
@@ -104,8 +128,28 @@ export const load: PageServerLoad = async (event) => {
 
   const logements = (
     await new DrizzleLogementRepository().listerParTenant(tenant.id)
-  ).filter(logementPubliable);
+  )
+    .filter(logementPubliable)
+    // Les plus récents d'abord : un logement tout juste publié apparaît en
+    // tête de la page 1 (avec la pagination, il ne doit pas tomber en page 12).
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const logement = logements.find((entree) => entree.id === params.get("logement"));
+  // Pagination bornée : un `?page=` invalide, négatif ou hors plage retombe
+  // sur une page existante (jamais une liste vide ni une erreur).
+  const pagesLogements = Math.max(
+    1,
+    Math.ceil(logements.length / LOGEMENTS_PAR_PAGE),
+  );
+  const pageDemandee = Number(params.get("page"));
+  const pageLogements =
+    Number.isInteger(pageDemandee) && pageDemandee >= 1
+      ? Math.min(pageDemandee, pagesLogements)
+      : 1;
+  const premierLogement = (pageLogements - 1) * LOGEMENTS_PAR_PAGE;
+  const logementsPage = logements.slice(
+    premierLogement,
+    premierLogement + LOGEMENTS_PAR_PAGE,
+  );
 
   const avisPublies = (
     await new DrizzleAvisRepository().listerParTenant(tenant.id)
@@ -130,7 +174,10 @@ export const load: PageServerLoad = async (event) => {
 
   if (logement && datesFournies) {
     // Validation en clair avant tout calcul : chaque refus dit quoi corriger.
-    if (!dateIsoValide(debut) || !dateIsoValide(fin)) {
+    if (capaciteDepassee(logement.capaciteMax, voyageurs)) {
+      erreurDevis = "CAPACITE_DEPASSEE";
+      champDevis = "voyageurs";
+    } else if (!dateIsoValide(debut) || !dateIsoValide(fin)) {
       erreurDevis = "DATES_INVALIDES";
       champDevis = "dates";
     } else if (!sejourValide(debut, fin)) {
@@ -147,23 +194,91 @@ export const load: PageServerLoad = async (event) => {
       champDevis = "fin";
     } else {
       try {
-        const tarifs = await new DrizzleTarifRepository().listerParMois(
-          tenant.id,
-          logement.id,
-          debut,
-          fin,
+        const tarification = new DrizzleTarificationRepository();
+        const [
+          tarifs,
+          saisons,
+          reglesLastMinute,
+          reglesGap,
+          remisesSejour,
+          plancherCentimes,
+        ] = await Promise.all([
+          new DrizzleTarifRepository().listerParMois(
+            tenant.id,
+            logement.id,
+            debut,
+            fin,
+          ),
+          tarification.listerSaisons(tenant.id, logement.id),
+          tarification.listerReglesLastMinute(tenant.id, logement.id),
+          tarification.listerReglesGap(tenant.id, logement.id),
+          tarification.listerRemisesSejour(tenant.id, logement.id),
+          tarification.lirePlancher(tenant.id, logement.id),
+        ]);
+        let occupations: { debut: string; fin: string }[] = [];
+        if (reglesGap.length > 0) {
+          const [reservations, blocages] = await Promise.all([
+            new DrizzleReservationRepository().listerParMois(
+              tenant.id,
+              ajouterJours(debut, -14),
+              ajouterJours(fin, 14),
+            ),
+            new DrizzleBlocageRepository().listerParMois(
+              tenant.id,
+              ajouterJours(debut, -14),
+              ajouterJours(fin, 14),
+            ),
+          ]);
+          occupations = [
+            ...reservations
+              .filter(
+                (reservation) =>
+                  reservation.logementId === logement.id &&
+                  reservation.statut !== "annulee",
+              )
+              .map((reservation) => ({
+                debut: reservation.debut,
+                fin: ajouterJours(
+                  reservation.fin,
+                  logement.bufferJours ?? 0,
+                ),
+              })),
+            ...blocages
+              .filter((blocage) => blocage.logementId === logement.id)
+              .map((blocage) => ({
+                debut: blocage.debut,
+                fin: ajouterJours(blocage.fin, logement.bufferJours ?? 0),
+              })),
+          ];
+        }
+        const avecRegles = appliquerReglesPrix(
+          tarifs.filter((tarif) => tarif.date < fin),
+          {
+            saisons,
+            reglesLastMinute,
+            reglesGap,
+            occupations,
+            plancherCentimes,
+            logementId: logement.id,
+            aujourdHui: jourParis(),
+          },
+        );
+        const tarifsEffectifs = appliquerRemiseSejourTarifs(
+          avecRegles,
+          nuitsEntre(debut, fin),
+          choisirRemiseSejour(remisesSejour, nuitsEntre(debut, fin)),
+          plancherCentimes > 0 ? plancherCentimes : 1,
         );
         devis = devisDirect(
           debut,
           fin,
-          tarifs
-            .filter((tarif) => tarif.date < fin)
-            .map((tarif) => ({
-              date: tarif.date,
-              prixCentimes: tarif.prixCentimes,
-              prixParPersonneCentimes: tarif.prixParPersonneCentimes ?? undefined,
-              personnesIncluses: tarif.personnesIncluses,
-            })),
+          tarifsEffectifs.map((tarif) => ({
+            date: tarif.date,
+            prixCentimes: tarif.prixCentimes,
+            prixParPersonneCentimes: tarif.prixParPersonneCentimes ?? undefined,
+            personnesIncluses: tarif.personnesIncluses,
+            detail: tarif.detail,
+          })),
           { voyageurs },
         );
       } catch (error) {
@@ -231,26 +346,34 @@ export const load: PageServerLoad = async (event) => {
   });
 
   return {
+    t,
     indisponible: false,
     slug,
     tenant: { nom: tenant.nom },
     ventesSuspendues: tenant.ventesSuspendues,
-    logements: logements.map((entree, index) => {
+    logements: logementsPage.map((entree, index) => {
       const avis = avisParLogement.get(entree.id) ?? [];
       return {
         id: entree.id,
         nom: entree.nom,
         adresse: entree.adresse ?? null,
-        photo: photoLogement(entree.code, index),
+        capaciteMax: entree.capaciteMax ?? null,
+        // Index global : la photo par défaut d'un logement ne change pas
+        // quand on passe d'une page à l'autre.
+        photo: photoLogement(entree.code, premierLogement + index),
         moyenne: moyenneAvis(avis.map((entreeAvis) => entreeAvis.note)),
         avis: avis.length,
       };
     }),
+    logementsTotal: logements.length,
+    pageLogements,
+    pagesLogements,
     logement: logement
       ? {
           id: logement.id,
           nom: logement.nom,
           adresse: logement.adresse ?? null,
+          capaciteMax: logement.capaciteMax ?? null,
           photo: photoLogement(logement.code),
         }
       : null,
@@ -275,9 +398,17 @@ export const load: PageServerLoad = async (event) => {
           total: formaterEuros(devis.totalCentimes),
           totalCentimes: devis.totalCentimes,
           prixNuitCentimes: Math.round(devis.totalCentimes / devis.nuits),
+          supplement: formaterEuros(devis.supplementPersonnesCentimes),
+          supplementCentimes: devis.supplementPersonnesCentimes,
           lignes: devis.lignes.map((ligne) => ({
             date: ligne.date,
             prix: formaterEuros(ligne.prixCentimes),
+            detail: ligne.detail ?? [],
+            supplement:
+              (ligne.supplementPersonnesCentimes ?? 0) > 0
+                ? formaterEuros(ligne.supplementPersonnesCentimes ?? 0)
+                : null,
+            incluses: ligne.personnesIncluses ?? null,
           })),
         }
       : null,
@@ -291,6 +422,7 @@ export const load: PageServerLoad = async (event) => {
           debut: reservationOk.debut,
           fin: reservationOk.fin,
           montant: formaterEuros(reservationOk.montantCentimes),
+          statut: reservationOk.statut,
           lienVoyageur: tokenOk
             ? `/voyageur?t=${encodeURIComponent(tokenOk)}`
             : null,
@@ -399,30 +531,52 @@ export const actions = {
         : "";
 
     try {
-      const resultat = await new DemanderReservationDirecte(
+      const logement = await new DrizzleLogementRepository().trouverParId(
+        tenant.id,
+        logementId,
+      );
+      const mode = logement?.modeReservation ?? "demande";
+      const demander = new DemanderReservationDirecte(
         new DrizzleTarifRepository(),
         new DrizzleReservationRepository(),
         new DrizzleBlocageRepository(),
         new DrizzleLogementRepository(),
         new DrizzleRestrictionSejourRepository(),
-      ).executer({
+        new DrizzleTarificationRepository(),
+      );
+      const demande = {
         tenantId: tenant.id,
         logementId,
         ref,
         clientNom: valeurs.nom,
         clientEmail: valeurs.email,
+        langue: estLangue(langue) ? langue : "fr",
         voyageurs: Number(texte(donnees, "voyageurs")),
         debut: texte(donnees, "debut"),
         fin: texte(donnees, "fin"),
         source,
-      });
-      const reservation = resultat.reservation;
+      };
+      const reservation =
+        mode === "instant"
+          ? (
+              await new ReserverDirect(
+                demander,
+                new DrizzleParametresFiscauxRepository(),
+                new DrizzlePromotionsRepository(),
+                new DrizzleEcheancesPaiementRepository(),
+              ).executer({
+                ...demande,
+                codePromo: texte(donnees, "code") || null,
+              })
+            ).reservation
+          : (await demander.executer(demande)).reservation;
 
       await withTenant(tenant.id, (tx) =>
         tx.insert(auditLogs).values({
           tenantId: tenant.id,
           qui: "voyageur",
-          action: "reservation.demande",
+          action:
+            mode === "instant" ? "reservation.creer" : "reservation.demande",
           cible: reservation.ref,
           ref,
           payload: {

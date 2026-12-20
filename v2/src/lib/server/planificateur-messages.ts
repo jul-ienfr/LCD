@@ -32,7 +32,10 @@ import { DrizzleAvisVoyageurRepository } from "@/infrastructure/db/repositories/
 import { DrizzleAccesSerrureRepository } from "@/infrastructure/db/repositories/guides-repository";
 import { creerSerrureNuki } from "@/infrastructure/adapters/serrures/nuki";
 import { creerTokenVoyageur } from "@/lib/voyageur-token";
+import { traductionsDashboard } from "@/lib/i18n-dashboard";
 import { eq } from "drizzle-orm";
+
+const VOYAGEUR_PAR_DEFAUT = traductionsDashboard("fr").colVoyageur;
 
 export interface ReservationPlanifiable {
   id: string;
@@ -217,7 +220,7 @@ export async function executerPlanificationMessages(
             })) as Automatisation[],
             reservationsDuTenant: lignesReservations.map((row) => ({
               ...row,
-              clientNom: row.clientNom ?? "Voyageur",
+              clientNom: row.clientNom ?? VOYAGEUR_PAR_DEFAUT,
             })) as ReservationPlanifiable[],
           };
         },

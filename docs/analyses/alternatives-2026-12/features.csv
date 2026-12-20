@@ -1,0 +1,168 @@
+cible,domaine,fonction,detail_observe,statut_preuve,date_source,lecture_lcd
+Driing,modele,commission reservation,0 % ; le prix paye par le voyageur revient a l hote,observe,2026-12-05,Modele different : LCD facture un abonnement conciergerie
+Driing,modele,adhesion hote,"49,98 EUR HT/an/logement, affiche sur la page anglaise",observe,2026-12-05,Adhesion hote sans commission sur les reservations
+Driing,modele,promotion,Black Friday -50 % sur l adhesion annuelle (code FRIDAY50),observe,2026-12-05,
+Driing,marketplace,recherche,Destination + dates + voyageurs,observe,2026-12-05,LCD a /reserver ; pas de marketplace
+Driing,marketplace,pages locales,Regions et departements pour le SEO,observe,2026-12-05,LCD a des pages SEO par logement
+Driing,marketplace,comparatif prix,Chaque annonce affiche la difference avec Airbnb et Booking,observe,2026-12-05,A reprendre : comparateur de prix sur le site LCD
+Driing,marketplace,verification annonces,Annonces controlees avant publication,observe,2026-12-05,
+Driing,marketplace,paiement,Aucun paiement sur la plateforme ; paiement direct a l hote,observe,2026-12-05,LCD encaisse via Stripe
+Driing,livret,livret accueil digital,Cree en moins de 24 h ; lien ou QR code ; recommandations,observe,2026-12-05,LCD a /guide/[token] ; manque le packaging
+Driing,livret,chiffres marketing,4 h/semaine gagnees ; +15 % reservations ; +20 % satisfaction,revendique,2026-12-05,
+Driing,conciergeries,annuaire,Profils par region ; mise en relation proprietaire-conciergerie,observe,2026-12-05,LCD peut s y inscrire ; reproduire un annuaire local
+Driing,technique,api,Aucune API observee,absent,2026-12-05,LCD a une API v1
+Driing,technique,app mobile,Web app / QR ; pas d app native trouvee,observe,2026-12-05,LCD a une PWA
+Tot-Ora,modele,formules,"Starter 10,90 ; Comfort 15,90 ; Premium 48,50 EUR/mois",observe,2026-12-05,LCD vend une conciergerie ; pas un abonnement 1-5 logements
+Tot-Ora,modele,commission directe,"2 % / 1 % / 0,5 % selon formule ; 0 % sur OTA",observe,2026-12-05,LCD ne prend pas de commission sur le direct
+Tot-Ora,modele,stripe connect,Fonds verses sur le compte Stripe de l hote,observe,2026-12-05,LCD utilise Stripe Checkout
+Tot-Ora,modele,caution,Preautorisation puis liberation ou encaissement partiel,observe,2026-12-05,A reprendre dans le tunnel LCD
+Tot-Ora,calendrier,vues jour/semaine/mois/planning,4 vues + filtre par logement,observe,2026-12-05,LCD a planning + canaux
+Tot-Ora,calendrier,couleurs par canal,Driing direct / Airbnb / Booking / Vrbo / manuelle / bloque,observe,2026-12-05,LCD a des canaux ; rendu a comparer
+Tot-Ora,calendrier,glisser-deposer,Deplacer une reservation sur le calendrier,observe,2026-12-05,
+Tot-Ora,calendrier,chevauchements,Signales jamais ecrases,observe,2026-12-05,LCD a des contraintes ; verifier le message
+Tot-Ora,reservations,statuts,En attente / confirmee / en cours / terminee / annulee / refusee,observe,2026-12-05,LCD a des statuts proches
+Tot-Ora,reservations,provenance,Direct / Airbnb / Booking / Vrbo / manuelle,observe,2026-12-05,LCD a 11 canaux
+Tot-Ora,logements,import airbnb,Lien d annonce repris en quelques secondes (description equipements reglement photos),observe,2026-12-05,A reprendre : import d annonce existante
+Tot-Ora,messages,modeles auto,Confirmation ; arrivee J-2 10h ; depart J-1 18h ; merci J+1 11h,observe,2026-12-05,LCD a J-7/J-1/arrivee/depart/J+1 en brouillon
+Tot-Ora,messages,emails a votre image,Logo couleur signature apercu,observe,2026-12-05,LCD a des emails thematises
+Tot-Ora,menage,tache auto par depart,Creee a chaque depart y compris OTA,observe,2026-12-05,A reprendre : declenchement automatique
+Tot-Ora,menage,contrainte arrivee jour meme,A terminer avant 16h00,observe,2026-12-05,LCD a un buffer menage
+Tot-Ora,menage,prestataire sans compte,Assignation possible sans creer de compte,observe,2026-12-05,LCD a des prestataires avec compte
+Tot-Ora,menage,checklist,0/8 par tache,observe,2026-12-05,LCD a des checklists photo
+Tot-Ora,site,sous-domaine,.site.tot-ora.fr,observe,2026-12-05,LCD a un site integre
+Tot-Ora,site,apparences,Classique / Bord de mer / Campagne / Montagne,observe,2026-12-05,LCD a 6 themes
+Tot-Ora,site,pages,Accueil / logements / contact / conditions / mentions,observe,2026-12-05,LCD a des pages publiques
+Tot-Ora,site,seo,Titre et description par site,observe,2026-12-05,LCD a SEO + sitemap + JSON-LD
+Tot-Ora,site,widgets,A coller sur un site existant ; sans mention en Premium,observe,2026-12-05,LCD a un widget iframe
+Tot-Ora,codes promo,regles,Remise % ; logements ; nuits min ; utilisations,observe,2026-12-05,LCD a /hote/promotions
+Tot-Ora,finances,indicateurs,Recettes occupation prix moyen prix/nuit dispo depenses resultat,observe,2026-12-05,LCD a /hote/rapports
+Tot-Ora,finances,taxe de sejour,Collectee et a reverser,observe,2026-12-05,LCD gere la taxe de sejour
+Tot-Ora,finances,exports,PDF synthese ; CSV sejours paiements depenses,observe,2026-12-05,LCD a des exports comptables
+Tot-Ora,documents,contrat signe en ligne,Modele + signature par code recu par email + preuve,observe,2026-12-05,LCD a des contrats ; signature a comparer
+Tot-Ora,documents,etat des lieux,Type de document prevu,observe,2026-12-05,LCD a des EDL
+Tot-Ora,reglementation,fiches datees,Sources officielles + date de relecture + themes,observe,2026-12-05,A reprendre en format fiche lisible
+Tot-Ora,reglementation,assistant ia,Reponses fondees sur les fiches validees et les donnees,observe,2026-12-05,LCD a un assistant ; le differencier par les sources
+Tot-Ora,equipe,roles,Proprietaire / gestionnaire / comptable / menage,observe,2026-12-05,LCD a plus de roles et RLS
+Tot-Ora,securite,2fa,Disponible,observe,2026-12-05,LCD a la 2FA
+Tot-Ora,securite,journal activite,Historique non modifiable,observe,2026-12-05,LCD a un audit
+Tot-Ora,technique,api,Non observee,absent,2026-12-05,LCD a une API v1
+Tot-Ora,technique,app mobile,Pas d app,absent,2026-12-05,LCD a une PWA
+GreenGo,modele,commission,14 % TTC par reservation,observe,2026-12-05,Canal : cout au succes
+GreenGo,modele,abonnement,Aucun ; depot gratuit,observe,2026-12-05,
+GreenGo,modele,versement,Le jour de l arrivee ; 2 jours ouvres via Stripe,observe,2026-12-05,LCD doit afficher ses delais de reversement
+GreenGo,modele,taxe de sejour,Reversee aux collectivites,observe,2026-12-05,
+GreenGo,selection,critere humain,Pas d algorithme ; durabilite personnalite singularite,observe,2026-12-05,Positionnement a reprendre
+GreenGo,selection,delai,2 jours ouvres,observe,2026-12-05,
+GreenGo,selection,types,Insolites chambres d hotes campings gites hotels chambres chez l habitant,observe,2026-12-05,
+GreenGo,annonce,onglet durabilite,Initiatives ecologiques detaillees sur l annonce,observe,2026-12-05,Idee de differenciation
+GreenGo,tarifs,reductions,Duree + jours de semaine ; cumulables ; regles par periode,observe,2026-12-05,ATTENTION cumul signale dans l aide
+GreenGo,calendrier,ical,Import/export avec Airbnb Booking et autres,observe,2026-12-05,LCD a iCal
+GreenGo,calendrier,channel managers,D-edge Roomcloud Reservit Synxis et autres,observe,2026-12-05,LCD a 5 fournisseurs certifies
+GreenGo,paiement,acompte,Possible,observe,2026-12-05,
+GreenGo,paiement,plusieurs fois,Possible,observe,2026-12-05,LCD a un echeancier
+GreenGo,paiement,facture,Disponible pour le voyageur,observe,2026-12-05,LCD a des factures
+GreenGo,formation,operation transition,10 modules gratuits (eau energie biodiversite alimentation transport eco-habitat),observe,2026-12-05,Modele de contenu offert
+GreenGo,experience,carte cadeau,Montant libre valable sur tous les logements,observe,2026-12-05,Produit a marge possible
+GreenGo,experience,app mobile,"iOS/Android 4,87/5 582 notes",observe,2026-12-05,LCD a une PWA
+GreenGo,experience,comparateur de transports,Outil public,observe,2026-12-05,
+GreenGo,distribution,marketplace,34 000 logements revendiques,revendique,2026-12-05,Canal de distribution
+Localoge,modele,commission hote,3 %,observe,2026-12-05,Le moins cher du panel
+Localoge,modele,frais voyageur,3 %,observe,2026-12-05,
+Localoge,modele,publication,Gratuite sans abonnement,observe,2026-12-05,
+Localoge,modele,paiement,Stripe ; loyer preleve a la confirmation,observe,2026-12-05,LCD utilise Stripe Checkout
+Localoge,modele,versement,Apras l arrivee du voyageur,observe,2026-12-05,
+Localoge,modele,depot de garantie,Regle directement entre voyageur et hote ; Localoge ne le detient pas,observe,2026-12-05,"LCD a une caution suivie, pas debitee"
+Localoge,modele,taxe de sejour,Automatique par commune et reversee,observe,2026-12-05,
+Localoge,calendrier,ical entrant,Airbnb Booking SuperHote Lodgify Elloha Abritel Vrbo Gites de France,observe,2026-12-05,LCD a iCal
+Localoge,calendrier,relecture avant confirmation,Si derniere lecture > 1 min,observe,2026-12-05,A reprendre : controle a la derniere seconde
+Localoge,calendrier,verrou anti double resa,Une meme nuit ne peut pas exister deux fois ; refus en base,observe,2026-12-05,A reprendre et prouver
+Localoge,calendrier,limite tarifs,Les prix et min-stay ne passent pas par iCal (standard),observe,2026-12-05,LCD pousse les prix par fournisseur
+Localoge,annonce,badge verifie,Annonce verifiee si l hote a apporte la preuve,observe,2026-12-05,
+Localoge,annonce,visite video,Certains logements,observe,2026-12-05,
+Localoge,experience,filtres,Piscine vue mer bord de mer animaux parking borne climatisation PMR,observe,2026-12-05,
+Localoge,experience,app mobile,"iOS/Android 4,64/5 22 notes",observe,2026-12-05,LCD a une PWA
+Localoge,experience,langues,FR EN DE ES IT + NL PT ZH en cours,observe,2026-12-05,LCD a 6 langues
+Localoge,pro,referencement commerces,Restaurants commerces activites sur les fiches ; sans commission,observe,2026-12-05,Contenu local a reprendre
+Localoge,pro,annuaire conciergeries,Partenaires avec profils et services,observe,2026-12-05,LCD peut s y inscrire
+Localoge,hote,co-hotes,Plusieurs logements et gestionnaires,observe,2026-12-05,LCD a des roles
+Localoge,hote,communaute,Partage de conseils entre hotes,observe,2026-12-05,
+Locadirect,identification,service,Aucun service de location saisonniere identifiable,absent,2026-12-05,Retirer de la liste
+Locadirect,identification,domaine fr,Loueur d echafaudages du BTP,observe,2026-12-05,Hors sujet
+Lodgify,modele,prix,Dias 12 EUR/mois ; plans Basic Starter Professional Ultimate,observe,2026-12-05,Benchmark
+Lodgify,modele,commission,0 % sur les reservations ; 1 % sur les paiements en ligne,observe,2026-12-05,
+Lodgify,modele,essai,7 jours sans carte,observe,2026-12-05,
+Lodgify,distribution,channel manager,API officielle Airbnb Booking Vrbo Expedia + GVR,observe,2026-12-05,Ecart LCD
+Lodgify,distribution,ical,Pour le reste,observe,2026-12-05,LCD a iCal
+Lodgify,site,builder no-code,Templates pages illimitees blog domaine,observe,2026-12-05,Ecart LCD
+Lodgify,site,langues,32,observe,2026-12-05,LCD en a 6 ; ne pas copier
+Lodgify,site,widget,Externe,observe,2026-12-05,LCD a un widget iframe
+Lodgify,site,avis,Systeme d avis voyageurs,observe,2026-12-05,
+Lodgify,messagerie,inbox,Airbnb Booking Vrbo + email + WhatsApp,observe,2026-12-05,Ecart LCD
+Lodgify,messagerie,ia,Assistant IA + AI Co-Host,observe,2026-12-05,
+Lodgify,messagerie,sms,Support SMS,observe,2026-12-05,LCD a SMS Brevo
+Lodgify,paiement,passerelle,Stripe PayPal Payyo ; acompte solde caution 3DS2,observe,2026-12-05,
+Lodgify,paiement,preautorisation,Depot de garantie,observe,2026-12-05,A reprendre
+Lodgify,pricing,dynamic pricing,Beyond inclus Pro/Ultimate ; jusqu a 18 mois ; explication,observe,2026-12-05,Ecart LCD
+Lodgify,ops,taches,Gestion des taches et du menage,observe,2026-12-05,LCD plus profond
+Lodgify,ops,turno,Turno offert en Ultimate,observe,2026-12-05,
+Lodgify,ops,enregistrement,Enregistrement des invites,observe,2026-12-05,LCD a la fiche de police
+Lodgify,ops,serrures,Lodgify Smart Locks,observe,2026-12-05,LCD a Nuki + portes
+Lodgify,ops,guide,Appli mobile avec guide numerique,observe,2026-12-05,LCD a /guide
+Lodgify,plateforme,api,API v1/v2 + webhooks + MCP beta,observe,2026-12-05,LCD a API v1
+Lodgify,plateforme,integrations,25+,observe,2026-12-05,
+Lodgify,experience,app mobile,2 apps natives (hote + voyageur),observe,2026-12-05,Ecart LCD
+Boostly,modele,prix,Non affiche ; sur devis,observe,2026-12-05,Manque de transparence
+Boostly,modele,garantie,65 % de direct en 12 mois ou remboursement + 1000 USD,observe,2026-12-05,Lecon de positionnement
+Boostly,service,site wordpress,Templates + structure ; l hote possede le site ; Boostly heberge,observe,2026-12-05,
+Boostly,service,integrations,27+ PMS,observe,2026-12-05,
+Boostly,service,crm,Leads emails social,observe,2026-12-05,LCD a un CRM commercial
+Boostly,service,agents ia,21 agents contenu social email communication,observe,2026-12-05,
+Boostly,service,voice ai,Repond aux appels 24/7,observe,2026-12-05,
+Boostly,service,site secondaires,Pages propriete guides locaux bons cadeaux,observe,2026-12-05,
+Boostly,formation,academie,48 modules 80+ h accreditée CPD,observe,2026-12-05,Modele de formation
+Boostly,formation,coaching,Groupes hebdomadaires + 1:1 payant,observe,2026-12-05,
+Boostly,formation,communaute,2000+ hotes,observe,2026-12-05,
+Boostly,marketing,calculateur ota,Outil public de calcul des commissions,observe,2026-12-05,A reprendre en francais
+Boostly,marketing,preuves,786 avis / 1 Md USD de reservations,revendique,2026-12-05,
+Amenitiz,modele,prix,Sur devis ; Core et Advanced ; par chambre,observe,2026-12-05,Manque de transparence
+Amenitiz,modele,commission directe,0 %,observe,2026-12-05,
+Amenitiz,modele,amenitizpay,"1,5 % + 0,25 EUR EEE ; 2,5 % + 0,25 EUR hors EEE",observe,2026-12-05,Modele de PSP integre a reprendre
+Amenitiz,modele,priceadvisor,6 EUR/chambre/mois,observe,2026-12-05,
+Amenitiz,modele,onboarding,30 jours ; premier mois offert si depasse,observe,2026-12-05,
+Amenitiz,pms,reservations,Calendrier unifie check-in/out attribution chambres,observe,2026-12-05,
+Amenitiz,pms,facturation,Factures au check-out acomptes soldes liens de paiement,observe,2026-12-05,
+Amenitiz,pms,housekeeping,Base en Core ; avance en Advanced,observe,2026-12-05,LCD plus profond
+Amenitiz,pms,devis,En Advanced,observe,2026-12-05,
+Amenitiz,pms,equipe,Reception housekeeping direction sur les memes donnees,observe,2026-12-05,
+Amenitiz,channel,otas,150+,observe,2026-12-05,
+Amenitiz,channel,sync,XML bidirectionnelle temps reel,observe,2026-12-05,
+Amenitiz,channel,certification,Booking.com Premier Plus,observe,2026-12-05,
+Amenitiz,channel,google hotel ads,Sans commission,observe,2026-12-05,
+Amenitiz,channel,prix par canal,Fixes ou derives (+/- %),observe,2026-12-05,A reprendre
+Amenitiz,channel,ical,Alternative pour petits canaux,observe,2026-12-05,LCD a iCal
+Amenitiz,resa,moteur,Sur le site sans redirection sans commission,observe,2026-12-05,
+Amenitiz,resa,extras,Surclassements petit-dejeuner depart tardif codes promo,observe,2026-12-05,LCD a des extras
+Amenitiz,resa,langues,Multilingue et multidevise,observe,2026-12-05,LCD a 6 langues
+Amenitiz,paiement,methodes,Cartes Apple Pay Google Pay PayPal virement SEPA,observe,2026-12-05,
+Amenitiz,paiement,terminal,Sans contact a l arrivee,observe,2026-12-05,
+Amenitiz,paiement,securite,3D Secure PCI-DSS NF525,observe,2026-12-05,
+Amenitiz,pricing,reco,Quotidiennes par chambre jusqu a 180 jours,observe,2026-12-05,Ecart LCD
+Amenitiz,pricing,facteurs,Occupation delais historique concurrents evenements,observe,2026-12-05,LCD a des facteurs proches
+Amenitiz,pricing,prix plancher,Configurable ; rien ne change sans validation,observe,2026-12-05,LCD a des bornes
+Amenitiz,messagerie,canaux,WhatsApp Booking Airbnb Expedia email,observe,2026-12-05,Ecart LCD
+Amenitiz,messagerie,fils,Un fil par client lie a la reservation,observe,2026-12-05,
+Amenitiz,messagerie,ia,Ami ; 3 modes manuel brouillon auto reponse auto,observe,2026-12-05,LCD a un assistant ; verifier les modes
+Amenitiz,messagerie,statut envoi,En cours envoye echec + reessayer,observe,2026-12-05,
+Amenitiz,site,builder,Modeles SEO multilingue traduction agence,observe,2026-12-05,
+Amenitiz,site,domaine,L hotelier peut enregistrer ou confier,observe,2026-12-05,
+Amenitiz,marketing,campagnes,Google Bing meta social retargeting,observe,2026-12-05,
+Amenitiz,marketing,paiement au resultat,Paye uniquement sur reservations confirmees,observe,2026-12-05,
+Amenitiz,pos,caisse,Salle cuisine note de chambre,observe,2026-12-05,Hors perimetre LCD
+Amenitiz,conformite,rgpd,Oui,observe,2026-12-05,
+Amenitiz,conformite,pci,AmenitizPay + Stripe + VGS,observe,2026-12-05,
+Amenitiz,conformite,facturation electronique,Invopop PA ; emission et reception,observe,2026-12-05,LCD a Factur-X
+Amenitiz,conformite,nf525,INFOCERT,observe,2026-12-05,
+Amenitiz,conformite,taxe de sejour,Bareme commune collecte rapport declaration,observe,2026-12-05,
+Amenitiz,api,open api,En Advanced,observe,2026-12-05,LCD a API v1
+Amenitiz,api,integrations,POS comptables (beta) PriceLabs Smartpricing Chekin serrures,observe,2026-12-05,
+Amenitiz,experience,app mobile,"iOS/Android 4,52/5 946 notes",observe,2026-12-05,LCD a une PWA

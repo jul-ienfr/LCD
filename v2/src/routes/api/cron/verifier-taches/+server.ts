@@ -25,16 +25,20 @@ import {
 import { purgerJournalExecutions } from "@/lib/server/journal-execution";
 import { purgerRetentions } from "@/lib/server/retention";
 import type { RequestHandler } from "@sveltejs/kit";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
-const handler: RequestHandler = async ({ request }) => {
+const handler: RequestHandler = async ({ request, url, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   if (!env.CRON_SECRET) {
     return json(
-      { ok: false, erreur: "CRON_SECRET non configuré." },
+      { ok: false, erreur: tApi.cronSecretNonConfigure },
       { status: 503 },
     );
   }
   if (!cronSecretValide(request.headers.get("authorization"), env.CRON_SECRET)) {
-    return json({ ok: false, erreur: "Non autorisé." }, { status: 401 });
+    return json({ ok: false, erreur: tApi.nonAutorise }, { status: 401 });
   }
 
   try {
@@ -60,7 +64,7 @@ const handler: RequestHandler = async ({ request }) => {
   } catch (error) {
     logErreur("cronVerifierTaches", error);
     return json(
-      { ok: false, erreur: "Erreur pendant le contrôle des tâches." },
+      { ok: false, erreur: tApi.erreurControleTaches },
       { status: 500 },
     );
   }

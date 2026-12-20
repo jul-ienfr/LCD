@@ -39,6 +39,8 @@ function retour(suffixe: string): never {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsExtras(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
 
@@ -104,7 +106,7 @@ export const load: PageServerLoad = async (event) => {
   const pagesCommandes = nombreDePages(totalCommandes, bornee.taille);
   const lien = (numero: number) => `/hote/extras?page=${numero}`;
 
-  return {
+  return { t,
     logements: logements.map((logement) => ({
       id: logement.id,
       nom: logement.nom,

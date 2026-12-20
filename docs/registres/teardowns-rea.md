@@ -294,6 +294,22 @@
   `docs/analyses/LODGIFY-VS-LCD-2026-11.md`.
 - Statut : FAIT (benchmark public terminé le 2026-11-06).
 
+## Fiches proposées — benchmark public 2026-12-05 (pas des teardowns)
+
+| ID | Cible | Type | Statut | Analyse |
+|---|---|---|---|---|
+| R-10 | Driing | Marketplace directe + livret + annuaire | Benchmark public | `docs/analyses/alternatives-2026-12/01-driing.md` |
+| R-11 | Tot-Ora | PMS-lite 1–5 logements | Benchmark public + démo | `docs/analyses/alternatives-2026-12/02-tot-ora.md` |
+| R-12 | GreenGo | OTA éco-responsable | Canal, pas teardown | `docs/analyses/alternatives-2026-12/03-greengo.md` |
+| R-13 | Localoge | Marketplace 3 % + 3 % | Canal, pas teardown | `docs/analyses/alternatives-2026-12/04-localoge.md` |
+| R-14 | Boostly | Agence site + marketing | Inspiration, pas teardown | `docs/analyses/alternatives-2026-12/07-boostly.md` |
+| R-15 | Amenitiz | PMS hôtelier | Benchmark public ciblé | `docs/analyses/alternatives-2026-12/08-amenitiz.md` |
+
+Aucun de ces benchmarks n'a ouvert de compte ni exécuté de lab : ce sont des
+observations publiques, avec limites écrites dans chaque fiche. Lodgify reste
+R-09 (`docs/analyses/LODGIFY-VS-LCD-2026-11.md`). Locadirect n'a pas de fiche :
+service non identifiable (`docs/analyses/alternatives-2026-12/05-locadirect.md`).
+
 ## Journal des cibles
 
 | Date | Cible | Version | Compte lab | Fiche | Décision |

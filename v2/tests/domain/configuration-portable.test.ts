@@ -391,14 +391,34 @@ describe("validation : zones et logements (FR-059)", () => {
           bufferJours: 0,
           cutoffJours: 0,
           strategiePrix: "equilibre",
-          guideLangueDefaut: "pt",
+          guideLangueDefaut: "xx",
           zone: null,
         },
       ],
     });
     expect(inconnue.ok).toBe(true);
     expect(inconnue.valeur?.logements[0]?.guideLangueDefaut).toBe("fr");
-    expect(inconnue.avertissements.join(" ")).toMatch(/pt/);
+    expect(inconnue.avertissements.join(" ")).toMatch(/xx/);
+  });
+
+  it("accepte les nouvelles langues du registre, zh-CN comprise", () => {
+    const resultat = validerConfiguration({
+      ...base,
+      logements: [
+        {
+          code: "A",
+          nom: "A",
+          bufferJours: 0,
+          cutoffJours: 0,
+          strategiePrix: "equilibre",
+          guideLangueDefaut: "zh-CN",
+          zone: null,
+        },
+      ],
+    });
+    expect(resultat.ok).toBe(true);
+    expect(resultat.valeur?.logements[0]?.guideLangueDefaut).toBe("zh-CN");
+    expect(resultat.avertissements).toEqual([]);
   });
 
   it("ignore une entrée de logement qui n'est pas un objet", () => {

@@ -137,12 +137,35 @@ test.describe("inbox unifiée des fils voyageurs", () => {
     await expect(page.getByText("Message envoyé.")).toBeVisible();
     expect(await statutDernierSortant(contexte.filId)).toBe("envoye");
 
-    const mailpit = await page.request.get(
-      "http://127.0.0.1:8025/api/v1/messages?limit=100",
-    );
-    const corps = (await mailpit.json()) as {
-      messages?: { To?: { Address?: string }[] }[];
-    };
+    // Même contournement proxy que messages.spec.ts : fetch Node, avec
+    // attente de la livraison SMTP dans Mailpit.
+    let corps: { messages?: { To?: { Address?: string }[] }[] } | null = null;
+    for (let essai = 0; essai < 20; essai += 1) {
+      try {
+        const reponse = await fetch(
+          "http://127.0.0.1:8025/api/v1/messages?limit=100",
+        );
+        if (reponse.ok) {
+          corps = (await reponse.json()) as {
+            messages?: { To?: { Address?: string }[] }[];
+          };
+        }
+      } catch {
+        corps = null;
+      }
+      if (
+        corps?.messages?.some((m) =>
+          m.To?.some((to) => to.Address === VOYAGEUR_EMAIL),
+        )
+      ) {
+        break;
+      }
+      await page.waitForTimeout(500);
+    }
+    if (!corps) {
+      test.skip(true, "Mailpit indisponible.");
+      return;
+    }
     expect(
       corps.messages?.some((m) =>
         m.To?.some((to) => to.Address === VOYAGEUR_EMAIL),

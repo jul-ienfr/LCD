@@ -1,32 +1,34 @@
 <script lang="ts">
+  import { formaterDate } from "@/lib/i18n/formater";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import NavSuperAdmin from "@/lib/components/nav-super-admin.svelte";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
+  const langue = $derived(data.langue);
+  const t = $derived(data.t);
 
-  const statuts = $derived(traductionsStatuts(data.langue));
+  const statuts = $derived(data.statuts);
 
-  const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short" });
+  const date = {
+    format: (d: Date) => formaterDate(d, langue, "short"),
+  };
 </script>
 
 <svelte:head>
-  <title>Espaces — Supervision</title>
+  <title>{t.titreMeta}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-4xl space-y-8 px-6 py-10">
   <header class="space-y-4">
-    <NavSuperAdmin actif="espaces" />
+    <NavSuperAdmin actif="espaces" libelles={data.tNav} />
     <div class="ui-entete space-y-2">
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-        Plateforme
+        {t.surtitre}
       </p>
-      <h1 class="text-3xl font-semibold tracking-tight">Créer un espace</h1>
+      <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
       <p class="text-encre-douce">
-        Un espace complet en une étape : le tenant, son compte administrateur
-        et le premier logement — sans SSH. Si une étape échoue, l’espace est
-        supprimé automatiquement : jamais d’espace à moitié créé. La création
-        est tracée dans le journal d’audit du nouvel espace.
+        {t.intro}
       </p>
     </div>
   </header>
@@ -36,22 +38,25 @@
   {:else if form?.ok && form.espace}
     <section class="ui-alerte ui-alerte--succes space-y-1" role="status">
       <p class="font-medium">
-        Espace « {form.espace.nom} » créé ({form.espace.slug}).
+        {tf(t.espaceCree, {
+          nom: form.espace.nom,
+          slug: form.espace.slug,
+        })}
       </p>
       <p class="text-sm">
-        Compte administrateur : {form.espace.adminEmail} · premier logement :
-        {form.espace.logementCode}. Communiquez le mot de passe provisoire à
-        l’administrateur ; il devra l’activer avec la double authentification à
-        sa première connexion.
+        {tf(t.compteAdmin, {
+          email: form.espace.adminEmail,
+          code: form.espace.logementCode,
+        })}
       </p>
     </section>
   {/if}
 
   <section class="ui-carte space-y-4" aria-labelledby="creer-titre">
-    <h2 id="creer-titre" class="text-lg font-semibold">Nouvel espace</h2>
+    <h2 id="creer-titre" class="text-lg font-semibold">{t.nouvelEspace}</h2>
     <form method="POST" action="?/creer" class="grid gap-4 sm:grid-cols-2">
       <label class="ui-champ-groupe">
-        <span class="ui-label">Identifiant (slug)</span>
+        <span class="ui-label">{t.slug}</span>
         <input
           class="ui-champ"
           name="slug"
@@ -62,11 +67,11 @@
           placeholder="parc-nord"
         />
         <span class="text-xs text-encre-faine">
-          Minuscules, chiffres et tirets. Il sert dans les URLs et les exports.
+          {t.slugAide}
         </span>
       </label>
       <label class="ui-champ-groupe">
-        <span class="ui-label">Nom de l’espace</span>
+        <span class="ui-label">{t.nom}</span>
         <input
           class="ui-champ"
           name="nom"
@@ -78,7 +83,7 @@
         />
       </label>
       <label class="ui-champ-groupe">
-        <span class="ui-label">Nom de l’administrateur</span>
+        <span class="ui-label">{t.adminNom}</span>
         <input
           class="ui-champ"
           name="adminNom"
@@ -90,7 +95,7 @@
         />
       </label>
       <label class="ui-champ-groupe">
-        <span class="ui-label">Email de l’administrateur</span>
+        <span class="ui-label">{t.adminEmail}</span>
         <input
           class="ui-champ"
           type="email"
@@ -101,7 +106,7 @@
         />
       </label>
       <label class="ui-champ-groupe">
-        <span class="ui-label">Mot de passe provisoire</span>
+        <span class="ui-label">{t.adminPassword}</span>
         <input
           class="ui-champ"
           type="password"
@@ -112,13 +117,12 @@
           autocomplete="new-password"
         />
         <span class="text-xs text-encre-faine">
-          12 caractères minimum. Il n’est jamais réaffiché : en cas d’erreur,
-          ressaisissez-le.
+          {t.adminPasswordAide}
         </span>
       </label>
       <div class="hidden sm:block"></div>
       <label class="ui-champ-groupe">
-        <span class="ui-label">Code du premier logement</span>
+        <span class="ui-label">{t.logementCode}</span>
         <input
           class="ui-champ"
           name="logementCode"
@@ -129,11 +133,11 @@
           placeholder="log-1"
         />
         <span class="text-xs text-encre-faine">
-          Minuscules, chiffres et tirets (2 à 32 caractères).
+          {t.logementCodeAide}
         </span>
       </label>
       <label class="ui-champ-groupe">
-        <span class="ui-label">Nom du premier logement</span>
+        <span class="ui-label">{t.logementNom}</span>
         <input
           class="ui-champ"
           name="logementNom"
@@ -145,7 +149,7 @@
         />
       </label>
       <label class="ui-champ-groupe sm:col-span-2">
-        <span class="ui-label">Adresse du logement (optionnelle)</span>
+        <span class="ui-label">{t.logementAdresse}</span>
         <input
           class="ui-champ"
           name="logementAdresse"
@@ -155,7 +159,7 @@
       </label>
       <div class="sm:col-span-2">
         <button class="ui-bouton ui-bouton--primaire" type="submit">
-          Créer l’espace
+          {t.creer}
         </button>
       </div>
     </form>
@@ -163,12 +167,12 @@
 
   <section class="space-y-3" aria-labelledby="existants-titre">
     <h2 id="existants-titre" class="text-lg font-semibold">
-      Espaces existants
-      <span class="ui-badge ml-2">{data.espaces.length}</span>
+      {t.existants}
+      <span class="ui-badge ms-2">{data.espaces.length}</span>
     </h2>
     {#if data.espaces.length === 0}
       <p class="ui-carte text-sm text-encre-douce">
-        Aucun espace pour le moment.
+        {t.aucun}
       </p>
     {:else}
       <ul class="space-y-2">
@@ -177,7 +181,10 @@
             <div>
               <p class="font-medium">{espace.nom}</p>
               <p class="text-xs text-encre-faine">
-                {espace.slug} · créé le {date.format(new Date(espace.createdAt))}
+                {tf(t.creeLe, {
+                  slug: espace.slug,
+                  date: date.format(new Date(espace.createdAt)),
+                })}
               </p>
             </div>
             <span

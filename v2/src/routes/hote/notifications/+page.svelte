@@ -1,41 +1,41 @@
 <script lang="ts">
   import type { PageData } from "./$types";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
 
   let { data }: { data: PageData } = $props();
 
   const t = $derived(data.t);
 
-  const libelles: Record<string, string> = {
-    message: "Messages voyageurs",
-    brouillon: "Brouillons à valider",
-    reservation: "Réservations à confirmer",
-    paiement: "Paiements en retard",
-  };
+  const libelles = $derived<Record<string, string>>({
+    message: t.notifTypeMessage,
+    brouillon: t.notifTypeBrouillon,
+    reservation: t.notifTypeReservation,
+    paiement: t.notifTypePaiement,
+  });
 </script>
 
 <svelte:head>
-  <title>Centre de notifications — LCD</title>
+  <title>{t.notifTitrePage}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-4xl space-y-8 px-6 py-12">
   <header class="space-y-2">
-    <h1 class="text-3xl font-semibold tracking-tight">Centre de notifications</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{t.notifTitre}</h1>
     <p class="text-encre-douce">
-      {data.total} élément(s) à traiter : messages non lus, brouillons à valider,
-      réservations à confirmer et paiements en retard.
+      {tf(t.notifResume, { n: data.total }, data.langue)}
     </p>
     <a class="ui-lien-action text-sm" href="/hote/installation">
-      Installer l'application et activer les notifications →
+      {t.notifInstaller}
     </a>
   </header>
 
-  <div class="flex flex-wrap gap-2 text-sm" role="group" aria-label="Filtrer les notifications">
+  <div class="flex flex-wrap gap-2 text-sm" role="group" aria-label={t.notifFiltrer}>
     <a
       class="ui-etiquette-ui"
       class:ui-etiquette-ui--accent={!data.typeFiltre}
       href="/hote/notifications"
       aria-current={!data.typeFiltre ? "page" : undefined}
-    >Tous : {data.totalGlobal}</a>
+    >{t.notifTous} : {data.totalGlobal}</a>
     {#each Object.entries(data.parType) as [type, nombre] (type)}
       <a
         class="ui-etiquette-ui"
@@ -48,7 +48,7 @@
 
   {#if data.notifications.length === 0}
     <p class="ui-carte border-dashed text-encre-douce">
-      Rien à traiter pour le moment.
+      {t.notifRien}
     </p>
   {:else}
     <ul class="space-y-3">
@@ -61,7 +61,7 @@
           <div class="flex flex-col items-end gap-1 text-sm">
             <span class="ui-etiquette-ui">{libelles[notification.type] ?? notification.type}</span>
             {#if notification.date}<span class="text-encre-faine">{notification.date.slice(0, 16).replace("T", " ")}</span>{/if}
-            <a class="ui-lien-action" href={notification.href}>Traiter</a>
+            <a class="ui-lien-action" href={notification.href}>{t.notifTraiter}</a>
           </div>
         </li>
       {/each}
@@ -69,15 +69,15 @@
   {/if}
 
   {#if data.pages > 1}
-    <nav aria-label="Pagination du centre de notifications" class="flex flex-wrap items-center gap-3 text-sm">
+    <nav aria-label={t.notifPagination} class="flex flex-wrap items-center gap-3 text-sm">
       {#if data.lienPrecedent}
-        <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.lienPrecedent} rel="prev">← Précédent</a>
+        <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.lienPrecedent} rel="prev">{t.notifPrecedent}</a>
       {/if}
       <span class="text-encre-faine">
-        Page {data.pageCourante} sur {data.pages} · {data.total} élément(s)
+        {tf(t.notifPage, { page: data.pageCourante, pages: data.pages, n: data.total }, data.langue)}
       </span>
       {#if data.lienSuivant}
-        <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.lienSuivant} rel="next">Suivant →</a>
+        <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.lienSuivant} rel="next">{t.notifSuivant}</a>
       {/if}
     </nav>
   {/if}

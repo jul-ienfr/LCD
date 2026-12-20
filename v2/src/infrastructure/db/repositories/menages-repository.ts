@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import type {
   CreerMenageData,
   EvaluerMenageData,
@@ -25,6 +25,8 @@ function versDomaine(
     score: row.score,
     coutCentimes: row.coutCentimes,
     dureeMinutes: row.dureeMinutes,
+    faitLe: row.faitLe,
+    probleme: row.probleme,
     taches,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -90,6 +92,91 @@ export class DrizzleMenagesRepository implements MenagesRepository {
     return menage ? this.hydrater(tenantId, menage) : null;
   }
 
+  async listerParPeriode(
+    tenantId: string,
+    debut: string,
+    fin: string,
+    logementIds?: readonly string[],
+  ): Promise<Menage[]> {
+    if (logementIds && logementIds.length === 0) return [];
+    const rows = await withTenant(tenantId, (tx) =>
+      tx
+        .select()
+        .from(menages)
+        .where(
+          and(
+            eq(menages.tenantId, tenantId),
+            gte(menages.date, debut),
+            lte(menages.date, fin),
+            logementIds && logementIds.length > 0
+              ? inArray(menages.logementId, [...logementIds])
+              : undefined,
+          ),
+        )
+        .orderBy(asc(menages.date)),
+    );
+    // Les agrégats de coûts n'ont pas besoin des tâches : on évite une
+    // seconde requête et on rend des ménages sans checklist.
+    return rows.map((row) => versDomaine(row, []));
+  }
+
+  /**
+   * Ménages d'une période avec leur checklist, en deux requêtes bornées au
+   * lieu d'une par logement. Sert aux taux de checklist complète et de retard.
+   */
+  async listerParPeriodeAvecTaches(
+    tenantId: string,
+    debut: string,
+    fin: string,
+    logementIds?: readonly string[],
+  ): Promise<Menage[]> {
+    if (logementIds && logementIds.length === 0) return [];
+    const rows = await withTenant(tenantId, (tx) =>
+      tx
+        .select()
+        .from(menages)
+        .where(
+          and(
+            eq(menages.tenantId, tenantId),
+            gte(menages.date, debut),
+            lte(menages.date, fin),
+            logementIds && logementIds.length > 0
+              ? inArray(menages.logementId, [...logementIds])
+              : undefined,
+          ),
+        )
+        .orderBy(asc(menages.date)),
+    );
+    if (rows.length === 0) return [];
+    const taches = await withTenant(tenantId, (tx) =>
+      tx
+        .select()
+        .from(menageTaches)
+        .where(
+          and(
+            eq(menageTaches.tenantId, tenantId),
+            inArray(
+              menageTaches.menageId,
+              rows.map((row) => row.id),
+            ),
+          ),
+        )
+        .orderBy(asc(menageTaches.ordre)),
+    );
+    return rows.map((row) =>
+      versDomaine(
+        row,
+        taches
+          .filter((tache) => tache.menageId === row.id)
+          .map((tache) => ({
+            piece: tache.piece,
+            libelle: tache.libelle,
+            fait: tache.fait,
+          })),
+      ),
+    );
+  }
+
   async listerParLogement(
     tenantId: string,
     logementId: string,
@@ -143,6 +230,8 @@ export class DrizzleMenagesRepository implements MenagesRepository {
         .set({
           statut: data.statut,
           notes: data.notes,
+          ...(data.faitLe !== undefined ? { faitLe: data.faitLe } : {}),
+          ...(data.probleme !== undefined ? { probleme: data.probleme } : {}),
           updatedAt: new Date(),
         })
         .where(and(eq(menages.tenantId, tenantId), eq(menages.id, id)));

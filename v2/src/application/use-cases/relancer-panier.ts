@@ -68,6 +68,7 @@ export class RelancerPanierAbandonne {
             ref: reservation.ref,
             clientNom: reservation.clientNom,
             clientEmail: reservation.clientEmail,
+            langue: reservation.langue,
             debut: reservation.debut,
             fin: reservation.fin,
             montantCentimes: reservation.montantCentimes,
@@ -106,8 +107,9 @@ export class RelancerPanierAbandonne {
             input.baseUrl,
             candidat.ref,
             input.tenantSlug,
+            candidat.langue ?? "fr",
           ),
-        }),
+        }, candidat.langue ?? "fr"),
         to: candidat.clientEmail as string,
       });
       envoyes += 1;

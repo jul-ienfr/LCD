@@ -99,7 +99,9 @@ test("l'API refuse sans consentement puis accepte un clic", async ({
   // porte déjà le consentement du test précédent, et le refus attendu ne
   // serait pas celui du consentement.
   const request = await playwright.request.newContext({
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4173",
+    baseURL:
+      process.env.PLAYWRIGHT_BASE_URL ??
+      `http://127.0.0.1:${process.env.PW_PORT ?? "4173"}`,
   });
   const refuse = await request.post("/api/suivi", {
     data: {

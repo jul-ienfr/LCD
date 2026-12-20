@@ -21,12 +21,48 @@ import type {
   ReservationRepository,
 } from "@/application/ports/reservation-repository";
 import type {
+  EcheancePaiement,
+  EcheanceSansReservation,
+} from "@/application/ports/echeances-paiement-repository";
+import type {
   MiseAJourReservationFournisseurData,
   ReservationFournisseurRepository,
 } from "@/application/ports/reservation-fournisseur-repository";
 import type { Reservation } from "@/domain/reservation";
 import { withTenant } from "../client";
-import { logements, reservations } from "../schema";
+import { echeancesPaiement, logements, reservations } from "../schema";
+
+function valeursReservation(data: CreerReservationData) {
+  return {
+    tenantId: data.tenantId,
+    logementId: data.logementId,
+    ref: data.ref,
+    clientNom: data.clientNom,
+    clientEmail: data.clientEmail,
+    langue: data.langue ?? "fr",
+    voyageurs: data.voyageurs,
+    debut: data.debut,
+    fin: data.fin,
+    montantCentimes: data.montantCentimes,
+    source: data.source ?? "direct",
+    statut: data.statut ?? "brouillon",
+  };
+}
+
+function versEcheance(
+  row: typeof echeancesPaiement.$inferSelect,
+): EcheancePaiement {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    reservationId: row.reservationId,
+    type: row.type as EcheancePaiement["type"],
+    montantCentimes: row.montantCentimes,
+    exigibleLe: row.exigibleLe,
+    statut: row.statut as EcheancePaiement["statut"],
+    paiementId: row.paiementId,
+  };
+}
 
 function versDomaine(row: typeof reservations.$inferSelect): Reservation {
   return {
@@ -36,11 +72,14 @@ function versDomaine(row: typeof reservations.$inferSelect): Reservation {
     ref: row.ref,
     clientNom: row.clientNom,
     clientEmail: row.clientEmail,
+    langue: row.langue,
     voyageurs: row.voyageurs,
     debut: row.debut,
     fin: row.fin,
     statut: row.statut as Reservation["statut"],
     montantCentimes: row.montantCentimes,
+    commissionCanalCentimes: row.commissionCanalCentimes,
+    fraisCanalCentimes: row.fraisCanalCentimes,
     source: row.source,
     fluxIcsId: row.fluxIcsId,
     departConfirmeLe: row.departConfirmeLe,
@@ -105,23 +144,48 @@ export class DrizzleReservationRepository
     return withTenant(data.tenantId, async (tx) => {
       const [row] = await tx
         .insert(reservations)
-        .values({
-          tenantId: data.tenantId,
-          logementId: data.logementId,
-          ref: data.ref,
-          clientNom: data.clientNom,
-          clientEmail: data.clientEmail,
-          voyageurs: data.voyageurs,
-          debut: data.debut,
-          fin: data.fin,
-          montantCentimes: data.montantCentimes,
-          source: data.source ?? "direct",
-          statut: data.statut ?? "brouillon",
-        })
+        .values(valeursReservation(data))
         .returning();
 
       if (!row) throw new Error("Réservation : aucune ligne retournée.");
       return versDomaine(row);
+    });
+  }
+
+  /**
+   * T042 : la réservation et ses échéances naissent dans la même transaction.
+   * Un échec d'insertion d'échéance annule la réservation au lieu de laisser
+   * un séjour sans échéancier.
+   */
+  async creerAvecEcheances(
+    data: CreerReservationData,
+    echeances: readonly EcheanceSansReservation[],
+  ): Promise<{ reservation: Reservation; echeances: EcheancePaiement[] }> {
+    return withTenant(data.tenantId, async (tx) => {
+      const [row] = await tx
+        .insert(reservations)
+        .values(valeursReservation(data))
+        .returning();
+      if (!row) throw new Error("Réservation : aucune ligne retournée.");
+      const reservation = versDomaine(row);
+
+      if (echeances.length === 0) {
+        return { reservation, echeances: [] };
+      }
+      const lignes = await tx
+        .insert(echeancesPaiement)
+        .values(
+          echeances.map((echeance) => ({
+            tenantId: data.tenantId,
+            reservationId: reservation.id,
+            type: echeance.type,
+            montantCentimes: echeance.montantCentimes,
+            exigibleLe: echeance.exigibleLe,
+            statut: echeance.statut ?? "a_payer",
+          })),
+        )
+        .returning();
+      return { reservation, echeances: lignes.map(versEcheance) };
     });
   }
 
@@ -305,6 +369,37 @@ export class DrizzleReservationRepository
     });
   }
 
+  /** Réservations créées sur la période, quel que soit le séjour. */
+  async listerCreeesPeriode(
+    tenantId: string,
+    debut: string,
+    finExclue: string,
+    zoneId?: string,
+  ): Promise<Reservation[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select({ reservation: reservations })
+        .from(reservations)
+        .innerJoin(
+          logements,
+          and(
+            eq(logements.id, reservations.logementId),
+            eq(logements.tenantId, tenantId),
+            zoneId ? eq(logements.zoneId, zoneId) : undefined,
+          ),
+        )
+        .where(
+          and(
+            eq(reservations.tenantId, tenantId),
+            gte(reservations.createdAt, new Date(`${debut}T00:00:00.000Z`)),
+            lt(reservations.createdAt, new Date(`${finExclue}T00:00:00.000Z`)),
+          ),
+        )
+        .orderBy(asc(reservations.createdAt));
+      return rows.map((row) => versDomaine(row.reservation));
+    });
+  }
+
   async trouverParRef(
     tenantId: string,
     ref: string,
@@ -388,6 +483,35 @@ export class DrizzleReservationRepository
         .returning();
       if (!row) throw new Error("Réservation fournisseur introuvable.");
       return versDomaine(row);
+    });
+  }
+
+  /**
+   * Renseigne la commission et les frais du canal sur une réservation,
+   * repérée par sa référence staff. Retourne `false` si elle n'existe pas.
+   */
+  async mettreAJourCommissionCanal(
+    tenantId: string,
+    ref: string,
+    commissionCanalCentimes: number,
+    fraisCanalCentimes: number,
+  ): Promise<boolean> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .update(reservations)
+        .set({
+          commissionCanalCentimes,
+          fraisCanalCentimes,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(reservations.tenantId, tenantId),
+            eq(reservations.ref, ref),
+          ),
+        )
+        .returning({ id: reservations.id });
+      return rows.length > 0;
     });
   }
 

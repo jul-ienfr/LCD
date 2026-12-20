@@ -12,9 +12,12 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsRelation } from "@/lib/i18n-relation";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { formaterAvecOptions } from "@/lib/i18n/formater";
 
-function dateCourte(date: Date): string {
-  return date.toLocaleDateString("fr-FR", {
+function dateCourte(date: Date, code: string): string {
+  return formaterAvecOptions(date, code, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -22,6 +25,9 @@ function dateCourte(date: Date): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsRelation(langueRequete(event));
+  const tNav = traductionsNavigation(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const perimetre = await perimetreDeSession(session, tenantId);
@@ -39,7 +45,7 @@ export const load: PageServerLoad = async (event) => {
   const globale = moyenneGlobale(questionnaires);
   const parCritere = moyennesParCritere(questionnaires);
 
-  return {
+  return { t, tNav,
     langue: langueRequete(event),
     logements: logements.map((entree) => ({ id: entree.id, nom: entree.nom })),
     logement: logement ? { id: logement.id, nom: logement.nom } : null,
@@ -50,7 +56,7 @@ export const load: PageServerLoad = async (event) => {
     })),
     reponses: questionnaires.map((questionnaire) => ({
       id: questionnaire.id,
-      date: dateCourte(questionnaire.createdAt),
+      date: dateCourte(questionnaire.createdAt, langue),
       notes: CRITERES_QUESTIONNAIRE.map((critere) => ({
         id: critere,
         valeur: questionnaire.notes[critere],
@@ -59,7 +65,7 @@ export const load: PageServerLoad = async (event) => {
       commentaire: questionnaire.commentaire,
     })),
     globale: globale === null ? "—" : `${globale.toFixed(1)} / 5`,
-    derniere: questionnaires[0] ? dateCourte(questionnaires[0].createdAt) : "—",
+    derniere: questionnaires[0] ? dateCourte(questionnaires[0].createdAt, langue) : "—",
     nombre: questionnaires.length,
   };
 };

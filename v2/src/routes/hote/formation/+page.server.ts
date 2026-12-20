@@ -18,6 +18,8 @@ import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsConformite(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const progressions = await new DrizzleFormationsRepository().listerParUtilisateur(
@@ -47,6 +49,7 @@ export const load: PageServerLoad = async (event) => {
     }),
     ok: event.url.searchParams.get("ok") === "1",
     module: event.url.searchParams.get("module"),
+    libelleModule: event.url.searchParams.get("libelle"),
     pourcentage: event.url.searchParams.get("p"),
     erreur: event.url.searchParams.get("erreur"),
   };
@@ -95,6 +98,6 @@ export const actions = {
       return echecSaisie(donnees, "inattendu", { statut: 500 });
     }
 
-    redirect(303, `/hote/formation?ok=1&module=${encodeURIComponent(moduleCode)}&p=${pourcentage}`);
+    redirect(303, `/hote/formation?ok=1&module=${encodeURIComponent(moduleCode)}&libelle=${encodeURIComponent(moduleParCode(moduleCode)?.titre ?? moduleCode)}&p=${pourcentage}`);
   },
 } satisfies Actions;

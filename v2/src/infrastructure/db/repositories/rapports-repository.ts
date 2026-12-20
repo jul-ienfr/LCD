@@ -40,7 +40,13 @@ export class DrizzleRapportsRepository implements RapportsRepository {
           fin: reservations.fin,
           statut: reservations.statut,
           montantCentimes: reservations.montantCentimes,
+          voyageurs: reservations.voyageurs,
+          commissionCanalCentimes: reservations.commissionCanalCentimes,
+          fraisCanalCentimes: reservations.fraisCanalCentimes,
           source: reservations.source,
+          createdAt: reservations.createdAt,
+          departConfirmeLe: reservations.departConfirmeLe,
+          clientEmail: reservations.clientEmail,
         })
         .from(reservations)
         .innerJoin(
@@ -65,7 +71,13 @@ export class DrizzleRapportsRepository implements RapportsRepository {
         fin: row.fin,
         statut: row.statut,
         montantCentimes: row.montantCentimes,
+        voyageurs: row.voyageurs,
+        commissionCanalCentimes: row.commissionCanalCentimes,
+        fraisCanalCentimes: row.fraisCanalCentimes,
         source: row.source,
+        createdAt: row.createdAt,
+        departConfirmeLe: row.departConfirmeLe,
+        clientEmail: row.clientEmail,
       }));
     });
   }
@@ -82,6 +94,7 @@ export class DrizzleRapportsRepository implements RapportsRepository {
           proprietaireId: users.id,
           proprietaireNom: users.name,
           proprietaireEmail: users.email,
+          proprietaireLangue: users.langue,
           commissionBp: logementProprietaires.commissionBp,
           chargesMensuellesCentimes:
             logementProprietaires.chargesMensuellesCentimes,
@@ -114,6 +127,7 @@ export class DrizzleRapportsRepository implements RapportsRepository {
         proprietaireId: row.proprietaireId,
         proprietaireNom: row.proprietaireNom,
         proprietaireEmail: row.proprietaireEmail,
+        proprietaireLangue: row.proprietaireLangue,
         commissionBp: row.commissionBp,
         chargesMensuellesCentimes: row.chargesMensuellesCentimes,
       }));

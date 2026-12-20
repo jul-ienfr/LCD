@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   avancementFormation,
   avancementGlobal,
+  MODULES_FORMATION,
   moduleParCode,
   validerProgression,
 } from "@/domain/formation";
@@ -26,7 +27,10 @@ describe("formation : bords", () => {
     // calcul d'un total nul si le référentiel devenait vide.
     expect(avancementGlobal([])).toEqual({
       faites: 0,
-      total: 16,
+      total: MODULES_FORMATION.reduce(
+        (total, moduleFormation) => total + moduleFormation.etapes.length,
+        0,
+      ),
       pourcentage: 0,
     });
   });

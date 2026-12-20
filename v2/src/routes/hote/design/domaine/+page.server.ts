@@ -71,13 +71,14 @@ export const load: PageServerLoad = async (event) => {
           : ok === "actif"
             ? t.dMsgActif
             : ok === "supprime"
-              ? "Domaine supprimé."
+              ? t.dMsgSupprime
               : null,
   };
 };
 
 export const actions = {
   ajouter: async (event) => {
+    const t = traductionsEntretienDomaine(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -85,15 +86,14 @@ export const actions = {
 
     if (!domaineValide(domaine)) {
       return fail(400, {
-        message:
-          "Domaine invalide. Saisissez un domaine nu, par exemple sejour.example.com.",
+        message: t.dErreurInvalide,
       });
     }
 
     const repo = new DrizzleDomainesRepository();
     const existants = await repo.listerParTenant(tenantId);
     if (existants.some((entree) => entree.domaine === domaine)) {
-      return fail(400, { message: "Ce domaine est déjà rattaché à votre compte." });
+      return fail(400, { message: t.dErreurDejaRattache });
     }
 
     try {
@@ -109,11 +109,12 @@ export const actions = {
         return fail(400, { message: erreur.message });
       }
       logErreur("domaine.ajouter", erreur, { tenantId, domaine });
-      return fail(500, { message: "Impossible d'ajouter ce domaine." });
+      return fail(500, { message: t.dErreurAjout });
     }
   },
 
   verifier: async (event) => {
+    const t = traductionsEntretienDomaine(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -121,14 +122,13 @@ export const actions = {
     const repo = new DrizzleDomainesRepository();
     const domaine = domaineParId(await repo.listerParTenant(tenantId), id);
     if (!domaine || !domaine.verificationToken) {
-      return fail(404, { message: "Domaine introuvable." });
+      return fail(404, { message: t.dErreurIntrouvable });
     }
 
     const ok = await verifierDnsTxt(domaine.domaine, domaine.verificationToken);
     if (!ok) {
       return fail(400, {
-        message:
-          "Enregistrement TXT introuvable ou différent. Vérifiez la propagation DNS puis réessayez.",
+        message: t.dErreurTxt,
       });
     }
 
@@ -138,16 +138,17 @@ export const actions = {
   },
 
   activer: async (event) => {
+    const t = traductionsEntretienDomaine(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
     const id = texte(donnees, "id");
     const repo = new DrizzleDomainesRepository();
     const domaine = domaineParId(await repo.listerParTenant(tenantId), id);
-    if (!domaine) return fail(404, { message: "Domaine introuvable." });
+    if (!domaine) return fail(404, { message: t.dErreurIntrouvable });
     if (domaine.statut !== "verifie") {
       return fail(400, {
-        message: "Vérifiez d'abord le domaine par DNS avant de l'activer.",
+        message: t.dErreurActiver,
       });
     }
 
@@ -159,6 +160,7 @@ export const actions = {
   },
 
   supprimer: async (event) => {
+    const t = traductionsEntretienDomaine(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -171,7 +173,7 @@ export const actions = {
     });
     const repo = new DrizzleDomainesRepository();
     const domaine = domaineParId(await repo.listerParTenant(tenantId), id);
-    if (!domaine) return fail(404, { message: "Domaine introuvable." });
+    if (!domaine) return fail(404, { message: t.dErreurIntrouvable });
 
     await repo.supprimer(tenantId, id);
     await auditer(tenantId, session.user.email ?? "hote", "domaine.supprime", domaine.domaine);

@@ -1,4 +1,5 @@
 import type { CanalFil } from "@/domain/fil-voyageur";
+import type { WhatsAppModele } from "./whatsapp";
 
 export interface EnvoyerViaCanalInput {
   canal: Extract<CanalFil, "email" | "sms" | "whatsapp" | "ota">;
@@ -8,6 +9,8 @@ export interface EnvoyerViaCanalInput {
   /** Clé d'idempotence transmise au fournisseur quand il la supporte. */
   ref: string;
   expediteur?: string | null;
+  /** WhatsApp hors fenêtre de 24 h : modèle approuvé obligatoire. */
+  modele?: WhatsAppModele | null;
 }
 
 export interface EnvoiCanal {

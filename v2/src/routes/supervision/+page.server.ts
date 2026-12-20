@@ -31,8 +31,16 @@ import {
 import { santeDesTaches } from "@/lib/server/journal-execution";
 import { logErreur } from "@/lib/logger";
 import { redirect } from "@sveltejs/kit";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { traductionsSupervision } from "@/lib/i18n-staff";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const tNav = traductionsNavigation(langueRequete(event));
+  const statuts = traductionsStatuts(langueRequete(event));
+  const t = traductionsSupervision(langue);
   const session = requireSuperAdmin(event);
   const evenementsStripeRepo = new DrizzleEvenementsStripeRepository();
   const [
@@ -74,6 +82,7 @@ export const load: PageServerLoad = async (event) => {
   ]);
 
   return {
+    langue, tNav, t, statuts,
     email: session.user.email,
     situation,
     sante: { disque, tls, box },
@@ -251,7 +260,7 @@ export const actions = {
    */
   testerCanal: async (event) => {
     const session = requireSuperAdmin(event);
-    const resultat = await envoyerAlerteTest();
+    const resultat = await envoyerAlerteTest(langueRequete(event));
     await logAudit(event, {
       action: "supervision.tester_canal",
       cible: "canal-alerte",

@@ -7,18 +7,25 @@ import { auditLogs } from "@/infrastructure/db/schema";
 import { lireApercu, poserCookieApercu } from "@/lib/server/apercu";
 import { requireSuperAdmin, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { formaterDateHeure } from "@/lib/i18n/formater";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsVoirComme } from "@/lib/i18n-staff";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
   const session = requireSuperAdmin(event);
   const apercu = lireApercu(event, session);
 
   return {
+    tNav: traductionsNavigation(langue),
+    t: traductionsVoirComme(langue),
     apercu: apercu
       ? {
           role: apercu.role,
           libelle: libelleRole(apercu.role),
           email: apercu.email,
-          expire: new Date(apercu.exp * 1000).toLocaleString("fr-FR"),
+          expire: formaterDateHeure(new Date(apercu.exp * 1000), langue, "short"),
         }
       : null,
     roles: ROLES_APERCU.map((role) => ({ id: role, libelle: libelleRole(role) })),

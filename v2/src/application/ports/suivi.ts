@@ -31,6 +31,28 @@ export interface ResumeSuivi {
   revenuCentimes: number;
 }
 
+/** Entonnoir first-party : sessions distinctes par étape. */
+export interface EntonnoirSuivi {
+  sessions: number;
+  visiteurs: number;
+  parType: Record<string, number>;
+}
+
+/** Page vue, agrégée sur la période. */
+export interface PageSuivi {
+  page: string;
+  sessions: number;
+  evenements: number;
+}
+
+export interface CampagneSuiviAgregee {
+  source: string | null;
+  campagne: string | null;
+  sessions: number;
+  conversions: number;
+  revenuCentimes: number;
+}
+
 export interface SuiviRepository {
   lireConfiguration(tenantId: string): Promise<ConfigurationSuivi | null>;
   enregistrerConfiguration(
@@ -44,6 +66,25 @@ export interface SuiviRepository {
     tenantId: string,
     options?: { limite?: number; type?: string | null },
   ): Promise<EvenementSuiviStocke[]>;
-  resume(tenantId: string, depuis: string): Promise<ResumeSuivi>;
+  resume(
+    tenantId: string,
+    depuis: string,
+    jusqua?: string,
+  ): Promise<ResumeSuivi>;
+  resumeEntonnoir(
+    tenantId: string,
+    depuis: string,
+    jusqua?: string,
+  ): Promise<EntonnoirSuivi>;
+  resumePages(
+    tenantId: string,
+    depuis: string,
+    jusqua?: string,
+  ): Promise<PageSuivi[]>;
+  resumeCampagnes(
+    tenantId: string,
+    depuis: string,
+    jusqua?: string,
+  ): Promise<CampagneSuiviAgregee[]>;
   purgerAvant(tenantId: string, avant: string): Promise<number>;
 }

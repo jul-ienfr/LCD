@@ -1,12 +1,11 @@
 <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsLogements } from "@/lib/i18n-logements";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
-
+    
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const t = $derived(traductionsLogements(data.langue));
-  const statuts = $derived(traductionsStatuts(data.langue));
+  const t = $derived(data.t);
+  const statuts = $derived(data.statuts);
 </script>
 
 <svelte:head>
@@ -72,6 +71,29 @@
           defaultValue={form?.adresse ?? ""}
         />
       </label>
+      <label class="space-y-2">
+        <span class="ui-label">{t.capaciteMax}</span>
+        <input
+          class="ui-champ w-32"
+          name="capaciteMax"
+          type="number"
+          min="1"
+          max="20"
+          step="1"
+          placeholder="6"
+        />
+        <span class="block text-xs text-encre-faine">
+          {t.capaciteAide}
+        </span>
+      </label>
+      <label class="space-y-2">
+        <span class="ui-label">{t.modeReservation}</span>
+        <select class="ui-champ" name="modeReservation">
+          <option value="instant" selected>{t.modeInstant}</option>
+          <option value="demande">{t.modeDemande}</option>
+        </select>
+        <span class="block text-xs text-encre-faine">{t.modeAide}</span>
+      </label>
 
       {#if form?.message}
         <p
@@ -91,7 +113,7 @@
 
   <section class="space-y-3">
     <h2 class="text-lg font-semibold">
-      {data.logements.length} logement{data.logements.length > 1 ? "s" : ""}
+      {tf(t.nombreLogements, { n: data.logements.length }, data.langue)}
     </h2>
 
     {#if data.logements.length === 0}

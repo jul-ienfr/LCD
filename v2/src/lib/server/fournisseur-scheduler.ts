@@ -5,6 +5,8 @@ import { executerReconciliationFournisseurs } from "./fournisseur-reconciliation
 import { traiterDemandesSync } from "./fournisseur-outbox";
 import { executerCycleFournisseurs } from "./fournisseur-sync";
 import { drainerJobsOutbox } from "./outbox-jobs";
+import { brancherHandlersOutbox } from "./handlers-outbox";
+import { processusWorker, workerActif } from "./role-processus";
 
 let timer: NodeJS.Timeout | null = null;
 let timerReconciliation: NodeJS.Timeout | null = null;
@@ -21,6 +23,11 @@ function planificateurActif(): boolean {
       process.env.CF_PAGES,
   );
   if (serverless) return false;
+  // Spec 011 (FR-005) : côté web, le planificateur s'arrête quand le worker
+  // est déployé ; côté worker, il démarre sans flag explicite (le conteneur
+  // n'existe que pour cela).
+  if (!processusWorker() && workerActif()) return false;
+  if (processusWorker()) return true;
   return (
     env.FOURNISSEUR_SYNC_ENABLED === "true" ||
     env.FOURNISSEUR_SYNC_ENABLED === "1"
@@ -34,11 +41,14 @@ export function demarrerPlanificateurFournisseurs(): void {
 
   if (!planificateurActif()) {
     logInfo("fournisseur.scheduler.inactif", {
-      raison:
-        "FOURNISSEUR_SYNC_ENABLED non activé ou hébergement serverless — utiliser /api/cron/sync-fournisseurs.",
+      raison: processusWorker()
+        ? "Rôle worker sans planificateur fournisseur (serverless)."
+        : "FOURNISSEUR_SYNC_ENABLED non activé, hébergement serverless, ou worker déployé (spec 011) — utiliser /api/cron/sync-fournisseurs ou le worker.",
     });
     return;
   }
+
+  brancherHandlersOutbox();
 
   logInfo("fournisseur.scheduler.demarre", {
     tickSecondes: env.FOURNISSEUR_SYNC_TICK_SECONDS,

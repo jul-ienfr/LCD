@@ -116,7 +116,7 @@ test("super-admin : accès refusé aux admins puis pages plateforme", async ({
   await expect(
     page.getByRole("heading", { name: "Journal global" }),
   ).toBeVisible();
-  await expect(page.getByText(/entrée\(s\) affichée\(s\)/)).toBeVisible();
+  await expect(page.getByText(/entr[ée]es? affich[ée]es?\./)).toBeVisible();
   await expect(page.getByText("utilisateur.creer").first()).toBeVisible();
 
   await page.goto("/supervision/voir-comme");

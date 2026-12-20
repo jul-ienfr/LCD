@@ -57,9 +57,23 @@ export interface EvenementPaiementAutre {
   metadata: Record<string, string>;
 }
 
+export type SousTypeEmpreinte = "autorisee" | "capturee" | "annulee";
+
+export interface EvenementEmpreinte {
+  type: "empreinte";
+  /** Identifiant Stripe de l'événement (`evt_...`). */
+  evenementId: string;
+  sousType: SousTypeEmpreinte;
+  paymentIntentId: string;
+  montantCentimes: Centimes;
+  devise: "EUR";
+  metadata: Record<string, string>;
+}
+
 export type EvenementPaiement =
   | EvenementPaiementReussi
   | EvenementLitige
+  | EvenementEmpreinte
   | EvenementPaiementAutre;
 
 export interface ResultatCapture {
@@ -80,12 +94,19 @@ export interface IntentionEmpreinte {
   devise: "EUR";
   emailClient?: string;
   metadata?: Record<string, string>;
+  /** Demande l'autorisation étendue Stripe (si la carte l'accepte). */
+  autorisationEtendue?: boolean;
 }
 
 export interface EmpreinteCarte {
   id: string;
   clientSecret: string;
   statut: "requires_capture" | "requires_payment_method" | "echec";
+}
+
+export interface SessionEmpreinte {
+  id: string;
+  url: string;
 }
 
 /**
@@ -104,6 +125,10 @@ export interface Paiement {
   ): Promise<{ statut: string }>;
   /** Empreinte bancaire : autorisation sans débit, capturable plus tard. */
   creerEmpreinte?(intention: IntentionEmpreinte): Promise<EmpreinteCarte>;
+  /** Variante hébergée : page Stripe Checkout avec capture manuelle. */
+  creerSessionEmpreinte?(
+    intention: IntentionEmpreinte & { successUrl: string; cancelUrl: string },
+  ): Promise<SessionEmpreinte>;
   capturerEmpreinte?(
     empreinteId: string,
     montantCentimes?: Centimes,

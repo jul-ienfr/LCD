@@ -8,6 +8,8 @@ import {
   reponseListePaginee,
 } from "@/lib/server/api-v1";
 import type { RequestHandler } from "./$types";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 /**
  * API v1 — liste des réservations (portée tenant).
@@ -20,7 +22,9 @@ import type { RequestHandler } from "./$types";
  * vient d'un compteur SQL, jamais d'un chargement complet suivi d'un filtre
  * en mémoire.
  */
-export const GET: RequestHandler = async ({ request, url, locals }) => {
+export const GET: RequestHandler = async ({ request, url, locals, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   const auth = await authentifierApi({ request, url, locals }, "reservations:lire");
   if (!auth.ok) return auth.reponse;
 
@@ -30,7 +34,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
     return erreurApi(
       400,
       "parametre_invalide",
-      "Paramètre « debut » au format AAAA-MM-JJ requis.",
+      tApi.parametreDateDebut,
       auth.requestId,
       auth.headers,
     );
@@ -39,7 +43,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
     return erreurApi(
       400,
       "parametre_invalide",
-      "Paramètre « fin » au format AAAA-MM-JJ requis.",
+      tApi.parametreDateFin,
       auth.requestId,
       auth.headers,
     );
@@ -48,7 +52,7 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
     return erreurApi(
       400,
       "parametre_invalide",
-      "La date de fin doit être postérieure à la date de début.",
+      tApi.dateFinApresDebut,
       auth.requestId,
       auth.headers,
     );
@@ -96,6 +100,6 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
       auth.headers,
     );
   } catch (erreur) {
-    return erreurInterne(auth.requestId, auth.headers, erreur);
+    return erreurInterne(auth.requestId, auth.headers, erreur, langue);
   }
 };

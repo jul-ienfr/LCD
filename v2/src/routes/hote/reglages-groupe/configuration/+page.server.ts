@@ -17,6 +17,7 @@ import { logErreur } from "@/lib/logger";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { langueRequete } from "@/lib/server/langue";
 import type { Actions, PageServerLoad } from "./$types";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 /**
  * Configuration portable (spec 006, FR-059).
@@ -88,11 +89,14 @@ function jsonConfirme(donnees: FormData): string | null {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsConfigurationPortable(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin"]);
   const tenantId = tenantIdDeSession(session);
-  const langue = langueRequete(event);
   const parametres = event.url.searchParams;
-  return {
+  return { tNav,
     langue,
     t: traductionsConfigurationPortable(langue),
     apercu: null,

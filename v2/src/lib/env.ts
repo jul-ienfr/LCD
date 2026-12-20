@@ -10,6 +10,23 @@ const schema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
   APP_URL: z.string().default("http://localhost:5173"),
+  // Rôle du processus (spec 011, T020-T022). `web` = monolithe historique
+  // (planificateurs in-process + cron HTTP). `worker` = conteneur de fond
+  // séparé (`scripts/worker.ts`) : il porte les planificateurs, la file
+  // durable et la synchro fournisseur ; les routes cron migrées répondent
+  // 503 côté web pour n'avoir qu'un seul déclencheur par tâche.
+  PROCESSUS_ROLE: z.enum(["web", "worker"]).default("web"),
+  // Vrai uniquement quand le conteneur worker est déployé aux côtés du web
+  // (spec 011, T022). Tant qu'il est faux, le web garde ses planificateurs et
+  // ses routes cron : la bascule ne coupe jamais un déclencheur sans relais.
+  WORKER_ACTIF: z
+    .string()
+    .default("false")
+    .transform((v) => v === "true" || v === "1"),
+  // Cadence du drainage rapide de la file durable par le worker (secondes).
+  // Hors worker, aucun effet : le drainage reste porté par les planificateurs
+  // et le cron HTTP.
+  WORKER_OUTBOX_TICK_SECONDS: z.coerce.number().int().min(1).max(300).default(5),
 
   DATABASE_URL: z.string().min(1).default(databaseUrl),
   // Connexion owner : migrations, seed et sauvegardes uniquement.
@@ -50,7 +67,8 @@ const schema = z.object({
 
   // Stockage des fichiers (photos de preuve, pièces jointes, relevés PDF).
   // `local` = volume persistant du serveur (défaut) ; `s3` = service
-  // S3-compatible (R2, OVH, Scaleway, MinIO, S3), signé en SigV4 localement.
+  // S3-compatible (R2, OVH, Scaleway, MinIO, S3) via le SDK officiel
+  // `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` (spec 011, T023).
   STOCKAGE_BACKEND: z.enum(["local", "s3"]).default("local"),
   STOCKAGE_LOCAL_DIR: z.string().default(".data/photos"),
   S3_ENDPOINT: z.string().default("http://127.0.0.1:9000"),
@@ -98,6 +116,13 @@ const schema = z.object({
   WHATSAPP_API_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
   WHATSAPP_API_VERSION: z.string().default("v21.0"),
+  /** Secret d'application Meta : vérifie `x-hub-signature-256` des webhooks. */
+  WHATSAPP_APP_SECRET: z.string().optional(),
+  /** Jeton du GET de vérification du webhook (choisi dans Meta Business). */
+  WHATSAPP_VERIFY_TOKEN: z.string().optional(),
+  /** Modèle approuvé utilisé hors fenêtre de service de 24 h. */
+  WHATSAPP_TEMPLATE_NAME: z.string().default("reponse_hote"),
+  WHATSAPP_TEMPLATE_LANGUE: z.string().default("fr"),
 
   // Sel de hachage des IP du journal de suivi (facultatif : BETTER_AUTH_SECRET
   // sert de repli). Aucune IP en clair n'est stockée.
@@ -106,6 +131,23 @@ const schema = z.object({
   // Paiement (facultatif au démarrage).
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
+
+  // Multi-PSP : liste séparée par virgules, ex. "stripe,btcpay".
+  PSP_ACTIFS: z.string().default("stripe"),
+  // BTCPay Server (self-hosted, Greenfield API).
+  BTCPAY_URL: z.string().url().optional(),
+  BTCPAY_STORE_ID: z.string().optional(),
+  BTCPAY_API_KEY: z.string().optional(),
+  BTCPAY_WEBHOOK_SECRET: z.string().optional(),
+  // Stancer (API v2, carte ; adaptateur prêt, activation après preuve sandbox T183).
+  STANCER_API_KEY: z.string().optional(),
+  STANCER_WEBHOOK_SECRET: z.string().optional(),
+  STANCER_API_URL: z.string().url().default("https://api.stancer.com"),
+
+  // Notifications push web (facultatif ; sans les deux clés, push désactivé).
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
 
   // Assistant LLM (facultatif) : endpoint OpenAI-compatible.
   LLM_API_URL: z.string().url().optional(),
@@ -343,11 +385,21 @@ const schema = z.object({
   // Connecteurs runtime box (Home Assistant / Moli / générique).
   BOX_RUNTIME_CONFIG: z.string().optional(),
 
+  // Modèle de capacités HA (T008) : chemin d'un `capacites.yaml` versionné.
+  // Absent = capacités par défaut du domaine. Un fichier présent le remplace,
+  // sans redéploiement : ajouter une capacité est un ajout de données.
+  CAPACITES_YAML: z.string().optional(),
+
   // Wi-Fi invité des box opérateur (Freebox, Livebox) : JSON indexé par
   // logement. Cette variable contient des secrets (appToken Freebox, mot de
   // passe admin Livebox) : jamais en base, jamais commitée. Sans entrée, le
   // guide conserve la clé saisie à la main et l'arrivée n'est pas bloquée.
   WIFI_BOX_CONFIG: z.string().optional(),
+
+  // Agent local de l'appartement : attente maximale d'une action interactive
+  // avant de répondre « commande transmise » (défaut 20 s). Utile en recette
+  // pour ne pas bloquer un test plusieurs secondes.
+  AGENT_ATTENTE_MS: z.coerce.number().int().min(0).max(60_000).optional(),
 
   // Observabilité (facultatif).
   SENTRY_DSN: z.string().optional(),

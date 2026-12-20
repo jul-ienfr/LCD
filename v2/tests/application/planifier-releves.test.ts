@@ -77,8 +77,18 @@ describe("planifier-releves — sélection pure", () => {
         { proprietaireId: "u2", proprietaireNom: "Marie" },
       ];
       expect(proprietairesDistincts(mandats)).toEqual([
-        { proprietaireId: "u1", proprietaireNom: "Jean", proprietaireEmail: null },
-        { proprietaireId: "u2", proprietaireNom: "Marie", proprietaireEmail: null },
+        {
+          proprietaireId: "u1",
+          proprietaireNom: "Jean",
+          proprietaireEmail: null,
+          proprietaireLangue: "fr",
+        },
+        {
+          proprietaireId: "u2",
+          proprietaireNom: "Marie",
+          proprietaireEmail: null,
+          proprietaireLangue: "fr",
+        },
       ]);
     });
     it("retourne un tableau vide sans mandat", () => {

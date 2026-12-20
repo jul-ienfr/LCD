@@ -55,7 +55,7 @@ test("formation : progression par module, reprise et isolation", async ({
       carteModule(apprenant, titre).getByRole("heading", { name: titre }),
     ).toBeVisible();
   }
-  await expect(apprenant.getByText("0 / 16 étapes · 0 %")).toBeVisible();
+  await expect(apprenant.getByText("0 / 32 étapes · 0 %")).toBeVisible();
 
   const accueil = carteModule(apprenant, "Accueil voyageur");
   const cases = accueil.locator('input[type="checkbox"]');
@@ -68,10 +68,10 @@ test("formation : progression par module, reprise et isolation", async ({
     .click();
 
   await expect(
-    apprenant.getByText("Progression enregistrée (accueil) · 100 %."),
+    apprenant.getByText(/Progression enregistrée \(Accueil voyageur\)/),
   ).toBeVisible();
   await expect(accueil.getByText("Terminé")).toBeVisible();
-  await expect(apprenant.getByText("4 / 16 étapes · 25 %")).toBeVisible();
+  await expect(apprenant.getByText("4 / 32 étapes · 13 %")).toBeVisible();
 
   await apprenant.reload();
   const accueilRelu = carteModule(apprenant, "Accueil voyageur");
@@ -86,9 +86,9 @@ test("formation : progression par module, reprise et isolation", async ({
     .click();
 
   await expect(
-    apprenant.getByText("Progression enregistrée (accueil) · 75 %."),
+    apprenant.getByText(/Progression enregistrée \(Accueil voyageur\).*75/),
   ).toBeVisible();
-  await expect(apprenant.getByText("3 / 16 étapes · 19 %")).toBeVisible();
+  await expect(apprenant.getByText("3 / 32 étapes · 9 %")).toBeVisible();
   await expect(
     carteModule(apprenant, "Accueil voyageur").getByText("Terminé"),
   ).toHaveCount(0);

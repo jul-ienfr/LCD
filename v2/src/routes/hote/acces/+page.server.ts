@@ -14,19 +14,16 @@ import { exigerConfirmation } from "@/lib/server/confirmation";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
-
-function formaterDate(date: Date, langue: string): string {
-  return new Intl.DateTimeFormat(langue === "fr" ? "fr-FR" : langue, {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(date);
-}
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { formaterDate } from "@/lib/i18n/formater";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin"]);
   const tenantId = tenantIdDeSession(session);
   const repo = new DrizzleSessionsRepository();
-  const langue = langueRequete(event);
   const t = traductionsAcces(langue);
 
   const [sessions, parUtilisateur, utilisateurs] = await Promise.all([
@@ -35,7 +32,7 @@ export const load: PageServerLoad = async (event) => {
     new DrizzleUserRepository().listerParTenant(tenantId),
   ]);
 
-  return {
+  return { tNav,
     t,
     langue,
     sessions: sessions.map((ligne) => ({

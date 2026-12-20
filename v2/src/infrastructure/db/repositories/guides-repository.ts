@@ -287,6 +287,18 @@ export class DrizzleAccesSerrureRepository implements AccesSerrureRepository {
     });
   }
 
+  async listerParTenant(tenantId: string): Promise<AccesSerrureRow[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(accesSerrure)
+        .where(eq(accesSerrure.tenantId, tenantId))
+        .orderBy(desc(accesSerrure.createdAt))
+        .limit(2_000);
+      return rows.map(versAccesSerrure);
+    });
+  }
+
   async listerParReservation(
     tenantId: string,
     reservationId: string,
@@ -330,6 +342,28 @@ export class DrizzleAccesSerrureRepository implements AccesSerrureRepository {
         )
         .returning();
       return row ? versAccesSerrure(row) : null;
+    });
+  }
+
+  async etendreFenetre(
+    tenantId: string,
+    reservationId: string,
+    valideA: string,
+    _options: { par: string },
+  ): Promise<number> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .update(accesSerrure)
+        .set({ valideA: new Date(valideA), updatedAt: new Date() })
+        .where(
+          and(
+            eq(accesSerrure.tenantId, tenantId),
+            eq(accesSerrure.reservationId, reservationId),
+            eq(accesSerrure.statut, "actif"),
+          ),
+        )
+        .returning({ id: accesSerrure.id });
+      return rows.length;
     });
   }
 }

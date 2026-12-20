@@ -5,11 +5,14 @@ import {
   type CanalFil,
   type FilVoyageur,
 } from "@/domain/fil-voyageur";
+import { texteLibreAutorise } from "@/domain/message-canal";
 import type { CanalMessagePort } from "../ports/canal-message-port";
+import type { WhatsAppModele } from "../ports/whatsapp";
 import type {
   FilsVoyageurRepository,
   MessageFil,
 } from "../ports/fils-voyageur-repository";
+import type { MessagesCanalRepositoryPort } from "../ports/messages-canal-repository";
 
 /** Canaux qu'un envoi direct depuis l'inbox peut emprunter. */
 export const CANAUX_ENVOI_DIRECT: readonly CanalFil[] = ["email", "sms", "whatsapp"];
@@ -25,6 +28,8 @@ export interface EnvoyerMessageFilInput {
   contenu: string;
   sujet?: string | null;
   expediteur?: string | null;
+  /** WhatsApp hors fenêtre : modèle approuvé à envoyer. */
+  modele?: WhatsAppModele | null;
 }
 
 export interface ResultatEnvoi {
@@ -54,7 +59,41 @@ export class EnvoyerMessageFil {
   constructor(
     private readonly fils: FilsVoyageurRepository,
     private readonly canal: CanalMessagePort,
+    /**
+     * Messages entrants des canaux : base de la fenêtre WhatsApp de 24 h.
+     * Absent (tests historiques), la fenêtre n'est pas contrôlée.
+     */
+    private readonly messagesCanal?: MessagesCanalRepositoryPort | null,
+    private readonly maintenant: () => Date = () => new Date(),
   ) {}
+
+  /**
+   * WhatsApp n'autorise le texte libre que 24 h après le dernier message du
+   * voyageur. Passé ce délai, seul un modèle approuvé peut partir : on refuse
+   * explicitement plutôt que de laisser Meta rejeter l'envoi.
+   */
+  private async modeleRequis(
+    tenantId: string,
+    filId: string,
+    canal: CanalFil,
+    modele: WhatsAppModele | null | undefined,
+  ): Promise<WhatsAppModele | null> {
+    if (canal !== "whatsapp") return null;
+    if (!this.messagesCanal) return modele ?? null;
+    if (modele) return modele;
+    const dernier = await this.messagesCanal.dernierEntrantLe(
+      tenantId,
+      filId,
+      "whatsapp",
+    );
+    if (texteLibreAutorise("whatsapp", dernier, this.maintenant())) {
+      return null;
+    }
+    throw new ErreurMetier(
+      "MODELE_REQUIS",
+      "La fenêtre WhatsApp de 24 h est fermée : choisissez un modèle approuvé pour répondre.",
+    );
+  }
 
   async executer(input: EnvoyerMessageFilInput): Promise<ResultatEnvoi> {
     if (!refEnvoiValide(input.ref)) {
@@ -104,6 +143,12 @@ export class EnvoyerMessageFil {
     );
     if (existant) return { message: existant, dejaEnvoye: true };
 
+    const modele = await this.modeleRequis(
+      input.tenantId,
+      fil.id,
+      canal,
+      input.modele,
+    );
     const envoi = await this.canal.envoyer({
       canal: canal as "email" | "sms" | "whatsapp",
       destinataire,
@@ -111,6 +156,7 @@ export class EnvoyerMessageFil {
       contenu,
       ref: input.ref,
       expediteur: input.expediteur ?? null,
+      modele,
     });
 
     const message = await this.fils.creerMessage({
@@ -145,6 +191,7 @@ export class EnvoyerMessageFil {
     filId: string;
     messageId: string;
     expediteur?: string | null;
+    modele?: WhatsAppModele | null;
   }): Promise<ResultatEnvoi> {
     const message = await this.fils.trouverMessageParId(
       input.tenantId,
@@ -185,6 +232,12 @@ export class EnvoyerMessageFil {
       );
     }
 
+    const modele = await this.modeleRequis(
+      input.tenantId,
+      fil.id,
+      canal,
+      input.modele,
+    );
     const envoi = await this.canal.envoyer({
       canal: canal as "email" | "sms" | "whatsapp",
       destinataire,
@@ -192,6 +245,7 @@ export class EnvoyerMessageFil {
       contenu: message.contenu,
       ref: message.ref,
       expediteur: input.expediteur ?? null,
+      modele,
     });
 
     const maj = await this.fils.mettreAJourMessage(

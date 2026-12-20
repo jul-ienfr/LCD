@@ -14,20 +14,6 @@ import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
 
-const LIBELLES: Record<CategorieRecherche, string> = {
-  logement: "Logements",
-  reservation: "Réservations",
-  facture: "Factures",
-  paiement: "Paiements",
-  mission: "Missions",
-  menage: "Ménages",
-  "etat-des-lieux": "États des lieux",
-  ticket: "Support",
-  sinistre: "Sinistres",
-  "objet-trouve": "Objets trouvés",
-  "commande-extra": "Extras",
-};
-
 const ORDRE: CategorieRecherche[] = [
   "logement",
   "reservation",
@@ -83,7 +69,7 @@ export const load: PageServerLoad = async (event) => {
     nombre: resultats.length,
     groupes: ORDRE.map((categorie) => ({
       categorie,
-      libelle: t.categories[categorie] ?? LIBELLES[categorie],
+      libelle: t.categories[categorie],
       items: resultats
         .filter((item) => item.categorie === categorie)
         .map((item) => ({

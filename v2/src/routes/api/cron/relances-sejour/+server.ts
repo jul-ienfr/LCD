@@ -18,6 +18,8 @@ import { logErreur } from "@/lib/logger";
 import { cronAvecJournal } from "@/lib/server/cron-journal";
 import { executerRappelsPaiement } from "@/lib/server/planificateur-paiement";
 import type { RequestHandler } from "@sveltejs/kit";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 /**
  * Relances de séjour : échéances de paiement J-30 et, si
@@ -25,18 +27,20 @@ import type { RequestHandler } from "@sveltejs/kit";
  * `?simulation=1` liste sans envoyer.
  */
 async function executer(request: Request, url: URL) {
+  const langue = langueRequeteApi({ request, url });
+  const tApi = traductionsApiInterne(langue);
   if (!env.CRON_SECRET) {
     return json(
-      { ok: false, erreur: "CRON_SECRET non configuré." },
+      { ok: false, erreur: tApi.cronSecretNonConfigure },
       { status: 503 },
     );
   }
   if (!cronSecretValide(request.headers.get("authorization"), env.CRON_SECRET)) {
-    return json({ ok: false, erreur: "Non autorisé." }, { status: 401 });
+    return json({ ok: false, erreur: tApi.nonAutorise }, { status: 401 });
   }
   if (!dbAdmin) {
     return json(
-      { ok: false, erreur: "Base d'administration indisponible." },
+      { ok: false, erreur: tApi.baseAdminIndisponible },
       { status: 503 },
     );
   }
@@ -62,9 +66,9 @@ async function executer(request: Request, url: URL) {
             {
               ref: relance.ref,
               clientNom: relance.clientNom ?? "",
-              logementNom: "votre logement",
-              debut: "",
-              fin: "",
+              logementNom: relance.logementNom,
+              debut: relance.debut,
+              fin: relance.fin,
               voyageurs: 0,
               totalCentimes: 0,
               acompteCentimes: 0,
@@ -73,6 +77,7 @@ async function executer(request: Request, url: URL) {
                 baseUrl,
                 relance.ref,
                 slugParTenant.get(relance.tenantId) ?? "",
+                relance.langue ?? "fr",
               ),
             },
             {
@@ -81,6 +86,7 @@ async function executer(request: Request, url: URL) {
               exigibleLe: relance.exigibleLe,
             },
             relance.joursRestants,
+            relance.langue ?? "fr",
           ),
           relance.email,
         );
@@ -120,7 +126,7 @@ async function executer(request: Request, url: URL) {
   } catch (erreur) {
     logErreur("cronRelancesSejour", erreur);
     return json(
-      { ok: false, erreur: "Erreur pendant les relances de séjour." },
+      { ok: false, erreur: tApi.erreurRelancesSejour },
       { status: 500 },
     );
   }

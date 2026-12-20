@@ -25,6 +25,10 @@ async function choisirEtEnregistrer(
 ) {
   await page.goto("/supervision/apparence");
   await page.getByRole("radio", { name: new RegExp(theme) }).check();
+  // Deux sauvegardes identiques à moins de 2 s sont, à raison, vues comme un
+  // double envoi par le garde anti-doublon. Un champ variable par passage
+  // distingue deux gestes réels sans allonger le test.
+  await page.fill('input[name="adresseContact"]', `E2E ${Date.now()}`);
   await page
     .getByRole("button", { name: "Enregistrer le brouillon" })
     .click();

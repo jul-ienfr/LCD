@@ -8,19 +8,20 @@
    */
   import type { PageData } from "./$types";
   import { page } from "$app/state";
+  import { alternates } from "@/lib/i18n/alternates";
   import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
-  import { traductionsAide } from "@/lib/i18n/public/aide";
   import EntetePublique from "@/lib/components/entete-publique.svelte";
   import FilAriane from "@/lib/components/ui/fil-ariane.svelte";
 
   let { data }: { data: PageData } = $props();
 
   const identite = $derived(data.apparence.identite);
-  const t = $derived(traductionsAide(data.langue));
+  const t = $derived(data.t);
 
   const canonique = $derived(
     new URL(page.url.pathname, page.url.origin).toString(),
   );
+  const liensAlternates = $derived(alternates(canonique, LANGUES_PUBLIQUES));
   const accueil = $derived(new URL("/", page.url.origin).toString());
   const titre = $derived(t.metaTitre.replace("{nom}", () => identite.nom));
 
@@ -63,10 +64,9 @@
   <title>{titre}</title>
   <meta name="description" content={t.metaDescription} />
   <link rel="canonical" href={canonique} />
-  {#each LANGUES_PUBLIQUES as code (code)}
-    <link rel="alternate" hreflang={code} href={`${canonique}?lang=${code}`} />
+  {#each liensAlternates.liens as lien (lien.hreflang)}
+    <link rel="alternate" hreflang={lien.hreflang} href={lien.href} />
   {/each}
-  <link rel="alternate" hreflang="x-default" href={canonique} />
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content={identite.nom} />
   <meta property="og:title" content={titre} />
@@ -80,6 +80,7 @@
   nom={identite.nom}
   logoUrl={identite.logoUrl}
   langue={data.langue}
+  t={data.tCommun}
   liens={[{ href: "/reserver", libelle: t.piedReserver }]}
 />
 
@@ -173,7 +174,7 @@
 
   <section class="ui-carte space-y-3" aria-labelledby="tit-limites">
     <h2 id="tit-limites" class="text-xl font-semibold">{t.limitesTitre}</h2>
-    <ul class="list-disc space-y-1 pl-5 text-sm text-encre-douce">
+    <ul class="list-disc space-y-1 ps-5 text-sm text-encre-douce">
       {#each t.limites as limite (limite)}
         <li>{limite}</li>
       {/each}
@@ -186,6 +187,9 @@
     <div class="flex flex-wrap gap-4">
       <a class="ui-lien-action inline-flex min-h-11 items-center" href="/legales"
         >{t.piedMentions}</a
+      >
+      <a class="ui-lien-action inline-flex min-h-11 items-center" href="/conformite"
+        >{data.tCommun.piedConformite}</a
       >
       <a class="ui-lien-action inline-flex min-h-11 items-center" href="/reserver"
         >{t.piedReserver}</a

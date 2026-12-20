@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { traductionsDemandes } from "@/lib/i18n-demandes";
-  import type { ActionData, PageData } from "./$types";
+    import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
-  const t = $derived(traductionsDemandes((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
 
   function lienStatut(statut: string): string {
     return statut ? `/hote/demandes?statut=${statut}` : "/hote/demandes";

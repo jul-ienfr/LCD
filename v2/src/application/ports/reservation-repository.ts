@@ -1,4 +1,8 @@
 import type { Reservation } from "@/domain/reservation";
+import type {
+  EcheancePaiement,
+  EcheanceSansReservation,
+} from "./echeances-paiement-repository";
 
 export interface CreerReservationData {
   tenantId: string;
@@ -6,6 +10,8 @@ export interface CreerReservationData {
   ref: string;
   clientNom?: string;
   clientEmail?: string;
+  /** Langue du voyageur pour les e-mails ; défaut français. */
+  langue?: string;
   voyageurs: number;
   debut: string;
   fin: string;
@@ -38,6 +44,15 @@ export interface OptionsListeReservations extends FiltreReservations {
 
 export interface ReservationRepository {
   creer(data: CreerReservationData): Promise<Reservation>;
+  /**
+   * Crée la réservation et ses échéances dans une seule transaction (T042).
+   * Optionnel : les dépôts mémoire qui ne gèrent pas les échéances gardent
+   * l'ancien chemin séquentiel.
+   */
+  creerAvecEcheances?(
+    data: CreerReservationData,
+    echeances: readonly EcheanceSansReservation[],
+  ): Promise<{ reservation: Reservation; echeances: EcheancePaiement[] }>;
   listerParMois(
     tenantId: string,
     debut: string,

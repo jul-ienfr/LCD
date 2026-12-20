@@ -1,11 +1,13 @@
-<script lang="ts">
-  import { traductionsAdministration } from "@/lib/i18n-administration";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const langue = $derived((data as { langue?: string }).langue ?? "fr");
-  const t = $derived(traductionsAdministration(langue));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -84,11 +86,11 @@
                     {#if !utilisateur.rcExpireLe}
                       {t.rcAbsente}
                     {:else}
-                      {t.rcValable(utilisateur.rcExpireLe)}
+                      {tf(t.rcValable, { date: utilisateur.rcExpireLe }, data.langue)}
                       {#if !utilisateur.rcValide}
                         — {t.rcExpiree}
                       {:else if utilisateur.rcJours !== null && utilisateur.rcJours <= 30}
-                        — {t.rcExpireDans(utilisateur.rcJours)}
+                        — {tf(t.rcExpireDans, { jours: utilisateur.rcJours }, data.langue)}
                       {/if}
                     {/if}
                   </p>

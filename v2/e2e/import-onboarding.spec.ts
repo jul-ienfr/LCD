@@ -82,3 +82,27 @@ test("import CSV puis réservation test guidée", async ({ page }) => {
   await page.getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(page.getByText("Réservation test annulée.")).toBeVisible();
 });
+
+test("import d'annonce collée puis création du logement", async ({ page }) => {
+  test.setTimeout(60_000);
+  const suffix = Date.now();
+  const titre = `Annonce E2E ${suffix}`;
+
+  await page.goto("/login");
+  await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
+  await page.fill('input[type="password"]', ADMIN_PASSWORD);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(/\/hote$/);
+
+  await aller(page, "/hote/import/annonce");
+  await page.fill(
+    'textarea[name="contenu"]',
+    `${titre}\nMaison de test avec wifi et parking.\n1 rue du Test, 17000 La Rochelle`,
+  );
+  await page.getByRole("button", { name: "Prévisualiser" }).click();
+  await expect(page.locator("[data-apercu-annonce]")).toBeVisible();
+  await expect(page.locator('input[name="nom"]')).toHaveValue(titre);
+  await page.getByRole("button", { name: "Créer le logement" }).click();
+  await expect(page).toHaveURL(/\/hote\/onboarding\?logement=/);
+  await expect(page.getByText(titre).first()).toBeVisible();
+});

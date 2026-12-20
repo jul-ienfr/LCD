@@ -1,13 +1,15 @@
-<script lang="ts">
-  import { traductionsDetails } from "@/lib/i18n-details";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  const t = $derived(traductionsDetails((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
-  <title>{t.fTitrePage(data.fil.sujet)}</title>
+  <title>{tf(t.fTitrePage, { sujet: data.fil.sujet }, data.langue)}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-4xl space-y-8 px-6 py-12">
@@ -20,7 +22,7 @@
       <div>
         <h1 class="text-3xl font-semibold tracking-tight">{data.fil.sujet}</h1>
         <p class="mt-1 text-sm text-encre-douce">
-          {data.fil.logementNom ?? t.fSansLogement} · {t.fOuvertPar(data.fil.creePar, data.fil.createdAt.toLocaleString(data.langue))}
+          {data.fil.logementNom ?? t.fSansLogement} · {tf(t.fOuvertPar, { auteur: data.fil.creePar, date: data.fil.createdAt.toLocaleString(data.langue) }, data.langue)}
         </p>
       </div>
       {#if data.fil.statut === "ouvert"}
@@ -117,7 +119,7 @@
 
   <nav class="flex flex-wrap gap-4 text-sm">
     <a class="ui-lien-action" href="/hote/fils?canal={data.fil.canal}">
-      {t.fTousFilsCanal(data.fil.canalLibelle)}
+      {tf(t.fTousFilsCanal, { canal: data.fil.canalLibelle }, data.langue)}
     </a>
     <a class="ui-lien-action" href="/hote/fils">{t.fTousFils}</a>
   </nav>

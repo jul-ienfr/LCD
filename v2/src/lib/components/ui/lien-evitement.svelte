@@ -10,31 +10,20 @@
    * sur une route qui hérite du layout, au risque d'annoncer deux fois le même
    * lien aux lecteurs d'écran. Cette brique sert aux surfaces rendues hors
    * layout ou à un futur passage du layout sur la primitive.
+   *
+   * Le texte est toujours fourni par l'appelant (catalogue invité `commun`,
+   * clé `allerAuContenu`) : aucune table de langues ici (spec 010).
    */
-  import type { LanguePublique } from "@/domain/page-publique";
 
   let {
     cible = "#contenu",
     libelle,
-    langue = "fr",
   }: {
     /** Identifiant de la cible, avec son `#`. */
     cible?: string;
-    /** Texte du lien ; par défaut, traduction de `langue`. */
-    libelle?: string;
-    langue?: LanguePublique;
+    /** Texte du lien, traduit par l'appelant. */
+    libelle: string;
   } = $props();
-
-  const LIBELLES: Record<LanguePublique, string> = {
-    fr: "Aller au contenu",
-    en: "Skip to content",
-    es: "Ir al contenido",
-    it: "Vai al contenuto",
-    de: "Zum Inhalt springen",
-    nl: "Naar de inhoud",
-  };
-
-  const texte = $derived(libelle ?? LIBELLES[langue]);
 </script>
 
-<a class="lien-evitement" href={cible} data-lien-evitement>{texte}</a>
+<a class="lien-evitement" href={cible} data-lien-evitement>{libelle}</a>

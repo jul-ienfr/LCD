@@ -1,8 +1,10 @@
 <script lang="ts">
   import NavSuperAdmin from "@/lib/components/nav-super-admin.svelte";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
+  const t = $derived(data.t);
 
   /**
    * Aucun flag écrit (`null`) = aucun module fermé : les cases reflètent donc
@@ -18,25 +20,21 @@
 </script>
 
 <svelte:head>
-  <title>Modules par espace — Supervision</title>
+  <title>{t.titreMeta}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-5xl space-y-8 px-6 py-10">
   <header class="space-y-4">
-    <NavSuperAdmin actif="modules" />
+    <NavSuperAdmin actif="modules" libelles={data.tNav} />
     <div class="ui-entete space-y-2">
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-        Plateforme
+        {t.surtitre}
       </p>
       <h1 class="text-3xl font-semibold tracking-tight">
-        Modules par espace
+        {t.titre}
       </h1>
       <p class="text-encre-douce">
-        Chaque module s’active ou se désactive par espace, sans redéploiement.
-        Un module décoché ferme ses écrans et ses routes (403 pour l’API) au
-        prochain chargement ; le tableau de bord, la sécurité et les réglages
-        restent toujours accessibles. Tant qu’aucune case n’a été enregistrée,
-        l’espace garde tous ses modules.
+        {t.intro}
       </p>
     </div>
   </header>
@@ -45,13 +43,13 @@
     <p class="ui-alerte ui-alerte--danger" role="alert">{form.erreur}</p>
   {:else if form?.ok}
     <p class="ui-alerte ui-alerte--succes" role="status">
-      Modules enregistrés.
+      {t.enregistres}
     </p>
   {/if}
 
   {#if data.espaces.length === 0}
     <p class="ui-carte text-sm text-encre-douce">
-      Aucun espace. Créez d’abord un espace depuis la supervision.
+      {t.aucunEspace}
     </p>
   {:else}
     {#each data.espaces as espace (espace.id)}
@@ -62,7 +60,7 @@
             <h2 class="text-lg font-semibold">{espace.nom}</h2>
             <p class="text-xs text-encre-faine">{espace.slug}</p>
           </div>
-          <button class="ui-bouton" type="submit">Enregistrer</button>
+          <button class="ui-bouton" type="submit">{t.enregistrer}</button>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
           {#each data.flags as flag (flag.cle)}
@@ -80,7 +78,7 @@
                 <span class="block text-xs text-encre-douce">{flag.detail}</span>
                 {#if flag.ferme.length > 0}
                   <span class="block text-xs text-encre-faine">
-                    Ferme : {flag.ferme.join(", ")}
+                    {tf(t.ferme, { liste: flag.ferme.join(", ") })}
                   </span>
                 {/if}
               </span>
@@ -89,8 +87,7 @@
         </div>
         {#if espace.flags === null}
           <p class="text-xs text-encre-faine">
-            Aucun flag enregistré : l’espace garde tous ses modules. Décochez
-            puis enregistrez pour en fermer un.
+            {t.aucunFlag}
           </p>
         {/if}
       </form>

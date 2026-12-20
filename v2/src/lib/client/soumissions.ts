@@ -19,6 +19,18 @@ export const ATTENTE_SOUMISSION: Record<string, string> = {
   it: "Invio…",
   de: "Senden…",
   nl: "Versturen…",
+  pt: "A enviar…",
+  pl: "Wysyłanie…",
+  ru: "Отправка…",
+  "zh-CN": "发送中……",
+  ja: "送信中…",
+  ar: "جارٍ الإرسال…",
+  ro: "Se trimite…",
+  uk: "Надсилання…",
+  hi: "भेजा जा रहा है…",
+  bn: "পাঠানো হচ্ছে…",
+  id: "Mengirim…",
+  ur: "بھیجا جا رہا ہے…",
 };
 
 const FENETRE_MS = 2_000;

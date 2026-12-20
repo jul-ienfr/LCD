@@ -1,6 +1,6 @@
 import { redirect } from "@sveltejs/kit";
 import { ErreurMetier } from "@/domain/erreurs";
-import { appliquerOptout, statutFilValide, type StatutFil } from "@/domain/fil-voyageur";
+import { appliquerOptout, reponseEnRetard, statutFilValide, type StatutFil } from "@/domain/fil-voyageur";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleFilsVoyageurRepository } from "@/infrastructure/db/repositories/fils-voyageur-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
@@ -13,6 +13,7 @@ import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { messageFils } from "@/lib/i18n-fils";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
@@ -42,6 +43,7 @@ export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote", "operateur"]);
   const tenantId = tenantIdDeSession(session);
   const langue = langueRequete(event);
+  const t = traductionsFils(langue);
 
   const statutParam = event.url.searchParams.get("statut") ?? "";
   const logementId = event.url.searchParams.get("logement") ?? "";
@@ -49,6 +51,7 @@ export const load: PageServerLoad = async (event) => {
   const assigne = event.url.searchParams.get("assigne") ?? "";
 
   const depot = new DrizzleFilsVoyageurRepository();
+  const perimetre = await perimetreDeSession(session, tenantId);
   const [fils, logements] = await Promise.all([
     depot.listerParTenant(tenantId, {
       ...(statutFilValide(statutParam) ? { statut: statutParam as StatutFil } : {}),
@@ -57,14 +60,17 @@ export const load: PageServerLoad = async (event) => {
       ...(assigne === "aucun" ? { assigneA: null } : {}),
     }),
     filtrerParPerimetre(
-      await perimetreDeSession(session, tenantId),
+      perimetre,
       await new DrizzleLogementRepository().listerParTenant(tenantId),
     ),
   ]);
 
   const ids = new Set(logements.map((l) => l.id));
-  const filsVisibles = fils.filter(
-    (fil) => fil.logementId !== null && ids.has(fil.logementId),
+  // Un fil sans logement (contact WhatsApp inconnu) reste visible pour les
+  // comptes qui gèrent tout le parc ; un compte restreint ne voit que ses
+  // logements.
+  const filsVisibles = fils.filter((fil) =>
+    fil.logementId === null ? perimetre.toutLeTenant : ids.has(fil.logementId),
   );
   const nomsLogements = new Map(logements.map((l) => [l.id, l.nom]));
   // FR-027 : résumé agrégé en une requête au lieu d'un `listerMessages` par fil.
@@ -90,16 +96,21 @@ export const load: PageServerLoad = async (event) => {
       dernierContenu: dernier?.contenu ?? null,
       dernierCanal: dernier?.canal ?? null,
       dernierDate: dernier?.createdAt ?? fil.dernierMessageAt,
+      enRetard: reponseEnRetard(
+        dernier ? { sens: dernier.sens, createdAt: dernier.createdAt } : null,
+        fil.statut,
+      ),
     });
   }
 
   return {
-    t: traductionsFils(langue),
+    t,
     langue,
     lignes,
     logements: logements.map((logement) => ({ id: logement.id, nom: logement.nom })),
     filtres: { statut: statutParam, logement: logementId, recherche, assigne },
     ok: OK[event.url.searchParams.get("ok") ?? ""] ?? null,
+    okMessage: (() => { const code = OK[event.url.searchParams.get("ok") ?? ""]; return code ? messageFils(t, code) : null; })(),
     erreur: event.url.searchParams.get("erreur") ?? null,
   };
 };

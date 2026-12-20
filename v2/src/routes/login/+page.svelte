@@ -9,7 +9,7 @@
 </svelte:head>
 
 <main id="contenu" lang={data.langue} class="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-8 overflow-hidden px-6 py-12">
-  <div class="ui-orb -right-24 top-10 size-64" aria-hidden="true"></div>
+  <div class="ui-orb -end-24 top-10 size-64" aria-hidden="true"></div>
   <header class="relative space-y-3">
     <a class="inline-flex min-h-11 items-center gap-2.5 font-semibold tracking-tight" href="/">
       <span class="grid size-9 place-items-center rounded-xl bg-accent text-base font-black text-sur-accent">

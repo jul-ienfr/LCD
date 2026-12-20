@@ -1,12 +1,14 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import Kpi from "@/lib/components/ui/kpi.svelte";
-  import { traductionsCompta } from "@/lib/i18n-compta";
+  
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
 
-  const t = $derived(traductionsCompta(data.langue));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -75,7 +77,7 @@
     {/if}
     {#if !data.simulation.microPossible}
       <p class="ui-alerte ui-alerte--danger" role="alert">
-        {t.recettesSeuil(data.montants.seuil)}
+        {tf(t.recettesSeuil, { seuil: data.montants.seuil }, data.langue)}
       </p>
     {/if}
   </section>

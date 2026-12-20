@@ -14,25 +14,27 @@ import { withTenant } from "@/infrastructure/db/client";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { formaterEuros } from "@/lib/format";
 import { traductionsDetails } from "@/lib/i18n-details";
+import { traductionsEtatsDesLieux } from "@/lib/i18n-etats-des-lieux";
 import { logErreur } from "@/lib/logger";
 import { echecSaisie } from "@/lib/server/saisie";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
-
-const LIBELLES_TYPE = {
-  entree: "Entrée",
-  sortie: "Sortie",
-} as const;
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { formaterDateHeure } from "@/lib/i18n/formater";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsDetails(langue);
+  const tEdl = traductionsEtatsDesLieux(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const etat = await new DrizzleEtatsDesLieuxRepository().trouverParId(
     tenantId,
     event.params.id,
   );
-  if (!etat) error(404, "État des lieux introuvable");
+  if (!etat) error(404, tEdl.introuvable);
 
   const [logement, reservation] = await Promise.all([
     new DrizzleLogementRepository().trouverParId(tenantId, etat.logementId),
@@ -45,17 +47,17 @@ export const load: PageServerLoad = async (event) => {
   ]);
   const analyse = analyserEtatDesLieux(etat.lignes);
 
-  return {
-    t: traductionsDetails(langueRequete(event)),
+  return { tNav,
+    t,
     etat: {
       id: etat.id,
       ref: etat.ref,
       type: etat.type,
-      typeLabel: LIBELLES_TYPE[etat.type],
+      typeLabel: tEdl[etat.type],
       date: etat.date,
       notes: etat.notes || "—",
       notesValeur: etat.notes,
-      createdAt: etat.createdAt.toLocaleString("fr-FR"),
+      createdAt: formaterDateHeure(etat.createdAt, langue, "short"),
     },
     brouillon: estBrouillon(etat),
     etats: ETATS_BIEN.map((valeur) => ({
@@ -66,7 +68,7 @@ export const load: PageServerLoad = async (event) => {
     erreur: event.url.searchParams.get("erreur"),
     logement: logement
       ? { id: logement.id, nom: logement.nom, code: logement.code }
-      : { id: etat.logementId, nom: "Logement introuvable", code: "—" },
+      : { id: etat.logementId, nom: tEdl.logementIntrouvable, code: "—" },
     reservation: reservation
       ? {
           ref: reservation.ref,
@@ -100,6 +102,8 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
   completer: async (event) => {
+    const langue = langueRequete(event);
+    const tEdl = traductionsEtatsDesLieux(langue);
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -145,7 +149,7 @@ export const actions: Actions = {
       return echecSaisie(donnees, "inattendu", { statut: 500 });
     }
 
-    if (!resultat) error(404, "État des lieux introuvable");
+    if (!resultat) error(404, tEdl.introuvable);
 
     await withTenant(tenantId, (tx) =>
       tx.insert(auditLogs).values({

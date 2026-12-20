@@ -161,6 +161,9 @@ test.describe("recommandations de prix", () => {
     // 6. Aucun prix n'est modifié par un import : la réimportation ne réécrit
     //    ni les prix du catalogue ni le statut des décisions déjà prises.
     await page.selectOption('select[name="logementId"]', { label: NOM_LOGEMENT });
+    // Deux imports identiques à moins de 2 s sont un double envoi pour le
+    // garde anti-doublon ; la réimportation est ici un geste volontaire.
+    await page.waitForTimeout(2_100);
     await page.getByRole("button", { name: "Importer les recommandations" }).click();
     await expect(page.getByText(/Import terminé/)).toBeVisible();
     const apresReimport = await recommandations();

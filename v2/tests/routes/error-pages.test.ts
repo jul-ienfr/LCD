@@ -33,7 +33,7 @@ describe("pages d'erreur par surface (FR-020)", () => {
   it("le composant partagé affiche la référence et une sortie vers la surface", () => {
     const composant = lire("src/lib/components/erreur-surface.svelte");
     expect(composant).toContain("requestId");
-    expect(composant).toContain("Référence");
+    expect(composant).toContain("{t.reference}");
     expect(composant).toContain("href={accueil}");
   });
 

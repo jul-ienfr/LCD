@@ -20,6 +20,8 @@ import { echecSaisie } from "@/lib/server/saisie";
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsAvisVoyageur } from "@/lib/i18n-avis-voyageur";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
@@ -27,14 +29,9 @@ function texte(donnees: FormData, nom: string): string {
 
 const STATUTS_FILTRE: StatutAvis[] = ["invite", "recu", "publie", "masque"];
 
-const LIBELLES_STATUT: Record<string, string> = {
-  invite: "Invité",
-  recu: "Reçu, à modérer",
-  publie: "Publié",
-  masque: "Masqué",
-};
-
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsAvisVoyageur(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const filtre = event.url.searchParams.get("statut") ?? "";
@@ -55,13 +52,15 @@ export const load: PageServerLoad = async (event) => {
   const noms = new Map(logements.map((logement) => [logement.id, logement.nom]));
 
   return {
-    statut: statut ?? "",
+    langue,
+    t,
+    statut: statut ?? ("" as const),
     statuts: STATUTS_FILTRE,
-    libellesStatut: LIBELLES_STATUT,
+    libellesStatut: t.statuts,
     avis: avisVisibles.map((entree) => ({
       id: entree.id,
       ref: entree.ref,
-      logement: noms.get(entree.logementId) ?? "Logement",
+      logement: noms.get(entree.logementId) ?? t.logementInconnu,
       note: entree.note,
       commentaire: entree.commentaire,
       statut: entree.statut,
@@ -136,7 +135,10 @@ export const actions: Actions = {
     } catch (error) {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) {
-        return echecSaisie(donnees, error.message);
+        return echecSaisie(
+          donnees,
+          error.code === "LOGEMENT_HORS_PERIMETRE" ? "introuvable" : "saisie",
+        );
       }
       logErreur("avis-voyageur.moderer", error, { tenantId, id, action });
       return echecSaisie(donnees, "avis", { statut: 500 });

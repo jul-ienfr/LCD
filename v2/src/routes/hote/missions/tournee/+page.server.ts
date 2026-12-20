@@ -11,12 +11,15 @@ import { langueRequete } from "@/lib/server/langue";
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
+import { traductionsTournee } from "@/lib/i18n-tournee";
 
 /**
  * FR-056 — tournée du jour : ordre proposé des interventions d'un
  * prestataire (ou de tous), à partir des zones, adresses et heures fixes.
  */
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsTournee(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const params = event.url.searchParams;
@@ -83,7 +86,7 @@ export const load: PageServerLoad = async (event) => {
     };
   });
 
-  return {
+  return { t,
     langue: langueRequete(event),
     date,
     prestataire,

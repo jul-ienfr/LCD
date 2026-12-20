@@ -3,9 +3,12 @@ import {
   LIBELLES_MODE_PAIEMENT,
   modePaiementValide,
   montantPaiementValide,
+  montantRemboursable,
   refPaiementValide,
   resteAPayer,
+  totalNet,
   totalPaiements,
+  totalRemboursements,
 } from "@/domain/paiement";
 
 describe("paiement", () => {
@@ -14,7 +17,8 @@ describe("paiement", () => {
     expect(montantPaiementValide(0)).toBe(false);
     expect(montantPaiementValide(1.5)).toBe(false);
     expect(modePaiementValide("virement")).toBe(true);
-    expect(modePaiementValide("crypto")).toBe(false);
+    expect(modePaiementValide("crypto")).toBe(true);
+    expect(modePaiementValide("stripe")).toBe(true);
     expect(refPaiementValide("pay-12345678")).toBe(true);
     expect(refPaiementValide("court")).toBe(false);
   });
@@ -33,5 +37,30 @@ describe("paiement", () => {
   it("expose un libellé pour chaque mode", () => {
     expect(LIBELLES_MODE_PAIEMENT.virement).toBe("Virement");
     expect(LIBELLES_MODE_PAIEMENT.cb).toBe("Carte bancaire");
+  });
+
+  it("sépare encaissements et remboursements", () => {
+    const paiements = [
+      { montantCentimes: 100_000, type: "paiement" as const },
+      { montantCentimes: 30_000, type: "remboursement" as const },
+    ];
+    expect(totalPaiements(paiements)).toBe(100_000);
+    expect(totalRemboursements(paiements)).toBe(30_000);
+    expect(totalNet(paiements)).toBe(70_000);
+    expect(resteAPayer(100_000, paiements)).toBe(30_000);
+  });
+
+  it("calcule le restant remboursable d'un paiement", () => {
+    const paiement = { montantCentimes: 50_000, type: "paiement" as const };
+    expect(montantRemboursable(paiement, [])).toBe(50_000);
+    expect(
+      montantRemboursable(paiement, [{ montantCentimes: 20_000 }]),
+    ).toBe(30_000);
+    expect(
+      montantRemboursable(
+        { montantCentimes: 10_000, type: "remboursement" },
+        [],
+      ),
+    ).toBe(0);
   });
 });

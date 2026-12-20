@@ -149,7 +149,7 @@ export default async function PageRgpd({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[880px] text-left text-sm">
+          <table className="w-full min-w-[880px] text-start text-sm">
             <thead className="border-b border-bordure bg-surface-2 text-xs uppercase tracking-wide text-encre-faine">
               <tr>
                 <th className="p-3">Traitement</th>

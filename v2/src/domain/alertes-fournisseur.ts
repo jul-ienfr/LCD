@@ -4,6 +4,16 @@ import type { SanteSync } from "@/domain/sante-fournisseur";
 
 export type SeveriteAlerteFournisseur = "danger" | "alerte";
 
+/**
+ * Clés stables des messages d'alerte : l'UI résout le texte localisé à partir
+ * de cette clé et des paramètres, `message` restant le repli français.
+ */
+export type CleAlerteFournisseur =
+  | "disjoncteur"
+  | "erreur"
+  | "jamais"
+  | "retard";
+
 export interface AlerteFournisseur {
   id: string;
   severite: SeveriteAlerteFournisseur;
@@ -12,6 +22,8 @@ export interface AlerteFournisseur {
   logementId: string;
   fournisseurCode: CodeFournisseur;
   message: string;
+  cle: CleAlerteFournisseur;
+  parametres: Record<string, number>;
   ageMinutes: number | null;
 }
 
@@ -50,6 +62,8 @@ export function construireAlertesFournisseurs(
       alertes.push({
         ...base,
         severite: "danger",
+        cle: "disjoncteur",
+        parametres: { echecs: logement.echecsConsecutifs ?? 0 },
         message:
           `Mise en pause automatique (disjoncteur) après ${logement.echecsConsecutifs ?? 0} échecs consécutifs — reprise manuelle requise.`,
       });
@@ -62,6 +76,8 @@ export function construireAlertesFournisseurs(
       alertes.push({
         ...base,
         severite: "danger",
+        cle: "erreur",
+        parametres: {},
         message: "Dernière synchronisation en erreur.",
       });
       continue;
@@ -70,6 +86,8 @@ export function construireAlertesFournisseurs(
       alertes.push({
         ...base,
         severite: "alerte",
+        cle: "jamais",
+        parametres: {},
         message: "Aucune synchronisation enregistrée.",
       });
       continue;
@@ -82,6 +100,8 @@ export function construireAlertesFournisseurs(
       alertes.push({
         ...base,
         severite: "alerte",
+        cle: "retard",
+        parametres: { minutes: ageMinutes, seuil: SEUIL_RETARD_MINUTES },
         message: `Dernier pull il y a ${ageMinutes} min (seuil ${SEUIL_RETARD_MINUTES} min).`,
       });
     }

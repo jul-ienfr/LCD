@@ -1,14 +1,16 @@
-<script lang="ts">
-  import { traductionsCompta } from "@/lib/i18n-compta";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import Kpi from "@/lib/components/ui/kpi.svelte";
   import type { PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
-  import { traductionsZones } from "@/lib/i18n-zones";
+  
+  
 
   let { data }: { data: PageData } = $props();
-  const t = $derived(traductionsCompta(data.langue));
-  const tz = $derived(traductionsZones(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tz = $derived(data.tz);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -20,7 +22,7 @@
     <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
       {t.espace}
     </p>
-    <h1 class="text-3xl font-semibold tracking-tight">{t.titre(data.moisLibelle)}</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{tf(t.titre, { mois: data.moisLibelle }, data.langue)}</h1>
     <p class="text-encre-douce">{t.description}</p>
   </header>
 
@@ -28,7 +30,7 @@
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.precedent}>{t.precedent}</a>
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.courant}>{t.courant}</a>
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.suivant}>{t.suivant}</a>
-    <a class="ui-lien-action ml-auto text-sm" href="/hote/factures">{t.factures}</a>
+    <a class="ui-lien-action ms-auto text-sm" href="/hote/factures">{t.factures}</a>
     <a class="ui-lien-action text-sm" href="/hote/compta/rapprochement">{t.rapprochement}</a>
     <a class="ui-lien-action text-sm" href="/hote/compta/parametres">{t.parametresFiscaux}</a>
     <a class="ui-lien-action text-sm" href="/hote/compta/simulateur">{t.simulateur}</a>
@@ -55,7 +57,7 @@
   {/if}
 
   <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-bordure bg-surface p-3 text-sm">
-    <span class="font-medium">{t.exports(data.moisLibelle)}</span>
+    <span class="font-medium">{tf(t.exports, { mois: data.moisLibelle }, data.langue)}</span>
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/reservations?mois=${data.mois}${data.suffixeZone}`}>{t.resasCsv}</a>
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/factures?mois=${data.mois}${data.suffixeZone}`}>{t.facturesCsv}</a>
     <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={`/api/exports/paiements?mois=${data.mois}${data.suffixeZone}`}>{t.paiementsCsv}</a>
@@ -79,10 +81,10 @@
       <thead>
         <tr>
           <th>{t.colLogement}</th>
-          <th class="text-right">{t.colSejours}</th>
-          <th class="text-right">{t.colCa}</th>
-          <th class="text-right">{t.colFactures}</th>
-          <th class="text-right">{t.colTtc}</th>
+          <th class="text-end">{t.colSejours}</th>
+          <th class="text-end">{t.colCa}</th>
+          <th class="text-end">{t.colFactures}</th>
+          <th class="text-end">{t.colTtc}</th>
         </tr>
       </thead>
       <tbody>
@@ -90,12 +92,12 @@
           <tr>
             <td>
               {ligne.nom}
-              <span class="ml-2 text-xs text-encre-faine">{ligne.code}</span>
+              <span class="ms-2 text-xs text-encre-faine">{ligne.code}</span>
             </td>
-            <td class="text-right">{ligne.sejours}</td>
-            <td class="text-right">{ligne.ca}</td>
-            <td class="text-right">{ligne.factures}</td>
-            <td class="text-right">{ligne.ttc}</td>
+            <td class="text-end">{ligne.sejours}</td>
+            <td class="text-end">{ligne.ca}</td>
+            <td class="text-end">{ligne.factures}</td>
+            <td class="text-end">{ligne.ttc}</td>
           </tr>
         {/each}
       </tbody>
@@ -118,7 +120,7 @@
               <th>{t.colFacture}</th>
               <th>{t.colMode}</th>
               <th>{t.colReference}</th>
-              <th class="text-right">{t.colMontant}</th>
+              <th class="text-end">{t.colMontant}</th>
             </tr>
           </thead>
           <tbody>
@@ -134,7 +136,7 @@
                 </td>
                 <td>{paiement.mode}</td>
                 <td>{paiement.reference}</td>
-                <td class="text-right">{paiement.montant}</td>
+                <td class="text-end">{paiement.montant}</td>
               </tr>
             {/each}
           </tbody>

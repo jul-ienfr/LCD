@@ -34,11 +34,14 @@ import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
 
-function coutLibelle(centimes: number): string {
-  return centimes === 0 ? "Gratuit (local)" : formaterEuros(centimes);
+function coutLibelle(centimes: number, gratuit: string): string {
+  return centimes === 0 ? gratuit : formaterEuros(centimes);
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsCommunication(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const params = event.url.searchParams;
@@ -75,10 +78,9 @@ export const load: PageServerLoad = async (event) => {
 
   if (logement && params.has("intention")) {
     if (!configuration.actif) {
-      erreur =
-        "L’assistant est temporairement désactivé par le super-administrateur.";
+      erreur = t.aAssistantDesactive;
     } else if (!intentionValide(intention)) {
-      erreur = "L’intention est invalide.";
+      erreur = t.aIntentionInvalide;
     } else {
       const tons: TonAssistant[] = comparaison
         ? [...TONS_ASSISTANT]
@@ -106,7 +108,7 @@ export const load: PageServerLoad = async (event) => {
             tonLibelle: LIBELLES_TON[ton],
             texte: brouillon.texte,
             modele: brouillon.modele,
-            cout: coutLibelle(brouillon.coutEstimeCentimes),
+            cout: coutLibelle(brouillon.coutEstimeCentimes, t.aGratuitLocal),
             mots: compterMots(brouillon.texte),
             invite: brouillon.invite,
             alertes: brouillon.alertes,
@@ -128,8 +130,6 @@ export const load: PageServerLoad = async (event) => {
     consomme.nombre >= QUOTA_ASSISTANT_MENSUEL ||
     consomme.coutCentimes >= BUDGET_ASSISTANT_MENSUEL_CENTIMES;
 
-  const langue = langueRequete(event);
-
   return {
     t: traductionsCommunication(langue),
     langue,
@@ -137,9 +137,14 @@ export const load: PageServerLoad = async (event) => {
     logement: logement ? { id: logement.id, nom: logement.nom } : null,
     intentions: INTENTIONS_ASSISTANT.map((valeur) => ({
       valeur,
-      libelle: LIBELLES_INTENTION[valeur],
+      libelle:
+        t.intentions[valeur as keyof typeof t.intentions] ??
+        LIBELLES_INTENTION[valeur],
     })),
-    tons: TONS_ASSISTANT.map((valeur) => ({ valeur, libelle: LIBELLES_TON[valeur] })),
+    tons: TONS_ASSISTANT.map((valeur) => ({
+      valeur,
+      libelle: t.tons[valeur as keyof typeof t.tons] ?? LIBELLES_TON[valeur],
+    })),
     intention: intentionValide(intention) ? intention : "arrivee",
     ton: tonValide(tonDemande) ? tonDemande : "chaleureux",
     voyageur,
@@ -161,6 +166,7 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
   enregistrer: async (event) => {
+    const t = traductionsCommunication(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -216,7 +222,7 @@ export const actions = {
         retour(error.message);
       }
       logErreur("assistant.enregistrer", error, { tenantId, logementId });
-      retour("Erreur inattendue. Réessayez.");
+      retour(t.aErreurInattendue);
     }
 
     redirect(303, `/hote/messages?logement=${encodeURIComponent(logementId)}&ok=prepare`);

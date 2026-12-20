@@ -58,6 +58,8 @@ export class CanalRepositoryMemoire implements CanalRepository {
       actif: data.actif,
       exportActif: data.exportActif,
       bufferJours: data.bufferJours,
+      prixMode: data.prixMode ?? "regle",
+      prixValeur: data.prixValeur ?? 0,
       notes: data.notes,
       createdAt: maintenant,
       updatedAt: maintenant,
@@ -82,6 +84,8 @@ export class CanalRepositoryMemoire implements CanalRepository {
     canal.actif = data.actif;
     canal.exportActif = data.exportActif;
     canal.bufferJours = data.bufferJours;
+    if (data.prixMode !== undefined) canal.prixMode = data.prixMode;
+    if (data.prixValeur !== undefined) canal.prixValeur = data.prixValeur;
     canal.notes = data.notes;
     canal.updatedAt = new Date();
     return canal;

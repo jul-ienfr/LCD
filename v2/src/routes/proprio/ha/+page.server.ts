@@ -16,7 +16,12 @@
  */
 
 import { isRedirect } from "@sveltejs/kit";
+import { cacheEtatsHa } from "@/domain/ha/cache-etats";
 import { etatAffichable } from "@/domain/ha/fraicheur";
+import {
+  etatsFraisPourLogement,
+  fusionnerEtatsFrais,
+} from "@/lib/server/etats-ha-affichage";
 import { DrizzleDroitsHaRepository } from "@/infrastructure/db/repositories/droits-ha-repository";
 import { DrizzleEtatsHaRepository } from "@/infrastructure/db/repositories/etats-ha-repository";
 import { DrizzleLogementProprietaireRepository } from "@/infrastructure/db/repositories/logement-proprietaire-repository";
@@ -73,7 +78,21 @@ export const load: PageServerLoad = async (event) => {
       .map((droit) => `${droit.capacite}:${droit.cible}`),
   );
 
-  const etats = etatsBruts
+  // Cache 30 s (T027) : valeur déjà lue affichée tout de suite, rafraîchissement
+  // lancé en arrière-plan sinon. Jamais la fenêtre du séjour dans ce cache.
+  const cibles = etatsBruts.map((etat) => etat.cible);
+  const etatsFrais = cacheEtatsHa.lire(tenantId, logement.id);
+  if (!etatsFrais && box && cibles.length > 0) {
+    void etatsFraisPourLogement({
+      tenantId,
+      logementId: logement.id,
+      boxId: box.boxId,
+      cibles,
+    }).catch(() => {});
+  }
+  const etatsAffiches = fusionnerEtatsFrais(etatsBruts, etatsFrais, maintenant);
+
+  const etats = etatsAffiches
     // La porte n'est pas montrée du tout : pas de bouton grisé, pas de ligne.
     .filter((etat) => !INTERDITES_PROPRIETAIRE.has(etat.capacite))
     .map((etat) => {

@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { ConsommablesRepository } from "@/application/ports/consommables-repository";
 import type {
   Consommable,
@@ -26,6 +26,28 @@ function versDomaine(
 }
 
 export class DrizzleConsommablesRepository implements ConsommablesRepository {
+  async listerParTenant(
+    tenantId: string,
+    logementIds?: readonly string[],
+  ): Promise<Consommable[]> {
+    if (logementIds && logementIds.length === 0) return [];
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(consommables)
+        .where(
+          and(
+            eq(consommables.tenantId, tenantId),
+            logementIds && logementIds.length > 0
+              ? inArray(consommables.logementId, [...logementIds])
+              : undefined,
+          ),
+        )
+        .orderBy(asc(consommables.logementId), asc(consommables.label));
+      return rows.map(versDomaine);
+    });
+  }
+
   async listerParLogement(
     tenantId: string,
     logementId: string,

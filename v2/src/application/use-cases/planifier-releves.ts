@@ -78,18 +78,21 @@ export function proprietairesDistincts(
     proprietaireId: string;
     proprietaireNom: string;
     proprietaireEmail?: string | null;
+    proprietaireLangue?: string | null;
   }[],
 ): {
   proprietaireId: string;
   proprietaireNom: string;
   proprietaireEmail: string | null;
+  proprietaireLangue: string;
 }[] {
-  const vus = new Map<string, { nom: string; email: string | null }>();
+  const vus = new Map<string, { nom: string; email: string | null; langue: string }>();
   for (const mandat of mandats) {
     if (!vus.has(mandat.proprietaireId)) {
       vus.set(mandat.proprietaireId, {
         nom: mandat.proprietaireNom,
         email: mandat.proprietaireEmail ?? null,
+        langue: mandat.proprietaireLangue ?? "fr",
       });
     }
   }
@@ -97,5 +100,6 @@ export function proprietairesDistincts(
     proprietaireId,
     proprietaireNom: entree.nom,
     proprietaireEmail: entree.email,
+    proprietaireLangue: entree.langue,
   }));
 }

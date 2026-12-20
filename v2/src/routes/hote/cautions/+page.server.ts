@@ -1,6 +1,8 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
+import { and, asc, eq, inArray, like } from "drizzle-orm";
 import { ChangerStatutCaution } from "@/application/use-cases/changer-statut-caution";
 import { CreerCaution } from "@/application/use-cases/creer-caution";
+import { GererCaution } from "@/application/use-cases/gerer-caution";
 import {
   ajouterJours,
   decalerMois,
@@ -10,6 +12,7 @@ import {
 } from "@/domain/calendrier";
 import {
   LIBELLES_STATUT_CAUTION,
+  planifierRepriseCaution,
   type StatutCaution,
 } from "@/domain/caution";
 import { ErreurMetier } from "@/domain/erreurs";
@@ -19,11 +22,14 @@ import {
   validationRequise,
 } from "@/domain/validation-sensible";
 import { withTenant } from "@/infrastructure/db/client";
+import { creerPaiementStripe } from "@/infrastructure/adapters/paiement-stripe";
 import { DrizzleCautionRepository } from "@/infrastructure/db/repositories/caution-repository";
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { DrizzleValidationSensibleRepository } from "@/infrastructure/db/repositories/validation-sensible-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
+import { jourParis } from "@/lib/date-paris";
+import { env } from "@/lib/env";
 import { logErreur } from "@/lib/logger";
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import {
@@ -33,6 +39,8 @@ import {
 } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsFinance } from "@/lib/i18n-finance";
+import { formaterAvecOptions } from "@/lib/i18n/formater";
 
 const STATUTS: StatutCaution[] = ["recue", "restituee", "retenue"];
 
@@ -45,6 +53,9 @@ function retour(mois: string, suffixe: string): never {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsFinance(langue);
   const session = requireRole(event, ["admin", "hote", "comptable"]);
   const tenantId = tenantIdDeSession(session);
   const moisParam = event.url.searchParams.get("mois");
@@ -93,13 +104,60 @@ export const load: PageServerLoad = async (event) => {
   const cautions = toutesCautions.filter((caution) => ids.has(caution.reservationId));
   const parReservation = new Map(cautions.map((caution) => [caution.reservationId, caution]));
 
-  const langue = langueRequete(event);
-  const moisLibelle = new Intl.DateTimeFormat(langue === "fr" ? "fr-FR" : langue, {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${mois}-01T12:00:00Z`));
+  // Historique des gestes de caution : le journal d'audit porte déjà chaque
+  // création, empreinte, capture, renouvellement et libération.
+  const historiqueParCaution = new Map<
+    string,
+    { action: string; qui: string; date: string; montantCentimes: number | null }[]
+  >();
+  if (cautions.length > 0) {
+    const journal = await withTenant(tenantId, (tx) =>
+      tx
+        .select({
+          cible: auditLogs.cible,
+          action: auditLogs.action,
+          qui: auditLogs.qui,
+          createdAt: auditLogs.createdAt,
+          payload: auditLogs.payload,
+        })
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.tenantId, tenantId),
+            inArray(
+              auditLogs.cible,
+              cautions.map((caution) => caution.id),
+            ),
+            like(auditLogs.action, "caution.%"),
+          ),
+        )
+        .orderBy(asc(auditLogs.createdAt))
+        .limit(500),
+    );
+    for (const ligne of journal) {
+      if (!ligne.cible) continue;
+      const payload = ligne.payload;
+      const montant =
+        typeof payload?.montantRetenuCentimes === "number"
+          ? payload.montantRetenuCentimes
+          : typeof payload?.montantCentimes === "number"
+            ? payload.montantCentimes
+            : null;
+      const liste = historiqueParCaution.get(ligne.cible) ?? [];
+      liste.push({
+        action: ligne.action,
+        qui: ligne.qui,
+        date: ligne.createdAt.toISOString().slice(0, 16).replace("T", " "),
+        montantCentimes: montant,
+      });
+      historiqueParCaution.set(ligne.cible, liste);
+    }
+  }
 
-  return {
+  const aujourdHui = jourParis();
+  const moisLibelle = formaterAvecOptions(new Date(`${mois}-01T12:00:00Z`), langue, { month: "long", year: "numeric" });
+
+  return { t,
     langue,
     mois,
     moisLibelle,
@@ -119,9 +177,39 @@ export const load: PageServerLoad = async (event) => {
               id: caution.id,
               montant: formaterEuros(caution.montantCentimes),
               statut: caution.statut,
+              mode: caution.mode,
+              empreinteActive: Boolean(caution.empreinteId),
+              expireLe: caution.expireLe
+                ? caution.expireLe.toISOString().slice(0, 10)
+                : null,
+              expireBientot: caution.expireLe
+                ? caution.expireLe.getTime() <= Date.now() + 2 * 86_400_000
+                : false,
+              expireAvantDepart: caution.expireLe
+                ? caution.expireLe.toISOString().slice(0, 10) < reservation.fin
+                : false,
               libelle: LIBELLES_STATUT_CAUTION[caution.statut],
               dateReception: caution.dateReception,
               dateRestitution: caution.dateRestitution,
+              renouveleeLe: caution.renouveleeLe
+                ? caution.renouveleeLe.toISOString().slice(0, 10)
+                : null,
+              reprise: planifierRepriseCaution({
+                fin: reservation.fin,
+                expireLe: caution.expireLe,
+                aujourdHui,
+              }),
+              historique: (historiqueParCaution.get(caution.id) ?? []).map(
+                (entree) => ({
+                  action: entree.action,
+                  qui: entree.qui,
+                  date: entree.date,
+                  montant:
+                    entree.montantCentimes !== null
+                      ? formaterEuros(entree.montantCentimes)
+                      : null,
+                }),
+              ),
               montantRetenu:
                 caution.montantRetenuCentimes > 0
                   ? formaterEuros(caution.montantRetenuCentimes)
@@ -206,7 +294,340 @@ export const actions = {
     retour(mois, "creee");
   },
 
+  empreinte: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsFinance(langue);
+    const session = requireRole(event, ["admin", "hote", "comptable"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const mois = texte(donnees, "mois");
+    const reservationId = texte(donnees, "reservationId");
+    const montantCentimes = centimesDepuisSaisie(texte(donnees, "montantEuros"));
+
+    if (
+      !reservationId ||
+      montantCentimes === null ||
+      montantCentimes <= 0 ||
+      !env.STRIPE_SECRET_KEY
+    ) {
+      retour(mois, "erreur");
+    }
+
+    try {
+      const reservation = await new DrizzleReservationRepository().trouverParId(
+        tenantId,
+        reservationId,
+      );
+      if (!reservation) {
+        throw new ErreurMetier("CAUTION_INVALIDE", t.errReservationIntrouvable);
+      }
+
+      const joursAvant = Math.ceil(
+        (Date.parse(`${reservation.debut}T00:00:00Z`) - Date.now()) /
+          86_400_000,
+      );
+      const base = event.url.origin;
+      const queryMois = `mois=${encodeURIComponent(mois)}`;
+      const resultat = await new GererCaution(
+        new DrizzleCautionRepository(),
+        creerPaiementStripe(),
+      ).initierEmpreinte({
+        tenantId,
+        reservationId,
+        montantCentimes,
+        emailClient: reservation.clientEmail ?? undefined,
+        autorisationEtendue: joursAvant > 7,
+        successUrl: `${base}/hote/cautions?${queryMois}&caution=empreinte_ok`,
+        cancelUrl: `${base}/hote/cautions?${queryMois}&caution=empreinte_annulee`,
+      });
+
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "caution.empreinte",
+          cible: resultat.caution.id,
+          ref: resultat.caution.reservationId,
+          payload: {
+            montantCentimes,
+            mode: "empreinte",
+            autorisationEtendue: joursAvant > 7,
+          },
+        }),
+      );
+
+      if (resultat.url) redirect(303, resultat.url);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (!(error instanceof ErreurMetier)) {
+        logErreur("cautions.empreinte", error, { tenantId, reservationId });
+      }
+      retour(mois, "erreur");
+    }
+
+    retour(mois, "ok");
+  },
+
+  capturer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsFinance(langue);
+    const session = requireRole(event, ["admin", "hote", "comptable"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const mois = texte(donnees, "mois");
+    const cautionId = texte(donnees, "cautionId");
+    const montantRetenuCentimes = centimesDepuisSaisie(
+      texte(donnees, "montantRetenuEuros"),
+    );
+
+    if (!cautionId || montantRetenuCentimes === null || montantRetenuCentimes <= 0) {
+      retour(mois, "erreur");
+    }
+
+    try {
+      const caution = await new DrizzleCautionRepository().trouverParId(
+        tenantId,
+        cautionId,
+      );
+      if (
+        !caution ||
+        caution.mode !== "empreinte" ||
+        caution.statut !== "recue" ||
+        !caution.empreinteId
+      ) {
+        throw new ErreurMetier("CAUTION_INVALIDE", t.errEmpreinteInactive);
+      }
+      const motif = texte(donnees, "motifRetenue").slice(0, 500) || t.captureCaution;
+
+      if (validationRequise("caution_retenue", montantRetenuCentimes)) {
+        const repo = new DrizzleValidationSensibleRepository();
+        const existante = await repo.trouverEnAttente(
+          tenantId,
+          "caution_retenue",
+          cautionId,
+        );
+        if (existante) {
+          redirect(
+            303,
+            `/hote/cautions?mois=${encodeURIComponent(mois)}&validation=en_attente`,
+          );
+        }
+        await repo.creer({
+          tenantId,
+          type: "caution_retenue",
+          cibleId: cautionId,
+          ref: caution.reservationId,
+          montantCentimes: montantRetenuCentimes,
+          payload: {
+            captureStripe: true,
+            montantRetenuCentimes,
+            motifRetenue: motif,
+          },
+          demandeurId: session.user.id,
+          demandeurEmail: session.user.email,
+        });
+        await withTenant(tenantId, (tx) =>
+          tx.insert(auditLogs).values({
+            tenantId,
+            qui: session.user.email,
+            action: "caution.validation_demandee",
+            cible: cautionId,
+            ref: caution.reservationId,
+            payload: { montantRetenuCentimes, captureStripe: true },
+          }),
+        );
+        redirect(
+          303,
+          `/hote/cautions?mois=${encodeURIComponent(mois)}&validation=en_attente`,
+        );
+      }
+
+      await new GererCaution(
+        new DrizzleCautionRepository(),
+        creerPaiementStripe(),
+      ).capturer({
+        tenantId,
+        cautionId,
+        montantRetenuCentimes,
+        motif,
+      });
+
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "caution.capture_stripe",
+          cible: cautionId,
+          ref: caution.reservationId,
+          payload: { montantRetenuCentimes, motif },
+        }),
+      );
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (!(error instanceof ErreurMetier)) {
+        logErreur("cautions.capturer", error, { tenantId, cautionId });
+      }
+      retour(mois, "erreur");
+    }
+
+    retour(mois, "ok");
+  },
+
+  rembourser: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsFinance(langue);
+    const session = requireRole(event, ["admin", "comptable"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const mois = texte(donnees, "mois");
+    const cautionId = texte(donnees, "cautionId");
+
+    if (!cautionId) retour(mois, "erreur");
+
+    try {
+      const caution = await new DrizzleCautionRepository().trouverParId(
+        tenantId,
+        cautionId,
+      );
+      if (
+        !caution ||
+        caution.mode !== "empreinte" ||
+        caution.statut !== "retenue" ||
+        !caution.empreinteId
+      ) {
+        throw new ErreurMetier("CAUTION_INVALIDE", t.errCaptureIntrouvable);
+      }
+      const paiement = creerPaiementStripe();
+      if (!paiement.rembourser) {
+        throw new ErreurMetier("CAUTION_INVALIDE", t.errRemboursementIndisponible);
+      }
+      const montant =
+        caution.montantRetenuCentimes || caution.montantCaptureCentimes;
+      await paiement.rembourser(caution.empreinteId, montant);
+      await new DrizzleCautionRepository().changerStatut(tenantId, cautionId, {
+        statut: "restituee",
+        dateRestitution: new Date().toISOString().slice(0, 10),
+        montantRetenuCentimes: 0,
+      });
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "caution.rembourser",
+          cible: cautionId,
+          ref: caution.reservationId,
+          payload: { montantCentimes: montant },
+        }),
+      );
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (!(error instanceof ErreurMetier)) {
+        logErreur("cautions.rembourser", error, { tenantId, cautionId });
+      }
+      retour(mois, "erreur");
+    }
+
+    retour(mois, "ok");
+  },
+
+  renouveler: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsFinance(langue);
+    const session = requireRole(event, ["admin", "hote", "comptable"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const mois = texte(donnees, "mois");
+    const cautionId = texte(donnees, "cautionId");
+
+    if (!cautionId) retour(mois, "erreur");
+
+    try {
+      const caution = await new DrizzleCautionRepository().trouverParId(
+        tenantId,
+        cautionId,
+      );
+      if (!caution || caution.mode !== "empreinte" || caution.statut !== "recue") {
+        throw new ErreurMetier("CAUTION_INVALIDE", t.errEmpreinteInactive);
+      }
+      const reservation = await new DrizzleReservationRepository().trouverParId(
+        tenantId,
+        caution.reservationId,
+      );
+      const base = event.url.origin;
+      const queryMois = `mois=${encodeURIComponent(mois)}`;
+      const resultat = await new GererCaution(
+        new DrizzleCautionRepository(),
+        creerPaiementStripe(),
+      ).renouveler({
+        tenantId,
+        reservationId: caution.reservationId,
+        montantCentimes: caution.montantCentimes,
+        emailClient: reservation?.clientEmail ?? undefined,
+        autorisationEtendue: true,
+        successUrl: `${base}/hote/cautions?${queryMois}&caution=empreinte_ok`,
+        cancelUrl: `${base}/hote/cautions?${queryMois}&caution=empreinte_annulee`,
+      });
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "caution.renouvelee",
+          cible: cautionId,
+          ref: caution.reservationId,
+          payload: { montantCentimes: caution.montantCentimes },
+        }),
+      );
+      if (resultat.url) redirect(303, resultat.url);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (!(error instanceof ErreurMetier)) {
+        logErreur("cautions.renouveler", error, { tenantId, cautionId });
+      }
+      retour(mois, "erreur");
+    }
+
+    retour(mois, "ok");
+  },
+
+  liberer: async (event) => {
+    const session = requireRole(event, ["admin", "hote", "comptable"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const mois = texte(donnees, "mois");
+    const cautionId = texte(donnees, "cautionId");
+
+    if (!cautionId || !env.STRIPE_SECRET_KEY) retour(mois, "erreur");
+
+    try {
+      const caution = await new GererCaution(
+        new DrizzleCautionRepository(),
+        creerPaiementStripe(),
+      ).liberer(tenantId, cautionId);
+
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "caution.liberer",
+          cible: caution.id,
+          ref: caution.reservationId,
+          payload: { montantCentimes: caution.montantCentimes },
+        }),
+      );
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (!(error instanceof ErreurMetier)) {
+        logErreur("cautions.liberer", error, { tenantId, cautionId });
+      }
+      retour(mois, "erreur");
+    }
+
+    retour(mois, "ok");
+  },
+
   statut: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsFinance(langue);
     const session = requireRole(event, ["admin", "hote", "comptable"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -238,7 +659,7 @@ export const actions = {
           tenantId,
           cautionId,
         );
-        if (!cautionAvant) throw new ErreurMetier("CAUTION_INVALIDE", "Caution introuvable.");
+        if (!cautionAvant) throw new ErreurMetier("CAUTION_INVALIDE", t.errCautionIntrouvable);
         await repo.creer({
           tenantId,
           type: "caution_retenue",
@@ -275,7 +696,7 @@ export const actions = {
         montantRetenuCentimes,
         motifRetenue: texte(donnees, "motifRetenue"),
       });
-      if (!caution) throw new ErreurMetier("CAUTION_INVALIDE", "Mise à jour impossible.");
+      if (!caution) throw new ErreurMetier("CAUTION_INVALIDE", t.errMajImpossible);
 
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({
@@ -302,6 +723,8 @@ export const actions = {
   },
 
   deciderValidation: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsFinance(langue);
     const session = requireRole(event, ["admin", "comptable"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -336,17 +759,37 @@ export const actions = {
           typeof validation.payload.motifRetenue === "string"
             ? validation.payload.motifRetenue
             : "";
-        const caution = await new ChangerStatutCaution(
-          new DrizzleCautionRepository(),
-        ).executer({
+        const repoCaution = new DrizzleCautionRepository();
+        const cautionAvant = await repoCaution.trouverParId(
           tenantId,
-          cautionId: validation.cibleId,
-          statut: "retenue",
-          montantRetenuCentimes,
-          motifRetenue,
-        });
-        if (!caution) {
-          throw new ErreurMetier("CAUTION_INVALIDE", "Caution introuvable.");
+          validation.cibleId,
+        );
+        if (
+          validation.payload.captureStripe === true &&
+          cautionAvant?.mode === "empreinte"
+        ) {
+          await new GererCaution(
+            repoCaution,
+            creerPaiementStripe(),
+          ).capturer({
+            tenantId,
+            cautionId: validation.cibleId,
+            montantRetenuCentimes,
+            motif: motifRetenue,
+          });
+        } else {
+          const caution = await new ChangerStatutCaution(
+            repoCaution,
+          ).executer({
+            tenantId,
+            cautionId: validation.cibleId,
+            statut: "retenue",
+            montantRetenuCentimes,
+            motifRetenue,
+          });
+          if (!caution) {
+            throw new ErreurMetier("CAUTION_INVALIDE", t.errCautionIntrouvable);
+          }
         }
       }
 

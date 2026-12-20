@@ -7,7 +7,9 @@ import {
   validerEvaluationMenage,
   type Menage,
 } from "@/domain/menage";
+import { ajouterJours } from "@/domain/calendrier";
 import { ErreurMetier } from "@/domain/erreurs";
+import { jourParis } from "@/lib/date-paris";
 import type { ConsommablesRepository } from "../ports/consommables-repository";
 import type { LogementRepository } from "../ports/logement-repository";
 import type { MenageReferentielRepository } from "../ports/menage-referentiel-repository";
@@ -106,12 +108,31 @@ export interface EnregistrerMenageInput {
   notes?: string;
   taches: readonly { piece?: string; libelle: string; fait?: boolean }[];
   qui: string;
+  /** Horodatage injectable : la règle « fait le jour prévu » est testable. */
+  maintenant?: Date;
+}
+
+function heureParis(date: Date): string {
+  return new Intl.DateTimeFormat("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Europe/Paris",
+  }).format(date);
+}
+
+function heureSaisieValide(heure: string | null | undefined): string | null {
+  const propre = (heure ?? "").trim().replace("h", ":");
+  return /^\d{2}:\d{2}$/.test(propre) ? propre : null;
 }
 
 export class EnregistrerMenage {
   constructor(
     private readonly menages: MenagesRepository,
     private readonly consommables: ConsommablesRepository,
+    /** Fournis par l'écran pour vérifier l'occupation et le check-in suivant. */
+    private readonly reservations?: ReservationRepository,
+    private readonly logements?: LogementRepository,
   ) {}
 
   async executer(input: EnregistrerMenageInput): Promise<Menage> {
@@ -130,10 +151,65 @@ export class EnregistrerMenage {
     });
 
     const etaitFait = menage.statut === "fait";
+    let faitLe: Date | null | undefined;
+    let probleme: string | null | undefined;
+
+    // La validation tardive n'est pas refusée : elle est enregistrée et un
+    // problème explicite est conservé pour que l'équipe puisse corriger.
+    if (input.statut === "fait" && !etaitFait) {
+      const maintenant = input.maintenant ?? new Date();
+      faitLe = maintenant;
+      const problemes: string[] = [];
+      const jour = jourParis(maintenant);
+      if (jour > menage.date) {
+        problemes.push(
+          `Ménage validé le ${jour} après la date prévue du ${menage.date}.`,
+        );
+      }
+      if (this.reservations && this.logements) {
+        const logement = await this.logements.trouverParId(
+          input.tenantId,
+          menage.logementId,
+        );
+        const chevauchements = await this.reservations.listerChevauchements(
+          input.tenantId,
+          menage.logementId,
+          menage.date,
+          ajouterJours(menage.date, 1),
+        );
+        const suivant = chevauchements.find(
+          (reservation) =>
+            reservation.id !== menage.reservationId &&
+            reservation.statut !== "annulee" &&
+            reservation.debut <= menage.date,
+        );
+        if (suivant) {
+          if (suivant.debut < menage.date) {
+            problemes.push(
+              "Un voyageur était déjà dans le logement : le ménage a été fait après son arrivée.",
+            );
+          } else {
+            const checkin = heureSaisieValide(logement?.checkinHeure);
+            if (checkin && heureParis(maintenant) >= checkin) {
+              problemes.push(
+                `Ménage validé après le check-in de ${checkin} du voyageur suivant.`,
+              );
+            }
+          }
+        }
+      }
+      probleme = problemes.length > 0 ? problemes.join(" ") : null;
+    } else if (input.statut !== "fait") {
+      faitLe = null;
+      probleme = null;
+    }
+
     const misAJour = await this.menages.mettreAJour(input.tenantId, menage.id, {
       statut: input.statut,
       notes: valide.notes,
       taches: valide.taches,
+      faitLe,
+      probleme,
     });
 
     if (input.statut === "fait" && !etaitFait) {

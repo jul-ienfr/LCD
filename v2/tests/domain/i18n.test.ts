@@ -19,7 +19,11 @@ describe("i18n voyageur", () => {
     expect(langueDepuisParam("NL")).toBe("nl");
     // Le staff garde ses cinq langues : le néerlandais n'y entre pas.
     expect(LANGUES).toEqual(["fr", "en", "it", "es", "de"]);
-    expect(LANGUES_VOYAGEUR).toEqual(["fr", "en", "it", "es", "de", "nl"]);
+    expect(LANGUES_VOYAGEUR).toEqual([
+      "fr", "en", "de", "nl", "es", "it", "pt", "pl", "ru",
+      "zh-CN", "ja", "ar", "uk", "ro",
+      "hi", "bn", "id", "ur",
+    ]);
   });
 
   it("fournit les mêmes clés dans les 6 langues voyageur", () => {

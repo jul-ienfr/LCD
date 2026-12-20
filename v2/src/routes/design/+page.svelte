@@ -8,40 +8,43 @@
   import RechercheGlobale from "@/lib/components/ui/recherche-globale.svelte";
   import ResumePrix from "@/lib/components/ui/resume-prix.svelte";
   import SelecteurLangue from "@/lib/components/ui/selecteur-langue.svelte";
+  import type { PageData } from "./$types";
+
+  let { data }: { data: PageData } = $props();
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
-  <title>Design system — LCD Parc</title>
+  <title>{t.titreMeta}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-5xl space-y-10 px-6 py-12">
   <header class="ui-entete space-y-2">
     <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-      Galerie · QA visuelle
+      {t.surtitre}
     </p>
-    <h1 class="text-3xl font-semibold tracking-tight">Design system</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
     <p class="text-encre-douce">
-      Tous les composants de base, rendus par le thème actif. Cette page doit
-      rester lisible sans JavaScript et en mode sombre.
+      {t.intro}
     </p>
   </header>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Boutons</h2>
+    <h2 class="text-xl font-semibold">{t.boutonsTitre}</h2>
     <div class="flex flex-wrap gap-3">
-      <button class="ui-bouton ui-bouton--primaire" type="button">Primaire</button>
-      <button class="ui-bouton ui-bouton--secondaire" type="button">Secondaire</button>
-      <button class="ui-bouton ui-bouton--encre" type="button">Encre</button>
-      <button class="ui-bouton ui-bouton--fantome" type="button">Fantôme</button>
-      <button class="ui-bouton ui-bouton--danger" type="button">Danger</button>
-      <button class="ui-bouton ui-bouton--primaire ui-bouton--petit" type="button">Petit</button>
+      <button class="ui-bouton ui-bouton--primaire" type="button">{t.boutonPrimaire}</button>
+      <button class="ui-bouton ui-bouton--secondaire" type="button">{t.boutonSecondaire}</button>
+      <button class="ui-bouton ui-bouton--encre" type="button">{t.boutonEncre}</button>
+      <button class="ui-bouton ui-bouton--fantome" type="button">{t.boutonFantome}</button>
+      <button class="ui-bouton ui-bouton--danger" type="button">{t.boutonDanger}</button>
+      <button class="ui-bouton ui-bouton--primaire ui-bouton--petit" type="button">{t.boutonPetit}</button>
     </div>
   </section>
 
   <section class="grid gap-4 md:grid-cols-3">
-    {#each [["Carte", "Surface, bordure, rayon, ombre et densité viennent du thème."], ["KPI", "Une valeur, un libellé, aucune dépendance."], ["Badge", "Statut lisible, couleur sémantique fixe."]] as [titre, texte]}
+    {#each [[t.carteTitre, t.carteTexte], [t.kpiTitre, t.kpiTexte], [t.badgeTitre, t.badgeTexte]] as [titre, texte]}
       <article class="ui-carte space-y-2">
-        <span class="ui-badge ui-badge--accent">Exemple</span>
+        <span class="ui-badge ui-badge--accent">{t.badgeExemple}</span>
         <h3 class="font-semibold">{titre}</h3>
         <p class="text-sm text-encre-douce">{texte}</p>
       </article>
@@ -49,212 +52,194 @@
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Champs</h2>
+    <h2 class="text-xl font-semibold">{t.champsTitre}</h2>
     <div class="grid gap-4 md:grid-cols-2">
       <label class="space-y-2">
-        <span class="ui-label">Nom</span>
-        <input class="ui-champ" placeholder="Séjour" />
+        <span class="ui-label">{t.champNom}</span>
+        <input class="ui-champ" placeholder={t.champNomPlaceholder} />
       </label>
       <label class="space-y-2">
-        <span class="ui-label">Arrivée</span>
+        <span class="ui-label">{t.champArrivee}</span>
         <input class="ui-champ" type="date" />
       </label>
       <label class="space-y-2 md:col-span-2">
-        <span class="ui-label">Message</span>
-        <textarea class="ui-champ" rows="3" placeholder="Texte…"></textarea>
+        <span class="ui-label">{t.champMessage}</span>
+        <textarea class="ui-champ" rows="3" placeholder={t.champMessagePlaceholder}></textarea>
       </label>
     </div>
   </section>
 
   <section class="ui-carte space-y-3">
-    <h2 class="text-xl font-semibold">Alertes</h2>
-    <p role="status" class="ui-alerte">Information neutre.</p>
-    <p class="ui-alerte ui-alerte--ok" role="status">Opération réussie.</p>
-    <p role="status" class="ui-alerte ui-alerte--alerte">Attention requise.</p>
-    <p class="ui-alerte ui-alerte--danger" role="alert">Erreur bloquante.</p>
+    <h2 class="text-xl font-semibold">{t.alertesTitre}</h2>
+    <p role="status" class="ui-alerte">{t.alerteInfo}</p>
+    <p class="ui-alerte ui-alerte--ok" role="status">{t.alerteOk}</p>
+    <p role="status" class="ui-alerte ui-alerte--alerte">{t.alerteAttention}</p>
+    <p class="ui-alerte ui-alerte--danger" role="alert">{t.alerteDanger}</p>
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Tableau</h2>
+    <h2 class="text-xl font-semibold">{t.tableauTitre}</h2>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       class="w-full min-w-0 overflow-x-auto"
       role="region"
-      tabindex="0" aria-label="Tableau de démonstration"
+      tabindex="0" aria-label={t.tableauDemoAria}
     >
       <table class="ui-tableau">
-        <caption class="sr-only">Exemple de tableau avec badge de statut</caption>
+        <caption class="sr-only">{t.tableauDemoCaption}</caption>
         <thead>
-          <tr><th>Logement</th><th>Ville</th><th>Statut</th></tr>
+          <tr><th>{t.colLogement}</th><th>{t.colVille}</th><th>{t.colStatut}</th></tr>
         </thead>
         <tbody>
-          <tr><td>Santa Severa</td><td>Saint-Laurent-du-Var</td><td><span class="ui-badge ui-badge--ok">Actif</span></td></tr>
-          <tr><td>Villa des Pins</td><td>Antibes</td><td><span class="ui-badge ui-badge--alerte">À vérifier</span></td></tr>
+          <tr><td>Santa Severa</td><td>Saint-Laurent-du-Var</td><td><span class="ui-badge ui-badge--ok">{t.statutActif}</span></td></tr>
+          <tr><td>Villa des Pins</td><td>Antibes</td><td><span class="ui-badge ui-badge--alerte">{t.statutAVerifier}</span></td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
-  <nav class="ui-nav" aria-label="Navigation de démonstration">
-    <a class="ui-nav-lien" href="/design" aria-current="page">Actif</a>
-    <a class="ui-nav-lien" href="/design">Second</a>
-    <a class="ui-nav-lien" href="/design">Troisième</a>
+  <nav class="ui-nav" aria-label={t.navDemoAria}>
+    <a class="ui-nav-lien" href="/design" aria-current="page">{t.navActif}</a>
+    <a class="ui-nav-lien" href="/design">{t.navSecond}</a>
+    <a class="ui-nav-lien" href="/design">{t.navTroisieme}</a>
   </nav>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Typographie et largeur de lecture</h2>
-    <p class="ui-titre-1">Titre de niveau 1</p>
-    <p class="ui-titre-2">Titre de niveau 2</p>
-    <p class="ui-titre-3">Titre de niveau 3</p>
+    <h2 class="text-xl font-semibold">{t.typoTitre}</h2>
+    <p class="ui-titre-1">{t.typoNiveau1}</p>
+    <p class="ui-titre-2">{t.typoNiveau2}</p>
+    <p class="ui-titre-3">{t.typoNiveau3}</p>
     <p class="ui-lecture text-encre-douce">
-      Le texte long reste lisible : la largeur est bornée à 68 caractères, la
-      hauteur de ligne et l'espacement suivent le thème actif. Aucune information
-      n'est portée par la seule couleur, et le contraste respecte WCAG 2.2 AA en
-      clair comme en sombre.
+      {t.typoTexte}
     </p>
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Cibles tactiles (44 px minimum)</h2>
+    <h2 class="text-xl font-semibold">{t.ciblesTitre}</h2>
     <p class="text-sm text-encre-douce">
-      Les boutons, liens de navigation et entrées de menu font au moins
-      <code>var(--hauteur-controle)</code> de haut. Les liens dans un paragraphe
-      sont exclus de cette contrainte (WCAG 2.2, 2.5.8).
+      {t.ciblesTexteAvant}
+      <code>var(--hauteur-controle)</code>
+      {t.ciblesTexteApres}
     </p>
     <div class="flex flex-wrap items-center gap-3">
-      <button class="ui-bouton ui-bouton--primaire" type="button">Bouton</button>
+      <button class="ui-bouton ui-bouton--primaire" type="button">{t.boutonDemo}</button>
       <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="button">
-        Bouton petit
+        {t.boutonPetitDemo}
       </button>
-      <a class="ui-cible ui-bouton ui-bouton--fantome" href="/design">Lien cible</a>
+      <a class="ui-cible ui-bouton ui-bouton--fantome" href="/design">{t.lienCible}</a>
     </div>
   </section>
 
   <section class="ui-carte space-y-4">
     <h2 class="text-xl font-semibold">
-      Publication d’un thème : procédure et garde-fous
+      {t.themeTitre}
     </h2>
     <p class="text-sm text-encre-douce">
-      Un seul thème est publié pour tout le site, par un super-admin, depuis
-      <code>/supervision/apparence</code>. Les seuils ci-dessous sont
-      <strong>bloquants</strong> : ils sont vérifiés avant toute publication.
+      {t.themeIntro}
     </p>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       class="w-full min-w-0 overflow-x-auto"
       role="region"
-      tabindex="0" aria-label="Seuils bloquants de publication d’un thème"
+      tabindex="0" aria-label={t.themeSeuilsAria}
     >
       <table class="ui-tableau w-full">
-        <caption class="sr-only">Seuils bloquants de publication d’un thème</caption>
+        <caption class="sr-only">{t.themeSeuilsCaption}</caption>
         <thead>
           <tr>
-            <th scope="col">Contrôle</th>
-            <th scope="col">Seuil</th>
-            <th scope="col">Vérifié par</th>
+            <th scope="col">{t.colControle}</th>
+            <th scope="col">{t.colSeuil}</th>
+            <th scope="col">{t.colVerifiePar}</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>Contraste du texte</td>
-            <td>≥ 4,5:1 (clair et sombre)</td>
+            <td>{t.seuilContraste}</td>
+            <td>{t.seuilContrasteValeur}</td>
             <td><code>src/lib/theme/validation.ts</code></td>
           </tr>
           <tr>
-            <td>Cible tactile</td>
-            <td>≥ 44 px de hauteur de contrôle</td>
+            <td>{t.seuilCible}</td>
+            <td>{t.seuilCibleValeur}</td>
             <td><code>densite.hauteurControle</code></td>
           </tr>
           <tr>
-            <td>Débordement horizontal</td>
-            <td>0 px à 320 px de large</td>
+            <td>{t.seuilDebordement}</td>
+            <td>{t.seuilDebordementValeur}</td>
             <td><code>scripts/mesurer-cibles.mjs</code></td>
           </tr>
           <tr>
-            <td>Violations axe</td>
-            <td>0 erreur bloquante</td>
+            <td>{t.seuilAxe}</td>
+            <td>{t.seuilAxeValeur}</td>
             <td><code>scripts/audit-a11y.mjs</code></td>
           </tr>
         </tbody>
       </table>
     </div>
-    <ol class="list-decimal space-y-2 pl-6 text-sm text-encre-douce">
+    <ol class="list-decimal space-y-2 ps-6 text-sm text-encre-douce">
       <li>
-        <strong>Préparer</strong> — choisir un thème et un accent, puis
-        « Enregistrer le brouillon » dans <code>/supervision/apparence</code>.
+        <strong>{t.procedure1Titre}</strong> —
+        {t.procedure1Texte}
       </li>
       <li>
-        <strong>Aperçu des composants</strong> —
+        <strong>{t.procedure2Titre}</strong> —
         <a class="ui-lien-action" href="/supervision/apparence/apercu-composants"
-          >aperçu des composants critiques</a
+          >{t.procedure2Lien}</a
         >
-        (boutons, champs, alertes, badges, tableau, liens) en clair et en
-        sombre, thème par thème.
+        {t.procedure2Texte}
       </li>
       <li>
-        <strong>Prévisualiser</strong> — le brouillon est appliqué au site pour
-        le seul super-admin, via un cookie HMAC signé valable 30 minutes.
+        <strong>{t.procedure3Titre}</strong> —
+        {t.procedure3Texte}
       </li>
       <li>
-        <strong>Publier</strong> — si un contraste est sous 4,5:1 ou si une
-        hauteur de contrôle est sous 44 px, la publication est refusée avec le
-        détail : thème, mode, paire de couleurs, ratio mesuré et correction
-        attendue. Corriger le thème dans
-        <code>src/domain/apparence/registre.ts</code>, réenregistrer le
-        brouillon, puis republier.
+        <strong>{t.procedure4Titre}</strong> —
+        {t.procedure4Texte}
       </li>
       <li>
-        <strong>Revenir</strong> — chaque publication est versionnée et
-        réversible ; chaque étape est auditée.
+        <strong>{t.procedure5Titre}</strong> —
+        {t.procedure5Texte}
       </li>
     </ol>
     <p class="text-sm text-encre-faine">
-      Contrôle en ligne de commande :
-      <code>npx vitest run tests/ergonomie/</code> puis
-      <code>node scripts/audit-ergonomie.mjs --verifier</code> (sortie 1 si une
-      route P1 régresse). Le rapport agrégé est déposé dans
-      <code>v2/.artifacts/ergonomie/rapport-ergonomie.md</code>, le contrôle des
-      six thèmes dans <code>contrastes.json</code>. Lighthouse n’est pas
-      installé : le rapport indique <code>lighthouse: absent</code> et rappelle
-      la commande exacte à lancer plus tard.
+      {t.commandeTexte}
     </p>
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Fil d'Ariane</h2>
+    <h2 class="text-xl font-semibold">{t.arianeTitre}</h2>
     <FilAriane
       elements={[
-        { libelle: "Tableau de bord", href: "/hote" },
-        { libelle: "Logements", href: "/hote/logements" },
+        { libelle: t.arianeTableauBord, href: "/hote" },
+        { libelle: t.arianeLogements, href: "/hote/logements" },
         { libelle: "Santa Severa" },
       ]}
     />
     <p class="text-sm text-encre-douce">
-      Dernier élément non cliquable, marqué <code>aria-current="page"</code>.
-      Masqué à l'impression.
+      {t.arianeTexte}
     </p>
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Indicateur d'étapes</h2>
+    <h2 class="text-xl font-semibold">{t.etapesTitre}</h2>
     <IndicateurEtapes
       active="dates"
+      libelle={data.tComposants.etapesNom}
+      enCours={data.tComposants.etapeEnCours}
       etapes={[
-        { id: "dates", libelle: "Dates et voyageurs" },
-        { id: "logement", libelle: "Logement" },
-        { id: "coordonnees", libelle: "Coordonnées" },
-        { id: "envoi", libelle: "Demande envoyée" },
+        { id: "dates", libelle: t.etapeDates },
+        { id: "logement", libelle: t.etapeLogement },
+        { id: "coordonnees", libelle: t.etapeCoordonnees },
+        { id: "envoi", libelle: t.etapeEnvoi },
       ]}
     />
     <p class="text-sm text-encre-douce">
-      Liste ordonnée sans JavaScript : l'étape en cours porte
-      <code>aria-current="step"</code> et n'est jamais signalée par la couleur
-      seule. Cibles 44 px, étapes inactives non cliquables.
+      {t.etapesTexte}
     </p>
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Résumé de prix</h2>
+    <h2 class="text-xl font-semibold">{t.prixTitre}</h2>
     <ResumePrix
       nuits={7}
       voyageurs={2}
@@ -262,70 +247,64 @@
       totalCentimes={84000}
       taxeCentimes={1200}
       devise="EUR"
-      inclusions={["Ménage final inclus", "Draps et serviettes fournis"]}
+      langue={data.langue}
+      libelles={data.tComposants}
+      inclusions={[t.prixInclusionMenage, t.prixInclusionDraps]}
     />
     <p class="text-sm text-encre-douce">
-      <code>&lt;dl&gt;</code> avec montants formatés côté serveur (aucun
-      arrondi client), note « montant indicatif » et inclusions en liste.
+      {t.prixTexte}
     </p>
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Sélecteur de langue</h2>
-    <SelecteurLangue langue="fr" />
+    <h2 class="text-xl font-semibold">{t.langueTitre}</h2>
+    <SelecteurLangue langue={data.langue} libelle={data.tCommun.choisirLangue} />
     <p class="text-sm text-encre-douce">
-      Six liens GET <code>?lang=xx</code> qui conservent le chemin courant,
-      avec <code>hreflang</code>, <code>lang</code>, un seul
-      <code>aria-current</code> et des cibles 44 px. Fonctionne sans
-      JavaScript.
+      {t.langueTexte}
     </p>
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Puces de filtre</h2>
+    <h2 class="text-xl font-semibold">{t.pucesTitre}</h2>
     <div class="flex flex-wrap gap-3">
-      <span class="ui-puce-active" aria-current="true">Actif</span>
-      <span class="ui-puce">Inactif</span>
-      <span class="ui-puce">Inactif</span>
+      <span class="ui-puce-active" aria-current="true">{t.puceActive}</span>
+      <span class="ui-puce">{t.puceInactive}</span>
+      <span class="ui-puce">{t.puceInactive}</span>
     </div>
     <p class="text-sm text-encre-douce">
-      <code>ui-puce-active</code> (accent sur accent doux, ≥ 44 px) pour l'état
-      sélectionné, <code>ui-puce</code> pour les autres. Jamais de contraste
-      insuffisant : la règle est <em>hors</em> de <code>@layer components</code>
-      pour ne pas perdre contre les utilitaires Tailwind.
+      {t.pucesTexte}
     </p>
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Barre d'actions mobile</h2>
+    <h2 class="text-xl font-semibold">{t.barreTitre}</h2>
     <BarreActionMobile
       appelerHref="tel:+33600000000"
-      appelerLibelle="Appeler"
+      appelerLibelle={t.barreAppeler}
       ecrireHref="mailto:contact@lcd.test"
-      ecrireLibelle="Écrire"
+      ecrireLibelle={t.barreEcrire}
       guideHref="/aide"
-      guideLibelle="Guide"
+      guideLibelle={t.barreGuide}
+      libelle={data.tComposants.actions}
     />
     <p class="text-sm text-encre-douce">
-      Visible sous <code>md</code> uniquement (<code>md:hidden</code>), jamais à
-      l'impression, avec réserve d'espace dans le flux pour ne pas recouvrir le
-      contenu et gestion de <code>env(safe-area-inset-bottom)</code>.
+      {t.barreTexte}
     </p>
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Recherche globale</h2>
-    <RechercheGlobale libelle="Rechercher (référence, logement, voyageur)" />
+    <h2 class="text-xl font-semibold">{t.rechercheTitre}</h2>
+    <RechercheGlobale libelle={t.rechercheLibelle} />
     <p class="text-sm text-encre-douce">
-      Formulaire GET natif, soumettable sans JavaScript, cible 44 px.
+      {t.rechercheTexte}
     </p>
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Erreurs et états</h2>
+    <h2 class="text-xl font-semibold">{t.erreursTitre}</h2>
     <div class="grid gap-4 md:grid-cols-2">
       <div class="space-y-2">
-        <label class="ui-label" for="design-email">Courriel</label>
+        <label class="ui-label" for="design-email">{t.champCourriel}</label>
         <input
           class="ui-champ"
           id="design-email"
@@ -335,21 +314,21 @@
         />
         <ChampErreur
           id="design-email-erreur"
-          message="Cette adresse est incomplète : ajoutez le domaine après le arobase."
+          message={t.champCourrielErreur}
         />
       </div>
       <div class="space-y-2">
-        <p class="ui-label">Chargement</p>
-        <EtatChargement libelle="Chargement des factures" lignes={3} />
+        <p class="ui-label">{t.chargementLibelle}</p>
+        <EtatChargement libelle={t.chargementTexte} lignes={3} />
       </div>
     </div>
   </section>
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-xl font-semibold">Alertes (composant)</h2>
-    <Alerte ton="info">Information neutre.</Alerte>
-    <Alerte ton="ok">Opération réussie.</Alerte>
-    <Alerte ton="attention">Attention requise.</Alerte>
-    <Alerte ton="danger">Erreur bloquante annoncée immédiatement.</Alerte>
+    <h2 class="text-xl font-semibold">{t.alertesComposantTitre}</h2>
+    <Alerte ton="info">{t.alerteInfo}</Alerte>
+    <Alerte ton="ok">{t.alerteOk}</Alerte>
+    <Alerte ton="attention">{t.alerteAttention}</Alerte>
+    <Alerte ton="danger">{t.alerteDangerAnnonce}</Alerte>
   </section>
 </main>

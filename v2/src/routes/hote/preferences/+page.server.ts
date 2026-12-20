@@ -1,7 +1,11 @@
 import { redirect } from "@sveltejs/kit";
+import { eq } from "drizzle-orm";
 import { traductionsPreferences } from "@/lib/i18n-preferences";
-import { LANGUES } from "@/lib/i18n";
-import { estLangue } from "@/lib/i18n-public";
+import { LANGUES_STAFF } from "@/lib/langues-staff";
+import { estCodeLocale, langueInfo } from "@/domain/langue";
+import { withTenant } from "@/infrastructure/db/client";
+import { users } from "@/infrastructure/db/schema";
+import { logErreur } from "@/lib/logger";
 import {
   COOKIE_DENSITE,
   COOKIE_MODE,
@@ -36,14 +40,14 @@ export const load: PageServerLoad = async (event) => {
   return {
     t: traductionsPreferences(preferences.langue),
     preferences,
-    langues: LANGUES,
+    langues: LANGUES_STAFF.map((code) => ({ code, nom: langueInfo(code).nom })),
     email: session.user.email,
     ok: event.url.searchParams.get("ok") === "1",
   };
 };
 
 export const actions: Actions = {
-  enregistrer: async ({ request, cookies, url }) => {
+  enregistrer: async ({ request, cookies, url, locals }) => {
     const donnees = await request.formData();
     const mode = String(donnees.get("mode") ?? "");
     const densite = String(donnees.get("densite") ?? "");
@@ -53,7 +57,7 @@ export const actions: Actions = {
 
     if (!estModeApparence(mode)) return echecSaisie(donnees, "mode");
     if (!estDensite(densite)) return echecSaisie(donnees, "densite");
-    if (!estLangue(langue)) return echecSaisie(donnees, "langue");
+    if (!estCodeLocale(langue)) return echecSaisie(donnees, "langue");
 
     for (const cookie of cookiesPreferences({ mode, densite, notifications })) {
       cookies.set(cookie.nom, cookie.valeur, optionsCookie(secure));
@@ -66,6 +70,23 @@ export const actions: Actions = {
       maxAge: UN_AN,
       secure,
     });
+
+    // Préférence persistée pour les e-mails propriétaire (relevés, factures).
+    const session = locals.session;
+    if (session?.user.id && session.user.tenantId) {
+      try {
+        await withTenant(session.user.tenantId, (tx) =>
+          tx
+            .update(users)
+            .set({ langue, updatedAt: new Date() })
+            .where(eq(users.id, session.user.id)),
+        );
+      } catch (erreur) {
+        logErreur("preferences.langue", erreur, {
+          utilisateur: session.user.id,
+        });
+      }
+    }
 
     redirect(303, "/hote/preferences?ok=1");
   },

@@ -1,5 +1,8 @@
 import type { EmailMessage } from "@/application/ports/email";
-import { formaterEuros } from "@/lib/format";
+import { langueInfo } from "@/domain/langue";
+import { catalogueInvite } from "@/lib/i18n/catalogues/invite";
+import { formaterDate, formaterEuros } from "@/lib/i18n/formater";
+import { formaterMessage } from "@/lib/i18n/message";
 
 export interface EcheanceEmail {
   type: string;
@@ -21,14 +24,35 @@ export interface DonneesEmailReservation {
   echeances?: EcheanceEmail[];
 }
 
-const LIBELLES: Record<string, string> = {
-  acompte: "Acompte",
-  solde: "Solde",
-  caution: "Caution",
-};
+type LibellesEmail = ReturnType<typeof catalogueInvite>["emails"];
 
-export function libelleEcheance(type: string): string {
-  return LIBELLES[type] ?? type;
+/**
+ * Libellé d'échéance localisé ; un type inconnu (import OTA) reste affiché
+ * tel quel plutôt que traduit de travers.
+ */
+export function libelleEcheance(type: string, langue = "fr"): string {
+  const libelles = catalogueInvite(langue).emails;
+  if (type === "acompte") return libelles.echeanceAcompte;
+  if (type === "solde") return libelles.echeanceSolde;
+  if (type === "caution") return libelles.echeanceCaution;
+  return type;
+}
+
+function message(
+  libelles: LibellesEmail,
+  modele: string,
+  valeurs: Record<string, string | number>,
+  langue: string,
+): string {
+  return formaterMessage(modele, valeurs, langueInfo(langue).intl);
+}
+
+function euros(montantCentimes: number, langue: string): string {
+  return formaterEuros(montantCentimes, langue);
+}
+
+function date(iso: string, langue: string): string {
+  return iso ? formaterDate(iso, langue) : iso;
 }
 
 /**
@@ -39,40 +63,92 @@ export function lienGestion(
   baseUrl: string,
   ref: string,
   tenantSlug: string,
+  langue = "fr",
 ): string {
   const base = baseUrl.replace(/\/+$/, "");
-  return `${base}/reserver/${encodeURIComponent(ref)}?tenant=${encodeURIComponent(tenantSlug)}`;
+  const suffixe =
+    langue && langue !== "fr" ? `&lang=${encodeURIComponent(langue)}` : "";
+  return `${base}/reserver/${encodeURIComponent(ref)}?tenant=${encodeURIComponent(tenantSlug)}${suffixe}`;
 }
 
 export function messageConfirmation(
   donnees: DonneesEmailReservation,
+  langue = "fr",
 ): EmailMessage {
+  const libelles = catalogueInvite(langue).emails;
   const echeances = (donnees.echeances ?? [])
-    .map(
-      (echeance) =>
-        `- ${libelleEcheance(echeance.type)} : ${formaterEuros(echeance.montantCentimes)} le ${echeance.exigibleLe}`,
+    .map((echeance) =>
+      message(
+        libelles,
+        libelles.confirmationEcheanceLigne,
+        {
+          libelle: libelleEcheance(echeance.type, langue),
+          montant: euros(echeance.montantCentimes, langue),
+          date: date(echeance.exigibleLe, langue),
+        },
+        langue,
+      ),
     )
     .join("\n");
 
   const texte = [
-    `Bonjour ${donnees.clientNom},`,
+    message(libelles, libelles.bonjour, { nom: donnees.clientNom }, langue),
     "",
-    `Votre réservation ${donnees.ref} pour ${donnees.logementNom} est confirmée.`,
-    `Du ${donnees.debut} au ${donnees.fin}, ${donnees.voyageurs} voyageur(s).`,
+    message(
+      libelles,
+      libelles.confirmationIntro,
+      { ref: donnees.ref, logement: donnees.logementNom },
+      langue,
+    ),
+    message(
+      libelles,
+      libelles.confirmationDates,
+      {
+        debut: date(donnees.debut, langue),
+        fin: date(donnees.fin, langue),
+        voyageurs: donnees.voyageurs,
+      },
+      langue,
+    ),
     "",
-    `Total du séjour : ${formaterEuros(donnees.totalCentimes)}`,
-    `Acompte : ${formaterEuros(donnees.acompteCentimes)}`,
-    `Solde : ${formaterEuros(donnees.soldeCentimes)}`,
-    ...(echeances ? ["", "Échéances :", echeances] : []),
+    message(
+      libelles,
+      libelles.confirmationTotal,
+      { total: euros(donnees.totalCentimes, langue) },
+      langue,
+    ),
+    message(
+      libelles,
+      libelles.confirmationAcompte,
+      { montant: euros(donnees.acompteCentimes, langue) },
+      langue,
+    ),
+    message(
+      libelles,
+      libelles.confirmationSolde,
+      { montant: euros(donnees.soldeCentimes, langue) },
+      langue,
+    ),
+    ...(echeances ? ["", libelles.confirmationEcheances, echeances] : []),
     "",
-    `Gérer votre réservation et payer en ligne : ${donnees.lienGestion}`,
+    message(
+      libelles,
+      libelles.confirmationGerer,
+      { lien: donnees.lienGestion },
+      langue,
+    ),
     "",
-    "À bientôt,",
+    libelles.aBientot,
   ].join("\n");
 
   return {
     to: "",
-    subject: `Réservation ${donnees.ref} confirmée — ${donnees.logementNom}`,
+    subject: message(
+      libelles,
+      libelles.confirmationSujet,
+      { ref: donnees.ref, logement: donnees.logementNom },
+      langue,
+    ),
     text: texte,
   };
 }
@@ -81,25 +157,64 @@ export function messageRelancePaiement(
   donnees: DonneesEmailReservation,
   echeance: EcheanceEmail,
   joursRestants: number,
+  langue = "fr",
 ): EmailMessage {
+  const libelles = catalogueInvite(langue).emails;
   const quand =
     joursRestants < 0
-      ? `en retard depuis ${Math.abs(joursRestants)} jour(s)`
+      ? message(
+          libelles,
+          libelles.relanceEnRetard,
+          { jours: Math.abs(joursRestants) },
+          langue,
+        )
       : joursRestants === 0
-        ? "à régler aujourd'hui"
-        : `à régler sous ${joursRestants} jour(s)`;
+        ? libelles.relanceAujourdhui
+        : message(
+            libelles,
+            libelles.relanceSous,
+            { jours: joursRestants },
+            langue,
+          );
 
   return {
     to: "",
-    subject: `Réservation ${donnees.ref} — ${libelleEcheance(echeance.type)} ${quand}`,
+    subject: message(
+      libelles,
+      libelles.relanceSujet,
+      {
+        ref: donnees.ref,
+        libelle: libelleEcheance(echeance.type, langue),
+        quand,
+      },
+      langue,
+    ),
     text: [
-      `Bonjour ${donnees.clientNom},`,
+      message(libelles, libelles.bonjour, { nom: donnees.clientNom }, langue),
       "",
-      `Votre réservation ${donnees.ref} (${donnees.logementNom}, du ${donnees.debut} au ${donnees.fin}) comporte un ${libelleEcheance(echeance.type).toLowerCase()} de ${formaterEuros(echeance.montantCentimes)}, ${quand}.`,
+      message(
+        libelles,
+        libelles.relanceIntro,
+        {
+          ref: donnees.ref,
+          logement: donnees.logementNom,
+          debut: date(donnees.debut, langue),
+          fin: date(donnees.fin, langue),
+          libelle: libelleEcheance(echeance.type, langue),
+          montant: euros(echeance.montantCentimes, langue),
+          quand,
+        },
+        langue,
+      ),
       "",
-      `Payer maintenant : ${donnees.lienGestion}`,
+      message(
+        libelles,
+        libelles.relancePayer,
+        { lien: donnees.lienGestion },
+        langue,
+      ),
       "",
-      "Si le paiement a été effectué récemment, ignorez ce message.",
+      libelles.relanceIgnore,
     ].join("\n"),
   };
 }
@@ -108,18 +223,42 @@ export function messageAnnulation(
   donnees: DonneesEmailReservation,
   montantRembourseCentimes: number,
   motif?: string,
+  langue = "fr",
 ): EmailMessage {
+  const libelles = catalogueInvite(langue).emails;
   return {
     to: "",
-    subject: `Réservation ${donnees.ref} annulée`,
+    subject: message(
+      libelles,
+      libelles.annulationSujet,
+      { ref: donnees.ref },
+      langue,
+    ),
     text: [
-      `Bonjour ${donnees.clientNom},`,
+      message(libelles, libelles.bonjour, { nom: donnees.clientNom }, langue),
       "",
-      `Votre réservation ${donnees.ref} pour ${donnees.logementNom} (du ${donnees.debut} au ${donnees.fin}) est annulée.`,
-      `Montant remboursé : ${formaterEuros(montantRembourseCentimes)}`,
-      ...(motif ? ["", `Motif : ${motif}`] : []),
+      message(
+        libelles,
+        libelles.annulationIntro,
+        {
+          ref: donnees.ref,
+          logement: donnees.logementNom,
+          debut: date(donnees.debut, langue),
+          fin: date(donnees.fin, langue),
+        },
+        langue,
+      ),
+      message(
+        libelles,
+        libelles.annulationRembourse,
+        { montant: euros(montantRembourseCentimes, langue) },
+        langue,
+      ),
+      ...(motif
+        ? ["", message(libelles, libelles.annulationMotif, { motif }, langue)]
+        : []),
       "",
-      "À bientôt,",
+      libelles.aBientot,
     ].join("\n"),
   };
 }
@@ -129,23 +268,68 @@ export function messagePanierAbandonne(
     DonneesEmailReservation,
     "ref" | "clientNom" | "logementNom" | "debut" | "fin" | "lienGestion"
   >,
+  langue = "fr",
 ): EmailMessage {
+  const libelles = catalogueInvite(langue).emails;
   return {
     to: "",
-    subject: `Votre demande ${donnees.ref} vous attend — ${donnees.logementNom}`,
+    subject: message(
+      libelles,
+      libelles.panierSujet,
+      { ref: donnees.ref, logement: donnees.logementNom },
+      langue,
+    ),
     text: [
-      `Bonjour ${donnees.clientNom},`,
+      message(libelles, libelles.bonjour, { nom: donnees.clientNom }, langue),
       "",
-      `Votre demande de réservation ${donnees.ref} pour ${donnees.logementNom} (du ${donnees.debut} au ${donnees.fin}) n'est pas encore confirmée : le logement reste disponible pour d'autres voyageurs.`,
+      message(
+        libelles,
+        libelles.panierIntro,
+        {
+          ref: donnees.ref,
+          logement: donnees.logementNom,
+          debut: date(donnees.debut, langue),
+          fin: date(donnees.fin, langue),
+        },
+        langue,
+      ),
       "",
-      `Reprendre et payer : ${donnees.lienGestion}`,
+      message(
+        libelles,
+        libelles.panierReprendre,
+        { lien: donnees.lienGestion },
+        langue,
+      ),
       "",
-      "À bientôt,",
+      libelles.aBientot,
     ].join("\n"),
   };
 }
 
-/** Envoie un message préparé ; le destinataire est complété ici. */export async function envoyerEmailReservation(
+/** Message de demande d'avis à J+7, localisé. */
+export function messageDemandeAvis(
+  donnees: Pick<DonneesEmailReservation, "clientNom" | "lienGestion">,
+  langue = "fr",
+): EmailMessage {
+  const libelles = catalogueInvite(langue).emails;
+  return {
+    to: "",
+    subject: libelles.avisSujet,
+    text: [
+      message(libelles, libelles.bonjour, { nom: donnees.clientNom }, langue),
+      "",
+      libelles.avisIntro,
+      "",
+      donnees.lienGestion,
+      "",
+      libelles.avisProbleme,
+      "",
+      libelles.aBientot,
+    ].join("\n"),
+  };
+}
+
+/** Envoie un message préparé ; le destinataire est complété ici. */ export async function envoyerEmailReservation(
   email: { envoyer: (message: EmailMessage) => Promise<void> },
   message: EmailMessage,
   destinataire: string,

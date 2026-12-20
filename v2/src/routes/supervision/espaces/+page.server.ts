@@ -20,6 +20,10 @@ import { auditLogs } from "@/infrastructure/db/schema";
 import { logErreur } from "@/lib/logger";
 import { estSuperAdmin, requireSuperAdmin } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsEspaces } from "@/lib/i18n-staff";
 
 function emailDejaUtilise(error: unknown): boolean {
   return (
@@ -31,9 +35,15 @@ function emailDejaUtilise(error: unknown): boolean {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const statuts = traductionsStatuts(langueRequete(event));
   requireSuperAdmin(event);
   const espaces = await new DrizzleTenantRepository().lister();
   return {
+    langue,
+    statuts,
+    tNav: traductionsNavigation(langue),
+    t: traductionsEspaces(langue),
     espaces: espaces.map((espace) => ({
       id: espace.id,
       slug: espace.slug,
@@ -72,8 +82,8 @@ export const actions = {
       });
 
       try {
-        await withTenant(resultat.tenant.id, (tx) =>
-          tx.insert(auditLogs).values({
+        await withTenant(resultat.tenant.id, async (tx) => {
+          await tx.insert(auditLogs).values({
             tenantId: resultat.tenant.id,
             qui: session.user.email ?? "super-admin",
             action: "espace.creer",
@@ -85,8 +95,22 @@ export const actions = {
               adminEmail: resultat.admin.email,
               logementCode: resultat.logement.code,
             },
-          }),
-        );
+          });
+          // Le premier logement naît avec l'espace : l'écrire au journal rend
+          // l'étape « Premier logement » visible dans le chrono d'onboarding.
+          await tx.insert(auditLogs).values({
+            tenantId: resultat.tenant.id,
+            qui: session.user.email ?? "super-admin",
+            action: "logement.creer",
+            cible: resultat.logement.id,
+            ref: resultat.logement.code,
+            payload: {
+              code: resultat.logement.code,
+              nom: resultat.logement.nom,
+              modeReservation: resultat.logement.modeReservation ?? "demande",
+            },
+          });
+        });
       } catch (erreur) {
         logErreur("supervision.espaces.audit", erreur, {
           tenantId: resultat.tenant.id,
@@ -103,18 +127,19 @@ export const actions = {
         },
       };
     } catch (error) {
+      const t = traductionsEspaces(langueRequete(event));
       if (error instanceof ErreurMetier) {
         return fail(400, { erreur: error.message, valeurs });
       }
       if (emailDejaUtilise(error)) {
         return fail(400, {
-          erreur: "Un compte utilise déjà cette adresse email.",
+          erreur: t.emailDejaUtilise,
           valeurs,
         });
       }
       logErreur("supervision.espaces.creer", error, { slug: valeurs.slug });
       return fail(500, {
-        erreur: "Création impossible. Réessayez.",
+        erreur: t.creationImpossible,
         valeurs,
       });
     }

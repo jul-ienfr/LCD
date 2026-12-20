@@ -11,19 +11,26 @@ import { DrizzleEvenementCanalRepository } from "@/infrastructure/db/repositorie
 import { DrizzleDemandeSyncRepository } from "@/infrastructure/db/repositories/demande-sync-repository";
 import { env } from "@/lib/env";
 import { logErreur, logInfo } from "@/lib/logger";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsFournisseurs } from "@/lib/i18n-staff";
 import { journaliserWebhookCanal } from "@/lib/server/evenement-canal";
 import type { RequestHandler } from "./$types";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 const TAILLE_MAX_CORPS = 512 * 1024;
 
-export const POST: RequestHandler = async ({ params, request }) => {
+export const POST: RequestHandler = async (event) => {
+  const langue = langueRequete(event);
+  const tApi = traductionsApiInterne(langue);
+  const { params, request } = event;
+  const t = traductionsFournisseurs(langueRequete(event));
   const code = params.code;
   if (!code || !codeFournisseurValide(code)) {
-    return json({ ok: false, erreur: "Fournisseur inconnu." }, { status: 404 });
+    return json({ ok: false, erreur: t.fournisseurInconnu }, { status: 404 });
   }
   if (!fournisseurConfigure(code) || !webhookFournisseurConfigure(code)) {
     return json(
-      { ok: false, erreur: "Webhook fournisseur non configuré." },
+      { ok: false, erreur: tApi.webhookFournisseurNonConfigure },
       { status: 503 },
     );
   }
@@ -31,14 +38,14 @@ export const POST: RequestHandler = async ({ params, request }) => {
   const longueurAnnoncee = Number(request.headers.get("content-length"));
   if (Number.isFinite(longueurAnnoncee) && longueurAnnoncee > TAILLE_MAX_CORPS) {
     return json(
-      { ok: false, erreur: "Payload trop volumineux." },
+      { ok: false, erreur: tApi.payloadTropVolumineux },
       { status: 413 },
     );
   }
   const corps = await request.text();
   if (corps.length > TAILLE_MAX_CORPS) {
     return json(
-      { ok: false, erreur: "Payload trop volumineux." },
+      { ok: false, erreur: tApi.payloadTropVolumineux },
       { status: 413 },
     );
   }
@@ -46,11 +53,11 @@ export const POST: RequestHandler = async ({ params, request }) => {
   const fournisseur = creerFournisseur(code);
   try {
     if (!(await fournisseur.verifierWebhook({ headers: request.headers, corps }))) {
-      return json({ ok: false, erreur: "Signature invalide." }, { status: 401 });
+      return json({ ok: false, erreur: tApi.signatureInvalide }, { status: 401 });
     }
   } catch (erreur) {
     logErreur("fournisseur.webhook.signature", erreur);
-    return json({ ok: false, erreur: "Signature invalide." }, { status: 401 });
+    return json({ ok: false, erreur: tApi.signatureInvalide }, { status: 401 });
   }
 
   const repo = new DrizzleFournisseurRepository();
@@ -60,7 +67,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
   ]);
   if (affectations === null || activations === null) {
     return json(
-      { ok: false, erreur: "Connexion owner absente." },
+      { ok: false, erreur: tApi.connexionOwnerAbsente },
       { status: 503 },
     );
   }
@@ -74,7 +81,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
       fournisseur: code,
       traites: 0,
       erreurs: 0,
-      message: "Fournisseur désactivé par le super-admin.",
+      message: tApi.fournisseurDesactive,
       details: [],
     });
   }
@@ -92,7 +99,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
       propriete,
       traites: 0,
       erreurs: 0,
-      message: "Propriété non affectée dans la V2 ; cron de secours actif.",
+      message: tApi.proprieteNonAffectee,
       details: [],
     });
   }
@@ -157,13 +164,13 @@ export const POST: RequestHandler = async ({ params, request }) => {
         affectation.tenantId,
         affectation.logementId,
         "traite",
-        "En file de synchronisation.",
+        tApi.enFileSynchronisation,
       );
     } catch (erreur) {
       erreurs += 1;
       logErreur("fournisseur.webhook.enfile", erreur);
       const message =
-        erreur instanceof Error ? erreur.message : "Erreur inconnue.";
+        erreur instanceof Error ? erreur.message : tApi.erreurInconnue;
       details.push({
         tenantId: affectation.tenantId,
         logementId: affectation.logementId,

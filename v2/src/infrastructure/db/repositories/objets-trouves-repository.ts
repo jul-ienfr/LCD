@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import type {
   CreerObjetTrouveData,
   MiseAJourObjetTrouveData,
@@ -82,6 +82,32 @@ export class DrizzleObjetsTrouvesRepository implements ObjetsTrouvesRepository {
         )
         .limit(1);
       return row ? versDomaine(row) : null;
+    });
+  }
+
+  async listerParPeriode(
+    tenantId: string,
+    debut: string,
+    fin: string,
+    logementIds?: readonly string[],
+  ): Promise<ObjetTrouve[]> {
+    if (logementIds && logementIds.length === 0) return [];
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(objetsTrouves)
+        .where(
+          and(
+            eq(objetsTrouves.tenantId, tenantId),
+            gte(objetsTrouves.trouveLe, debut),
+            lte(objetsTrouves.trouveLe, fin),
+            logementIds && logementIds.length > 0
+              ? inArray(objetsTrouves.logementId, [...logementIds])
+              : undefined,
+          ),
+        )
+        .orderBy(desc(objetsTrouves.trouveLe));
+      return rows.map(versDomaine);
     });
   }
 

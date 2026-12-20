@@ -1,11 +1,14 @@
 <script lang="ts">
-  import { texte } from "./utils";
+  import { texte, type LibellesBlocs } from "./utils";
 
-  let { contenu }: { contenu: Record<string, unknown> } = $props();
-  const titre = $derived(texte(contenu, "titre", "Réservez votre séjour"));
+  let { contenu, libelles }: {
+    contenu: Record<string, unknown>;
+    libelles: LibellesBlocs;
+  } = $props();
+  const titre = $derived(texte(contenu, "titre", libelles.defautCtaTitre));
   const corps = $derived(texte(contenu, "texte"));
   const lien = $derived(texte(contenu, "lien", "#contact"));
-  const libelle = $derived(texte(contenu, "libelle", "Réserver"));
+  const libelle = $derived(texte(contenu, "libelle", libelles.defautCtaLibelle));
 </script>
 
 <section class="px-6 py-16 text-center text-white" style="background:var(--site-accent)">

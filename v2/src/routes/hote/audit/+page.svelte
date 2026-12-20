@@ -1,12 +1,14 @@
-<script lang="ts">
-  import { traductionsAudit } from "@/lib/i18n-audit";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
-  const t = $derived(traductionsAudit((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -19,7 +21,7 @@
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">{data.tNav.espaceHote}</p>
       <h1 class="text-3xl font-semibold tracking-tight">{data.tNav.audit}</h1>
       <p class="text-encre-douce">
-        {data.total} action{data.total > 1 ? "s" : ""} sur les {data.jours} derniers jours
+        {tf(t.actionsSurJours, { n: data.total, jours: data.jours }, data.langue)}
         {data.famille ? ` · ${data.familles.find((f) => f.id === data.famille)?.label ?? data.famille}` : ""}
       </p>
     </div>
@@ -32,7 +34,7 @@
   {#if data.ok === "purge"}
     <p role="status" class="ui-alerte ui-alerte--succes">
       {data.nombrePurges > 0
-        ? t.messagePurge(data.nombrePurges, data.retention)
+        ? tf(t.messagePurge, { n: data.nombrePurges, j: data.retention }, data.langue)
         : t.aucunePurge}
     </p>
   {/if}
@@ -86,7 +88,7 @@
             <details class="mt-2 text-xs text-encre-douce">
               <summary class="ui-details underline">{t.details}</summary>
               <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-              <pre role="region" tabindex="0" aria-label="Détail technique" class="mt-2 overflow-x-auto rounded-controle bg-fond p-3">{JSON.stringify(entree.payload, null, 2)}</pre>
+              <pre role="region" tabindex="0" aria-label={t.detailTechnique} class="mt-2 overflow-x-auto rounded-controle bg-fond p-3">{JSON.stringify(entree.payload, null, 2)}</pre>
             </details>
           {/if}
         </li>
@@ -95,7 +97,7 @@
   {/if}
 
   {#if data.pages > 1}
-    <nav aria-label="Pagination du journal" class="flex flex-wrap items-center gap-3 text-sm">
+    <nav aria-label={t.paginationJournal} class="flex flex-wrap items-center gap-3 text-sm">
       {#if data.lienPrecedent}<a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.lienPrecedent}>{t.precedent}</a>{/if}
       <span class="text-encre-faine">{t.page} {data.pageCourante} / {data.pages}</span>
       {#if data.lienSuivant}<a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={data.lienSuivant}>{t.suivant}</a>{/if}
@@ -108,14 +110,14 @@
       <p class="text-sm text-encre-douce">
         {t.conservation} {data.retention} {t.jours}.
         {data.anciennes > 0
-          ? t.messageAnciennes(data.anciennes)
+          ? tf(t.messageAnciennes, { n: data.anciennes }, data.langue)
           : t.aucuneAncienne}
       </p>
     </div>
     {#if data.anciennes > 0}
       <form method="POST" action="?/purger" class="flex flex-wrap items-end gap-3">
         <label class="ui-champ-groupe">
-          <span class="ui-label">{t.saisir} « {data.confirmationPurge} » pour supprimer définitivement ces entrées</span>
+          <span class="ui-label">{t.saisir} {tf(t.confirmationSuppression, { valeur: data.confirmationPurge }, data.langue)}</span>
           <input class="ui-champ" name="confirmation" autocomplete="off" placeholder={data.confirmationPurge} required />
         </label>
         <button class="ui-bouton ui-bouton--danger" type="submit">{t.purger}</button>

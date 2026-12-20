@@ -1,4 +1,6 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import {
     LIBELLES_TYPE_SINISTRE,
@@ -6,16 +8,16 @@
     TYPES_SINISTRE,
   } from "@/domain/sinistre";
   import { formaterEuros } from "@/lib/format";
-  import { traductionsExploitation } from "@/lib/i18n-exploitation";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
 
-  const t = $derived(traductionsExploitation(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 
   const classesStatut: Record<string, string> = {
     declare: "ui-badge ui-badge--alerte",
@@ -198,7 +200,7 @@
 
     <section class="space-y-3">
       <h2 class="text-lg font-semibold">
-        {t.dossiersDe(logement.nom, data.sinistres.length)}
+        {tf(t.dossiersDe, { nom: logement.nom, n: data.sinistres.length }, data.langue)}
       </h2>
       {#if data.sinistres.length === 0}
         <p
@@ -209,7 +211,7 @@
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div role="region" tabindex="0" aria-label={tNav.tableauDefilant} class="ui-carte--plate overflow-x-auto rounded-2xl border border-bordure bg-surface">
-          <table class="ui-tableau w-full min-w-[960px] text-left text-sm">
+          <table class="ui-tableau w-full min-w-[960px] text-start text-sm">
             <thead>
               <tr>
                 <th>{t.colDate}</th>
@@ -244,7 +246,7 @@
                     </p>
                     {#if sinistre.numeroDeclaration}
                       <p class="mt-1 text-xs text-encre-faine">
-                        {t.declarationNum(sinistre.numeroDeclaration)}
+                        {tf(t.declarationNum, { num: sinistre.numeroDeclaration }, data.langue)}
                       </p>
                     {/if}
                   </td>
@@ -261,6 +263,12 @@
                           value={logement.id}
                         />
                         <input type="hidden" name="id" value={sinistre.id} />
+                        <!--
+                          L'étape est dans le corps : deux transitions
+                          successives sans montant auraient sinon la même
+                          empreinte anti-doublon, et la seconde serait refusée.
+                        -->
+                        <input type="hidden" name="etape" value={suivant} />
                         {#if suivant === "indemnise"}
                           <label class="ui-label space-y-1 text-xs">
                             <span>{t.indemniseMontant}</span>

@@ -1,10 +1,18 @@
 import { expect, test } from "@playwright/test";
+import { afficherLogement } from "./aide-planning";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@lcd.test";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe-2026!";
 const PROPRIO_EMAIL = process.env.SEED_PROPRIO_EMAIL ?? "proprio@lcd.test";
 const PROPRIO_PASSWORD =
   process.env.SEED_PROPRIO_PASSWORD ?? "ChangeMe-2026!";
+
+/** Mois courant (AAAA-MM) : les dates figées finissent dans le passé. */
+const MOIS_COURANT = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Paris",
+  year: "numeric",
+  month: "2-digit",
+}).format(new Date());
 
 test("propriétaire : rattachement, relevé et isolation", async ({
   page,
@@ -34,13 +42,12 @@ test("propriétaire : rattachement, relevé et isolation", async ({
     await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
   }
 
-  await page.goto("/hote/planning?mois=2026-12");
-  await page.selectOption('select[name="logement"]', { label: nomA });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await page.goto(`/hote/planning?mois=${MOIS_COURANT}`);
+  await afficherLogement(page, nomA);
   await page.fill('input[name="ref"]', refResa);
   await page.fill('input[name="clientNom"]', "Client Proprio");
-  await page.fill('input[name="debut"]', "2026-12-10");
-  await page.fill('input[name="fin"]', "2026-12-14");
+  await page.fill('input[name="debut"]', `${MOIS_COURANT}-10`);
+  await page.fill('input[name="fin"]', `${MOIS_COURANT}-14`);
   await page.fill('input[name="montantEuros"]', "800");
   await page.getByRole("button", { name: "Créer la réservation" }).click();
   await expect(page.getByText(`Réservation ${refResa} créée`)).toBeVisible();
@@ -76,7 +83,7 @@ test("propriétaire : rattachement, relevé et isolation", async ({
   await page.selectOption('select[name="mode"]', "mandat_tiers");
   await page.selectOption('select[name="statut"]', "actif");
   await page.fill('input[name="dateDebut"]', "2026-01-01");
-  await page.fill('input[name="dateFin"]', "2026-12-31");
+  await page.fill('input[name="dateFin"]', "2099-12-31");
   await page.fill('textarea[name="notes"]', "Mandat E2E");
   await page.getByRole("button", { name: "Enregistrer le mandat" }).click();
   await expect(
@@ -99,7 +106,7 @@ test("propriétaire : rattachement, relevé et isolation", async ({
   await pageProprio.getByRole("button", { name: "Se connecter" }).click();
   await expect(pageProprio).toHaveURL(/\/proprio$/);
 
-  await pageProprio.goto("/proprio?mois=2026-12");
+  await pageProprio.goto(`/proprio?mois=${MOIS_COURANT}`);
   await expect(pageProprio.getByText(nomA).first()).toBeVisible();
   await expect(pageProprio.getByText(refResa).first()).toBeVisible();
   const ligneA = pageProprio.locator("tr").filter({ hasText: nomA }).first();

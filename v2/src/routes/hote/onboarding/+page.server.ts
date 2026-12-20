@@ -4,15 +4,18 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { conformiteAnnonce } from "@/domain/annonce";
 import { joursDuMois } from "@/domain/calendrier";
 import { construireChrono } from "@/domain/chrono-onboarding";
-import { peutPublierLogement } from "@/domain/logement";
+import { AUTOMATISATIONS_PAR_DEFAUT } from "@/domain/automatisations-defaut";
+import { motifRefusPublication, peutPublierLogement } from "@/domain/logement";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleAnnoncesConformiteRepository } from "@/infrastructure/db/repositories/annonces-conformite-repository";
+import { DrizzleAutomatisationsRepository } from "@/infrastructure/db/repositories/automatisations-repository";
 import { DrizzleFluxIcsRepository } from "@/infrastructure/db/repositories/flux-ics-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-repository";
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { traductionsAdministration } from "@/lib/i18n-administration";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 import { logErreur } from "@/lib/logger";
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
@@ -26,6 +29,8 @@ function texte(donnees: FormData, nom: string): string {
 export const load: PageServerLoad = async (event) => {
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
+  const langue = langueRequete(event);
+  const t = traductionsAdministration(langue);
   const logements = (
     filtrerParPerimetre(
       await perimetreDeSession(session, tenantId),
@@ -65,7 +70,8 @@ export const load: PageServerLoad = async (event) => {
 
   if (!logement) {
     return {
-      t: traductionsAdministration(langueRequete(event)),
+      t,
+      langue,
       logement: null,
       logements: [],
       etapes: [],
@@ -73,6 +79,7 @@ export const load: PageServerLoad = async (event) => {
       pourcentage: 0,
       pret: false,
       peutPublier: false,
+      motifRefusTexte: null,
       tenantSlug: tenant?.slug ?? "lcd",
       avancementTexte: "",
       progressionTexte: "",
@@ -80,6 +87,7 @@ export const load: PageServerLoad = async (event) => {
       chrono,
       copro: event.url.searchParams.get("copro"),
       publication: event.url.searchParams.get("publication"),
+      pack: event.url.searchParams.get("pack"),
       erreur: event.url.searchParams.get("erreur"),
     };
   }
@@ -125,76 +133,81 @@ export const load: PageServerLoad = async (event) => {
   const etapes = [
     {
       code: "editeur",
-      titre: "1 · Identité de l’éditeur",
-      detail:
-        "SIREN et adresse complets : ils figurent sur les factures et les mentions légales.",
+      titre: t.oEtapeEditeurTitre,
+      detail: t.oEtapeEditeurDetail,
       fait: editeurOk,
-      lien: { href: "/hote/entite", label: "Compléter l’entité" },
+      lien: { href: "/hote/entite", label: t.oEtapeEditeurLien },
     },
     {
       code: "logement",
-      titre: "2 · Logement au registre",
-      detail:
-        "Code stable, nom et adresse du logement. Le code sert dans les liens et les exports.",
+      titre: t.oEtapeLogementTitre,
+      detail: t.oEtapeLogementDetail,
       fait: true,
-      lien: { href: "/hote/logements", label: "Gérer les logements" },
+      lien: { href: "/hote/logements", label: t.oEtapeLogementLien },
     },
     {
       code: "annonce",
-      titre: "3 · Conformité de l’annonce",
-      detail:
-        "Les neuf mentions obligatoires, les étiquettes DPE/GES et le numéro d’enregistrement mairie.",
+      titre: t.oEtapeAnnonceTitre,
+      detail: t.oEtapeAnnonceDetail,
       fait: annonceOk,
       lien: {
         href: `/hote/annonce?logement=${logement.id}`,
-        label: "Compléter l’annonce",
+        label: t.oEtapeAnnonceLien,
       },
     },
     {
       code: "copro",
-      titre: "4 · Vérification copropriété",
-      detail:
-        "Règlement de copropriété, PV d’assemblée et accord du syndic vérifiés. Bloque la mise en ligne tant que ce n’est pas fait.",
+      titre: t.oEtapeCoproTitre,
+      detail: t.oEtapeCoproDetail,
       fait: coproOk,
       lien: {
         href: `/hote/annonce?logement=${logement.id}#copro`,
-        label: "Ouvrir la vérification",
+        label: t.oEtapeCoproLien,
       },
     },
     {
       code: "prix",
-      titre: "5 · Prix du mois",
-      detail:
-        "Au moins une nuit tarifée sur le mois en cours. Sans prix, aucune demande ne peut être chiffrée.",
+      titre: t.oEtapePrixTitre,
+      detail: t.oEtapePrixDetail,
       fait: prixOk,
       lien: {
         href: `/hote/prix?logement=${logement.id}&mois=${mois}`,
-        label: "Définir les prix",
+        label: t.oEtapePrixLien,
       },
     },
     {
       code: "ics",
-      titre: "6 · Calendrier des plateformes",
-      detail:
-        "Flux ICS importé en lecture seule pour éviter les doubles réservations. Recommandé, pas bloquant pour la vente directe.",
+      titre: t.oEtapeIcsTitre,
+      detail: t.oEtapeIcsDetail,
       fait: icsOk,
       lien: {
         href: `/hote/planning?logement=${logement.id}`,
-        label: "Ouvrir le planning",
+        label: t.oEtapeIcsLien,
       },
     },
     {
       code: "golive",
-      titre: "7 · Mise en ligne",
-      detail:
-        "Le logement est actif, vérifié, tarifé et publié : il apparaît sur la page de réservation publique.",
+      titre: t.oEtapeGoliveTitre,
+      detail: t.oEtapeGoliveDetail,
       fait: pret,
       lien: null,
     },
   ];
 
+  const motifRefus = motifRefusPublication(logement);
+  const motifRefusTexte =
+    motifRefus === "ENREGISTREMENT_MANQUANT"
+      ? t.verifierEnregistrementManquant
+      : motifRefus === "ENREGISTREMENT_INVALIDE"
+        ? t.verifierEnregistrementInvalide
+        : null;
+
+  const faites = etapes.filter((etape) => etape.fait).length;
+  const pourcentage = Math.round((faites / etapes.length) * 100);
+
   return {
-    t: traductionsAdministration(langueRequete(event)),
+    t,
+    langue,
     logement: {
       id: logement.id,
       nom: logement.nom,
@@ -207,33 +220,29 @@ export const load: PageServerLoad = async (event) => {
       nom: entree.nom,
     })),
     etapes,
-    faites: etapes.filter((etape) => etape.fait).length,
-    pourcentage: Math.round(
-      (etapes.filter((etape) => etape.fait).length / etapes.length) * 100,
-    ),
+    faites,
+    pourcentage,
     pret,
     peutPublier: peutPublierLogement(logement),
+    motifRefusTexte,
     tenantSlug: tenant?.slug ?? "lcd",
     // Les fonctions de `t` ne traversent pas la frontière serveur/client :
     // on pré-formate les phrases dynamiques pour que l'hydratation reste sûre.
-    avancementTexte: traductionsAdministration(
-      langueRequete(event),
-    ).avancement(logement.nom),
-    progressionTexte: traductionsAdministration(
-      langueRequete(event),
-    ).progression(
-      etapes.filter((etape) => etape.fait).length,
-      etapes.length,
-      Math.round(
-        (etapes.filter((etape) => etape.fait).length / etapes.length) * 100,
-      ),
+    avancementTexte: tf(t.avancement, { nom: logement.nom }, langue),
+    progressionTexte: tf(
+      t.progression,
+      {
+        faites,
+        total: etapes.length,
+        pourcentage,
+      },
+      langue,
     ),
-    pretNoteTexte: traductionsAdministration(
-      langueRequete(event),
-    ).pretNote(tenant?.slug ?? "lcd"),
+    pretNoteTexte: tf(t.pretNote, { slug: tenant?.slug ?? "lcd" }, langue),
     chrono,
     copro: event.url.searchParams.get("copro"),
     publication: event.url.searchParams.get("publication"),
+    pack: event.url.searchParams.get("pack"),
     erreur: event.url.searchParams.get("erreur"),
   };
 };
@@ -335,6 +344,59 @@ export const actions = {
     redirect(
       303,
       `/hote/onboarding?logement=${encodeURIComponent(logementId)}&publication=ok`,
+    );
+  },
+
+  /**
+   * Pack de démarrage : installe les cinq messages de séjour par défaut
+   * (J-7, J-1, arrivée, départ, J+1). Idempotent : un code déjà présent est
+   * laissé tel quel, jamais écrasé.
+   */
+  pack: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const logementId = texte(donnees, "logementId");
+    const depot = new DrizzleAutomatisationsRepository();
+    let crees = 0;
+
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      for (const defaut of AUTOMATISATIONS_PAR_DEFAUT) {
+        if (await depot.trouverParCode(tenantId, defaut.code)) continue;
+        await depot.creer({
+          tenantId,
+          ...defaut,
+          actif: true,
+          conditions: defaut.conditions ?? {},
+        });
+        crees += 1;
+      }
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.id,
+          action: "onboarding.pack_messages",
+          cible: logementId,
+          ref: String(crees),
+          payload: { crees },
+        }),
+      );
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      logErreur("onboarding.pack", error, { tenantId, logementId });
+      redirect(
+        303,
+        `/hote/onboarding?logement=${encodeURIComponent(logementId)}&erreur=inattendu`,
+      );
+    }
+
+    redirect(
+      303,
+      `/hote/onboarding?logement=${encodeURIComponent(logementId)}&pack=${crees}`,
     );
   },
 } satisfies Actions;

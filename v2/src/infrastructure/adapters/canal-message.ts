@@ -58,6 +58,19 @@ export function creerCanalMessage(options: {
             "Aucun fournisseur WhatsApp n'est configuré.",
           );
         }
+        if (input.modele) {
+          if (!options.whatsapp.envoyerModele) {
+            throw new ErreurMetier(
+              "CANAL_INDISPONIBLE",
+              "Ce connecteur WhatsApp ne gère pas les modèles.",
+            );
+          }
+          const resultat = await options.whatsapp.envoyerModele(
+            input.destinataire,
+            input.modele,
+          );
+          return { externalId: resultat.externalId, statut: "envoye" };
+        }
         const resultat = await options.whatsapp.envoyer({
           to: input.destinataire,
           text: input.contenu,

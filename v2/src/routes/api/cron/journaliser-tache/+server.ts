@@ -23,6 +23,9 @@ import { env } from "@/lib/env";
 import { logErreur } from "@/lib/logger";
 import { executerTache } from "@/lib/server/journal-execution";
 import { tacheParNom } from "@/lib/server/registre-taches";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 /** Seules les tâches sans route HTTP sont journalisables ici. */
 const TACHES_EXTERNES = new Set(["sauvegarde", "restauration-controle"]);
@@ -55,22 +58,24 @@ function dateValide(valeur: unknown): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, url, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   if (!env.CRON_SECRET) {
     return json(
-      { ok: false, erreur: "CRON_SECRET non configuré." },
+      { ok: false, erreur: tApi.cronSecretNonConfigure },
       { status: 503 },
     );
   }
   if (!cronSecretValide(request.headers.get("authorization"), env.CRON_SECRET)) {
-    return json({ ok: false, erreur: "Non autorisé." }, { status: 401 });
+    return json({ ok: false, erreur: tApi.nonAutorise }, { status: 401 });
   }
 
   let corps: Corps;
   try {
     corps = (await request.json()) as Corps;
   } catch {
-    return json({ ok: false, erreur: "Corps JSON invalide." }, { status: 400 });
+    return json({ ok: false, erreur: tApi.corpsJsonInvalide }, { status: 400 });
   }
 
   const nom = typeof corps.tache === "string" ? corps.tache.trim() : "";
@@ -79,7 +84,7 @@ export const POST: RequestHandler = async ({ request }) => {
       {
         ok: false,
         erreur:
-          "Tâche inconnue : seules les tâches externes (sauvegarde, restauration-controle) sont journalisables ici.",
+          tApi.tacheInconnue,
       },
       { status: 400 },
     );
@@ -87,7 +92,10 @@ export const POST: RequestHandler = async ({ request }) => {
   const reference = tacheParNom(nom);
   if (!reference) {
     return json(
-      { ok: false, erreur: `Tâche ${nom} absente du référentiel.` },
+      {
+        ok: false,
+        erreur: tf(tApi.tacheAbsenteReferentiel, { tache: nom }, langue),
+      },
       { status: 500 },
     );
   }
@@ -105,7 +113,7 @@ export const POST: RequestHandler = async ({ request }) => {
       async () => {
         if (statutDemande === "erreur") {
           // `executerTache` clôt en `erreur` et relaie : on laisse remonter.
-          throw new Error(erreur ?? "Tâche signalée en échec par le script.");
+          throw new Error(erreur ?? tApi.tacheSignaleeEchec);
         }
         return {
           valeur: null,

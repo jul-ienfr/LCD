@@ -28,7 +28,7 @@ test("commercial : prospect, pipeline et offre", async ({ page }) => {
   await expect(page).toHaveURL(/\/commercial\/prospects\/[0-9a-f-]+$/);
 
   await page.getByRole("button", { name: "Qualifier" }).click();
-  await expect(page.getByText("qualifie").first()).toBeVisible();
+  await expect(page.getByText("Qualifié").first()).toBeVisible();
 
   await page.fill('input[name="titre"]', titre);
   await page.fill('input[name="montantEuros"]', "149");
@@ -37,7 +37,7 @@ test("commercial : prospect, pipeline et offre", async ({ page }) => {
   await expect(page.getByText(titre).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Envoyer" }).click();
-  await expect(page.getByText("envoyee").first()).toBeVisible();
+  await expect(page.getByText("Envoyée").first()).toBeVisible();
   await page.getByRole("button", { name: "Accepter" }).click();
-  await expect(page.getByText("acceptee").first()).toBeVisible();
+  await expect(page.getByText("Acceptée").first()).toBeVisible();
 });

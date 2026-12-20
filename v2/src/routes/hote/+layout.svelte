@@ -1,9 +1,10 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { LayoutData } from "./$types";
   import type { Snippet } from "svelte";
   import FilAriane from "@/lib/components/ui/fil-ariane.svelte";
   import RechercheGlobale from "@/lib/components/ui/recherche-globale.svelte";
-  import { LANGUES_STAFF } from "@/lib/i18n-staff";
   import { filArianeStaff } from "@/lib/navigation/fil-ariane";
   import {
     filtrerNavigation,
@@ -35,7 +36,9 @@
       groupe.liens.some((lien) => actif(lien.href)),
     );
   const plusActif = $derived(navigation.domaines.some(domaineActif));
-  const elementsAriane = $derived(filArianeStaff(data.chemin, data.tNav));
+  const elementsAriane = $derived(
+    filArianeStaff(data.chemin, data.tNav, "/hote", data.libelleDetail),
+  );
 </script>
 
 <div class="min-h-dvh bg-fond text-encre" lang={data.langue}>
@@ -43,7 +46,7 @@
     <div class="border-b border-alerte bg-alerte-douce px-5 py-2 text-sm text-alerte">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-3">
         <span>
-          {data.tNav.apercuLectureSeule(data.apercu.libelle)}
+          {tf(data.tNav.apercuLectureSeule, { role: data.apercu.libelle }, data.langue)}
         </span>
         <form method="POST" action="/preview/quitter">
           <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">
@@ -127,7 +130,7 @@
         </ul>
       </nav>
 
-      <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+      <div class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
         <span class="ui-badge hidden lg:inline-flex">
           {roleLibelle[data.utilisateur.role] ?? data.utilisateur.role}
         </span>
@@ -151,8 +154,8 @@
               <form method="GET" action="/api/langue" class="flex items-center gap-2 px-2 py-1">
                 <label class="ui-label text-xs" for="hote-langue">{data.tNav.langue}</label>
                 <select class="ui-champ uppercase" id="hote-langue" name="lang">
-                  {#each LANGUES_STAFF as langue (langue)}
-                    <option value={langue} selected={langue === data.langue}>{langue}</option>
+                  {#each data.languesStaff as option (option.code)}
+                    <option value={option.code} selected={option.code === data.langue}>{option.nom}{option.couverture < 100 ? ` · ${option.couverture} %` : ""}</option>
                   {/each}
                 </select>
                 <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">
@@ -162,7 +165,7 @@
               <a class="ui-menu-lien" href="/hote/preferences">{data.tNav.preferences}</a>
               <a class="ui-menu-lien" href="/">{data.tNav.voirSite}</a>
               <form method="POST" action="/logout">
-                <button class="ui-menu-lien w-full text-left" type="submit">
+                <button class="ui-menu-lien w-full text-start" type="submit">
                   {data.tNav.quitter}
                 </button>
               </form>
@@ -178,7 +181,7 @@
       {#if elementsAriane.length > 1}
         <FilAriane elements={elementsAriane} />
       {/if}
-      <div class="ml-auto w-full sm:w-80">
+      <div class="ms-auto w-full sm:w-80">
         <RechercheGlobale
           libelle={data.tNav.recherche}
           libelleBouton={data.tNav.recherche}

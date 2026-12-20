@@ -145,4 +145,45 @@ describe("ReserverDirect", () => {
     expect(resultat.echeancier.caution?.montantCentimes).toBe(50_000);
     expect(resultat.echeances).toHaveLength(3);
   });
+
+  it("n'écrit pas les échéances deux fois quand la transaction les crée (T042)", async () => {
+    const { cas, executer, echeances } = creerCas();
+    executer.mockImplementationOnce(async (entree: {
+      echeances?: {
+        type: "acompte" | "solde" | "caution";
+        montantCentimes: number;
+        exigibleLe: string;
+        statut?: "a_payer";
+      }[];
+    }) => ({
+      reservation: RESERVATION,
+      devis: DEVIS,
+      echeancesCreees: (entree.echeances ?? []).map((echeance, index) => ({
+        id: `atom-${index}`,
+        tenantId: "t1",
+        reservationId: RESERVATION.id,
+        type: echeance.type,
+        montantCentimes: echeance.montantCentimes,
+        exigibleLe: echeance.exigibleLe,
+        statut: echeance.statut ?? "a_payer",
+        paiementId: null,
+      })),
+    }));
+
+    const resultat = await cas.executer(BASE);
+
+    expect(executer.mock.calls[0]![0]).toEqual(
+      expect.objectContaining({
+        echeances: expect.arrayContaining([
+          expect.objectContaining({ type: "acompte" }),
+          expect.objectContaining({ type: "solde" }),
+        ]),
+      }),
+    );
+    expect(echeances.creerPlusieurs).not.toHaveBeenCalled();
+    expect(resultat.echeances.map((echeance) => echeance.id)).toEqual([
+      "atom-0",
+      "atom-1",
+    ]);
+  });
 });

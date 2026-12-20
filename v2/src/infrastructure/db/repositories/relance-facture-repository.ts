@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, lte } from "drizzle-orm";
 import type { RelanceFactureRepository } from "@/application/ports/relance-facture-repository";
 import { withTenant } from "../client";
 import { relancesFactures } from "../schema";
@@ -48,6 +48,33 @@ export class DrizzleRelanceFactureRepository
             eq(relancesFactures.jour, jour),
           ),
         );
+    });
+  }
+
+  /** Relances envoyées sur une période, pour l'efficacité des relances. */
+  async listerPeriode(
+    tenantId: string,
+    debut: string,
+    fin: string,
+  ): Promise<
+    { factureId: string; jour: string; destinataire: string }[]
+  > {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select({
+          factureId: relancesFactures.factureId,
+          jour: relancesFactures.jour,
+          destinataire: relancesFactures.destinataire,
+        })
+        .from(relancesFactures)
+        .where(
+          and(
+            eq(relancesFactures.tenantId, tenantId),
+            gte(relancesFactures.jour, debut),
+            lte(relancesFactures.jour, fin),
+          ),
+        );
+      return rows;
     });
   }
 

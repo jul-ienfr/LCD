@@ -5,7 +5,7 @@ import {
   telephoneContactValide,
   urlLogoValide,
   type IdentiteSite,
-} from "../identite-site";
+} from "./noyau";
 import {
   contraste,
   couleurHexValide,

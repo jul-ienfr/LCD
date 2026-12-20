@@ -2,6 +2,8 @@ import journal from "../../../drizzle/meta/_journal.json";
 import { DrizzleSupervisionRepository } from "@/infrastructure/db/repositories/supervision-repository";
 import { env } from "@/lib/env";
 import { requireSuperAdmin } from "@/lib/server/session";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsSysteme } from "@/lib/i18n-systeme";
 import { APP_VERSION } from "@/lib/version";
 import type { PageServerLoad } from "./$types";
 
@@ -16,11 +18,15 @@ function duree(secondes: number): string {
 
 export const load: PageServerLoad = async (event) => {
   requireSuperAdmin(event);
+  const langue = langueRequete(event);
+  const t = traductionsSysteme(langue);
   const etat = await new DrizzleSupervisionRepository().etatSysteme();
   const attendues = journal.entries.length;
   const derniereAttendue = journal.entries[journal.entries.length - 1]?.tag;
 
   return {
+    t,
+    langue,
     etat,
     attendues,
     derniereAttendue: derniereAttendue ?? null,
@@ -31,7 +37,7 @@ export const load: PageServerLoad = async (event) => {
       node: process.version,
       plateforme: `${process.platform} ${process.arch}`,
       uptime: duree(process.uptime()),
-      deuxFacteurs: env.AUTH_2FA_REQUIRED ? "oui" : "non",
+      deuxFacteurs: env.AUTH_2FA_REQUIRED,
     },
   };
 };

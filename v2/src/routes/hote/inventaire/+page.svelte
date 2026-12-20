@@ -1,16 +1,18 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import Kpi from "@/lib/components/ui/kpi.svelte";
-  import { traductionsInventaire } from "@/lib/i18n-inventaire";
+  
   import type { ActionData, PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
-  const t = $derived(traductionsInventaire(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -99,7 +101,7 @@
     </section>
 
     <section class="space-y-3">
-      <h2 class="text-lg font-semibold">{t.biensDe(data.logement.nom)}</h2>
+      <h2 class="text-lg font-semibold">{tf(t.biensDe, { nom: data.logement.nom }, data.langue)}</h2>
       {#if data.biens.length === 0}
         <p class="rounded-2xl border border-dashed border-bordure p-6 text-encre-douce">
           {t.aucunBien}
@@ -142,12 +144,12 @@
                         <input name="logementId" type="hidden" value={data.logement.id} />
                         <input name="qr" type="hidden" value={bien.qr} />
                         <input name="ref" type="hidden" value={bien.refEtat} />
-                        <select aria-label={t.nouvelEtatDe(bien.label)} class="ui-champ text-xs" name="etat">
+                        <select aria-label={tf(t.nouvelEtatDe, { label: bien.label }, data.langue)} class="ui-champ text-xs" name="etat">
                           {#each data.etats as valeur (valeur)}
                             <option value={valeur} selected={valeur === bien.etat}>{valeur} · {t.etats[String(valeur)] ?? valeur}</option>
                           {/each}
                         </select>
-                        <input aria-label={t.noteEtatDe(bien.label)} class="ui-champ min-w-0 flex-1 text-xs" name="note" placeholder={t.notePlaceholder} />
+                        <input aria-label={tf(t.noteEtatDe, { label: bien.label }, data.langue)} class="ui-champ min-w-0 flex-1 text-xs" name="note" placeholder={t.notePlaceholder} />
                         <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">{t.etatBtn}</button>
                       </form>
                     </div>
@@ -172,7 +174,7 @@
           </label>
           <label class="space-y-2">
             <span class="ui-label">{t.categorie}</span>
-            <input class="ui-champ" name="categorie" placeholder="Linge de lit" required />
+            <input class="ui-champ" name="categorie" placeholder={t.lingeDeLit} required />
           </label>
           <label class="space-y-2">
             <span class="ui-label">{t.libelle}</span>

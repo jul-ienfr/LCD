@@ -12,7 +12,6 @@
 import { ListerPreuvesProprietaire } from "@/application/use-cases/preuves-proprietaire";
 import { LIBELLES_PHASE_PHOTO } from "@/domain/photo-preuve";
 import { LIBELLES_STATUT_PREUVE } from "@/domain/preuve-intervention";
-import type { StatutMission, TypeMission } from "@/domain/mission";
 import { formaterDuree } from "@/domain/pointage";
 import { LIBELLES_VISIBILITE_PREUVES } from "@/domain/visibilite-proprietaire";
 import { DrizzleLogementProprietaireRepository } from "@/infrastructure/db/repositories/logement-proprietaire-repository";
@@ -21,20 +20,10 @@ import { DrizzlePhotoPreuveRepository } from "@/infrastructure/db/repositories/p
 import { heureParis, jourParis } from "@/lib/date-paris";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
-
-const LIBELLES_TYPE: Record<TypeMission, string> = {
-  menage: "Ménage",
-  maintenance: "Maintenance",
-  accueil: "Accueil",
-  autre: "Autre",
-};
-
-const LIBELLES_STATUT: Record<StatutMission, string> = {
-  planifiee: "Planifiée",
-  en_cours: "En cours",
-  terminee: "Terminée",
-  annulee: "Annulée",
-};
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { traductionsProprioPreuves } from "@/lib/i18n-proprio-preuves";
 
 /** Horodatage de pointage lisible : « 2026-11-23 09:12 ». */
 function horodatage(date: Date): string {
@@ -42,6 +31,10 @@ function horodatage(date: Date): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const tNav = traductionsNavigation(langue);
+  const t = traductionsProprioPreuves(langue);
+  const statuts = traductionsStatuts(langue);
   const session = requireRole(event, ["proprietaire"]);
   const tenantId = tenantIdDeSession(session);
 
@@ -51,22 +44,24 @@ export const load: PageServerLoad = async (event) => {
     new DrizzlePhotoPreuveRepository(),
   ).executer(tenantId, session.user.id);
 
-  return {
+  return { tNav,
+    t,
+    langue,
     nom: session.user.name,
     logements: logements.map((logement) => ({
       logementId: logement.logementId,
       logementNom: logement.logementNom,
       visibilite: logement.visibilite,
-      visibiliteLibelle: LIBELLES_VISIBILITE_PREUVES[logement.visibilite],
+      visibiliteLibelle: t.visibilites[logement.visibilite] ?? LIBELLES_VISIBILITE_PREUVES[logement.visibilite],
       visible: logement.visible,
       interventions: logement.interventions.map((intervention) => ({
         missionId: intervention.missionId,
         ref: intervention.ref,
-        typeLibelle: LIBELLES_TYPE[intervention.type],
+        typeLibelle: t.types[intervention.type],
         date: intervention.date,
-        statutLibelle: LIBELLES_STATUT[intervention.statut],
+        statutLibelle: statuts[intervention.statut],
         preuveStatut: intervention.preuveStatut,
-        preuveLibelle: LIBELLES_STATUT_PREUVE[intervention.preuveStatut],
+        preuveLibelle: t.preuves[intervention.preuveStatut] ?? LIBELLES_STATUT_PREUVE[intervention.preuveStatut],
         motifRefus: intervention.motifRefus,
         debutReel: intervention.debutReel
           ? horodatage(intervention.debutReel)
@@ -83,7 +78,7 @@ export const load: PageServerLoad = async (event) => {
       photos: logement.photos.map((photo) => ({
         id: photo.id,
         url: photo.url,
-        phaseLibelle: LIBELLES_PHASE_PHOTO[photo.phase],
+        phaseLibelle: t.phases[photo.phase] ?? LIBELLES_PHASE_PHOTO[photo.phase],
         piece: photo.piece,
         creeLe: photo.creeLe,
       })),

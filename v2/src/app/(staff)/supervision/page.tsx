@@ -57,15 +57,15 @@ export default async function PageSupervision() {
           </dl>
 
           <div className="overflow-x-auto rounded-2xl border border-bordure bg-surface">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="w-full min-w-[760px] text-start text-sm">
               <thead className="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine">
                 <tr>
                   <th className="p-4">Espace</th>
                   <th className="p-4">Statut</th>
-                  <th className="p-4 text-right">Logements</th>
-                  <th className="p-4 text-right">Réservations</th>
-                  <th className="p-4 text-right">Comptes</th>
-                  <th className="p-4 text-right">Audits 24 h</th>
+                  <th className="p-4 text-end">Logements</th>
+                  <th className="p-4 text-end">Réservations</th>
+                  <th className="p-4 text-end">Comptes</th>
+                  <th className="p-4 text-end">Audits 24 h</th>
                   <th className="p-4">Journal</th>
                 </tr>
               </thead>
@@ -80,16 +80,16 @@ export default async function PageSupervision() {
                       </span>
                     </td>
                     <td className="p-4">{ligne.statut}</td>
-                    <td className="p-4 text-right tabular-nums">
+                    <td className="p-4 text-end tabular-nums">
                       {ligne.logements}
                     </td>
-                    <td className="p-4 text-right tabular-nums">
+                    <td className="p-4 text-end tabular-nums">
                       {ligne.reservations}
                     </td>
-                    <td className="p-4 text-right tabular-nums">
+                    <td className="p-4 text-end tabular-nums">
                       {ligne.utilisateurs}
                     </td>
-                    <td className="p-4 text-right tabular-nums">
+                    <td className="p-4 text-end tabular-nums">
                       {ligne.audits24h}
                     </td>
                     <td className="p-4">

@@ -99,6 +99,10 @@ export interface Menage {
   score: number | null;
   coutCentimes: number | null;
   dureeMinutes: number | null;
+  /** Heure réelle de passage à « fait » ; absent tant que planifié. */
+  faitLe?: Date | null;
+  /** Problème constaté à la validation, conservé pour correction. */
+  probleme?: string | null;
   taches: TacheMenage[];
   createdAt: Date;
   updatedAt: Date;
@@ -424,5 +428,109 @@ export function statistiquesMenage(menages: readonly Menage[]): {
     coutMoyenCentimes: moyenne(couts),
     dureeMoyenneMinutes: moyenne(durees),
     alerteQualite: scoreMoyen !== null && scoreMoyen < SCORE_ALERTE,
+  };
+}
+
+export type PositionMenageArrivee = "avant" | "jour" | "apres" | "sans";
+
+export interface LigneMenageArrivee {
+  menageId: string;
+  ref: string;
+  logementId: string;
+  date: string;
+  statut: StatutMenage;
+  arrivee: string | null;
+  position: PositionMenageArrivee;
+  tachesTotal: number;
+  tachesFaites: number;
+  /** Ménage marqué fait et checklist entièrement cochée. */
+  checklistComplete: boolean;
+  faitLe: Date | null;
+  /** Problème déclaré à la validation (retard, voyageur déjà arrivé…). */
+  probleme: string | null;
+}
+
+export interface ResumeMenagesArrivees {
+  total: number;
+  avecReservation: number;
+  avant: number;
+  jour: number;
+  apres: number;
+  sansReservation: number;
+  faits: number;
+  checklistsCompletes: number;
+  problemes: number;
+  /** Ménages faits avec checklist ; `null` sans ménage fait. */
+  tauxChecklistComplete: number | null;
+  /** Ménages après le jour d'arrivée / ménages liés à une réservation. */
+  tauxRetard: number | null;
+  lignes: LigneMenageArrivee[];
+}
+
+/**
+ * Croise les ménages et l'arrivée de leur réservation. Un ménage daté du jour
+ * d'arrivée n'est pas un retard : seul un ménage après ce jour l'est. La
+ * checklist complète est le meilleur proxy disponible du « validé du premier
+ * coup » ; les retouches ne sont pas historisées.
+ */
+export function analyserMenagesArrivees(
+  menages: readonly Menage[],
+  arriveeParReservation: ReadonlyMap<string, string>,
+): ResumeMenagesArrivees {
+  const lignes = menages.map((menage): LigneMenageArrivee => {
+    const arrivee =
+      menage.reservationId === null
+        ? null
+        : arriveeParReservation.get(menage.reservationId) ?? null;
+    const position: PositionMenageArrivee =
+      arrivee === null
+        ? "sans"
+        : menage.date < arrivee
+          ? "avant"
+          : menage.date === arrivee
+            ? "jour"
+            : "apres";
+    const tachesTotal = menage.taches.length;
+    const tachesFaites = menage.taches.filter((tache) => tache.fait).length;
+    return {
+      menageId: menage.id,
+      ref: menage.ref,
+      logementId: menage.logementId,
+      date: menage.date,
+      statut: menage.statut,
+      arrivee,
+      position,
+      tachesTotal,
+      tachesFaites,
+      checklistComplete:
+        menage.statut === "fait" &&
+        tachesTotal > 0 &&
+        tachesFaites === tachesTotal,
+      faitLe: menage.faitLe ?? null,
+      probleme: menage.probleme ?? null,
+    };
+  });
+  const avecReservation = lignes.filter((ligne) => ligne.arrivee !== null);
+  const faits = lignes.filter((ligne) => ligne.statut === "fait");
+  return {
+    total: lignes.length,
+    avecReservation: avecReservation.length,
+    avant: lignes.filter((ligne) => ligne.position === "avant").length,
+    jour: lignes.filter((ligne) => ligne.position === "jour").length,
+    apres: lignes.filter((ligne) => ligne.position === "apres").length,
+    sansReservation: lignes.filter((ligne) => ligne.position === "sans").length,
+    faits: faits.length,
+    checklistsCompletes: faits.filter((ligne) => ligne.checklistComplete).length,
+    problemes: lignes.filter((ligne) => ligne.probleme !== null).length,
+    tauxChecklistComplete:
+      faits.length > 0
+        ? faits.filter((ligne) => ligne.checklistComplete).length / faits.length
+        : null,
+    tauxRetard:
+      avecReservation.length > 0
+        ? avecReservation.filter((ligne) => ligne.position === "apres").length /
+          avecReservation.length
+        : null,
+    lignes,
   };
 }

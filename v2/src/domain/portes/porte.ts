@@ -46,6 +46,16 @@ export interface Site {
   baseUrl: string;
   runtime: "ha" | "moli";
   actif: boolean;
+  /**
+   * Agent local de l'appartement. Facultatif : les sites historiques n'en ont
+   * pas, et l'absence signifie « pas d'agent appairé », jamais un agent muet.
+   */
+  agentTokenHash?: string | null;
+  agentTokenPrefixe?: string | null;
+  /** `https` (sortie publique) ou `wireguard` (tunnel du site). */
+  agentTransport?: "https" | "wireguard";
+  agentDernierContactLe?: string | null;
+  agentVersion?: string | null;
 }
 
 export interface Intercom {

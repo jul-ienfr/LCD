@@ -10,5 +10,6 @@ export interface AnnoncesConformiteRepository {
     tenantId: string,
     logementId: string,
   ): Promise<ConformiteAnnonce | null>;
+  listerParTenant(tenantId: string): Promise<ConformiteAnnonce[]>;
   enregistrer(data: EnregistrerConformiteData): Promise<ConformiteAnnonce>;
 }

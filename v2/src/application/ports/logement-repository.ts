@@ -1,5 +1,6 @@
 import type {
   Logement,
+  ModeReservationLogement,
   PublicationLogement,
   StatutLogement,
 } from "@/domain/logement";
@@ -11,6 +12,8 @@ export interface CreerLogementData {
   code: string;
   nom: string;
   adresse?: string;
+  modeReservation?: ModeReservationLogement;
+  capaciteMax?: number | null;
 }
 
 /**
@@ -41,6 +44,25 @@ export interface WifiInviteLogementData {
 export interface WifiPrincipalLogementData {
   ssid: string;
   password: string;
+}
+
+export interface EnregistrementLogementData {
+  numeroEnregistrement: string | null;
+  enregistrementObligatoire: boolean;
+}
+
+/**
+ * Port séparé pour le numéro d'enregistrement (spec 011, FR-015) : comme la
+ * prolongation, l'écriture n'impose pas de méthode aux doublures existantes
+ * qui n'en ont pas besoin.
+ */
+export interface EnregistrementLogementRepository {
+  trouverParId(tenantId: TenantId, id: string): Promise<Logement | null>;
+  definirEnregistrement(
+    tenantId: TenantId,
+    id: string,
+    data: EnregistrementLogementData,
+  ): Promise<Logement | null>;
 }
 
 export interface LogementRepository {

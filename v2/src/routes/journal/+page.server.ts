@@ -1,9 +1,15 @@
 import { DrizzleSupervisionRepository } from "@/infrastructure/db/repositories/supervision-repository";
 import { requireSuperAdmin } from "@/lib/server/session";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsJournalGlobal } from "@/lib/i18n-journal-global";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {
   requireSuperAdmin(event);
+  const langue = langueRequete(event);
+  const tNav = traductionsNavigation(langue);
+  const t = traductionsJournalGlobal(langue);
   const repo = new DrizzleSupervisionRepository();
   const [tenants, entrees] = await Promise.all([
     repo.listerTenants(),
@@ -15,6 +21,9 @@ export const load: PageServerLoad = async (event) => {
   ]);
 
   return {
+    tNav,
+    t,
+    langue,
     tenants: tenants ?? [],
     entrees: (entrees ?? []).map((entree) => ({
       id: entree.id,

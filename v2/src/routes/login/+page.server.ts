@@ -17,6 +17,7 @@ import {
   traductionsConnexion,
 } from "@/lib/i18n-staff";
 import { logErreur } from "@/lib/logger";
+import { langueRequete } from "@/lib/server/langue";
 import { destinationRole } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -102,6 +103,7 @@ export const actions = {
    * (`connexion`, `magic`). Le formulaire poste donc sur `?/connexion`.
    */
   connexion: async (event) => {
+    const t = traductionsConnexion(langueRequete(event));
     const donnees = await event.request.formData();
     const email = String(donnees.get("email") ?? "").trim().toLowerCase();
     const motDePasse = String(donnees.get("password") ?? "");
@@ -111,7 +113,7 @@ export const actions = {
     if (!email || !motDePasse) {
       return fail(400, {
         email,
-        message: "Renseignez votre e-mail et votre mot de passe.",
+        message: t.erreurChampsVides,
       });
     }
 
@@ -156,17 +158,18 @@ export const actions = {
           email,
           message:
             error.status === "FORBIDDEN"
-              ? "Compte désactivé. Contactez un administrateur."
+              ? t.erreurCompteDesactive
               : error.status === "TOO_MANY_REQUESTS"
-                ? "Trop de tentatives. Réessayez dans une minute."
+                ? t.erreurTropDeTentatives
                 : etat.requis
-                  ? "E-mail ou mot de passe incorrect. Une vérification anti-robot sera demandée."
-                  : "E-mail ou mot de passe incorrect.",
+                  ? t.erreurIdentifiantsCaptcha
+                  : t.erreurIdentifiants,
         });
       }
+      logErreur("auth.signInEmail", error, { email });
       return fail(500, {
         email,
-        message: "Connexion impossible. Réessayez dans un instant.",
+        message: t.erreurConnexionImpossible,
       });
     }
 

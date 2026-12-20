@@ -1,18 +1,20 @@
-<script lang="ts">
-  import { traductionsDetails } from "@/lib/i18n-details";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import type { ActionData, PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
-  const t = $derived(traductionsDetails((data as { langue?: string }).langue ?? "fr"));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
-  <title>{t.eTitrePage(data.etat.typeLabel, data.etat.date)}</title>
+  <title>{tf(t.eTitrePage, { type: data.etat.typeLabel, date: data.etat.date }, data.langue)}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-5xl space-y-8 px-6 py-12">
@@ -22,10 +24,10 @@
         {data.logement.nom} · {data.etat.ref}
       </p>
       <h1 class="text-3xl font-semibold tracking-tight">
-        {t.eTitre(data.etat.typeLabel)}
+        {tf(t.eTitre, { type: data.etat.typeLabel }, data.langue)}
       </h1>
       <h2 class="text-lg font-semibold">{data.logement.nom}</h2>
-      <p class="text-encre-douce">{t.eCree(data.etat.createdAt)}</p>
+      <p class="text-encre-douce">{tf(t.eCree, { date: data.etat.createdAt }, data.langue)}</p>
     </div>
     <div class="flex flex-wrap gap-3 text-sm">
       <a
@@ -51,7 +53,7 @@
   {/if}
 
   {#if data.brouillon}
-    <section class="ui-carte space-y-4 border-l-4 border-l-accent">
+    <section class="ui-carte space-y-4 border-s-4 border-s-accent">
       <div class="space-y-1">
         <h2 class="text-lg font-semibold">{t.eBrouillon}</h2>
         <p class="text-sm text-encre-douce">{t.eBrouillonAide}</p>
@@ -80,7 +82,7 @@
                     <p class="font-medium">{ligne.libelle}</p>
                     <input name={`qr-${index}`} type="hidden" value={ligne.qr} />
                     <p class="text-xs text-encre-faine">
-                      {t.eReference(ligne.etatReference)}
+                      {tf(t.eReference, { valeur: ligne.etatReference }, data.langue)}
                     </p>
                   </td>
                   <td>
@@ -186,7 +188,7 @@
         <thead>
           <tr>
             <th>{t.eBien}</th>
-            <th>{t.eReference("").replace(" :", "")}</th>
+            <th>{tf(t.eReference, { valeur: "" }, data.langue).replace(" :", "")}</th>
             <th>{t.eEtatReference}</th>
             <th>{t.eEtatConstate}</th>
             <th>{t.ePrix}</th>

@@ -28,15 +28,18 @@ import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { stockageFichiers } from "@/lib/server/stockage";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsMenage } from "@/lib/i18n-menage";
 
 function lien(logementId: string, params: Record<string, string> = {}): string {
   return `/hote/menage/photos-reference?${new URLSearchParams({ logement: logementId, ...params })}`;
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsMenage(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const langue = langueRequete(event);
   const perimetre = await perimetreDeSession(session, tenantId);
   const logements = filtrerParPerimetre(
     perimetre,
@@ -55,7 +58,7 @@ export const load: PageServerLoad = async (event) => {
   };
 
   if (!logement) {
-    return {
+    return { t,
       langue,
       vide: true,
       logements: [],
@@ -82,7 +85,7 @@ export const load: PageServerLoad = async (event) => {
     photos.map((photo) => photo.piece),
   );
 
-  return {
+  return { t,
     langue,
     vide: false,
     logements: logements.map((entree) => ({ id: entree.id, nom: entree.nom })),
@@ -109,6 +112,7 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
   ajouter: async (event) => {
+    const t = traductionsMenage(langueRequete(event));
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -116,7 +120,7 @@ export const actions = {
     const fichier = donnees.get("photo");
 
     if (!(fichier instanceof File) || fichier.size === 0) {
-      redirect(303, lien(logementId, { erreur: "Choisissez une photo." }));
+      redirect(303, lien(logementId, { erreur: t.photoRequise }));
     }
 
     try {

@@ -1,35 +1,44 @@
 <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const statuts = $derived(traductionsStatuts(data.langue));
+  const statuts = $derived(data.statuts);
+  const t = $derived(data.t);
+  const langue = $derived(data.langue);
 
-  const libelles: Record<string, string> = {
-    ouvert: "Réouvrir",
-    en_cours: "Prendre en charge",
-    resolu: "Marquer résolu",
-    ferme: "Fermer",
-  };
+  const libellesTransition = $derived(t.transitions as unknown as Record<string, string>);
+
+  function messageAction(valeur: ActionData): string {
+    if (!valeur) return "";
+    if (valeur.code === "okStatut") {
+      return tf(t.okStatut, { statut: statuts[valeur.statut] ?? valeur.statut }, langue);
+    }
+    if (valeur.code === "okReponse") return t.okReponse;
+    if (valeur.code && valeur.code !== "metier") {
+      return (t as unknown as Record<string, string>)[valeur.code] ?? valeur.message ?? "";
+    }
+    return valeur.message ?? "";
+  }
 </script>
 
 <svelte:head>
-  <title>{data.ticket.sujet} — Support</title>
+  <title>{tf(t.metaTicket, { sujet: data.ticket.sujet }, langue)}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-3xl space-y-8 px-6 py-12">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-2">
-      <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">Ticket {data.ticket.ref}</p>
+      <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">{tf(t.surtitreTicket, { ref: data.ticket.ref }, langue)}</p>
       <h1 class="text-3xl font-semibold tracking-tight">{data.ticket.sujet}</h1>
-      <p class="text-encre-douce">{statuts[data.ticket.statut] ?? data.ticket.statut} · priorité {statuts[data.ticket.priorite] ?? data.ticket.priorite} · {data.ticket.date}</p>
+      <p class="text-encre-douce">{tf(t.ligneMeta, { statut: statuts[data.ticket.statut] ?? data.ticket.statut, priorite: t.priorites[data.ticket.priorite] ?? data.ticket.priorite, date: data.ticket.date }, langue)}</p>
     </div>
-    <a class="ui-lien-action text-sm" href="/support">← Support</a>
+    <a class="ui-lien-action text-sm" href="/support">{t.retourSupport}</a>
   </header>
 
-  {#if form?.message}
-    <p class:ui-alerte--danger={!form.ok} class:ui-alerte--succes={form.ok} class="ui-alerte" role={form.ok ? "status" : "alert"}>{form.message}</p>
+  {#if form?.code}
+    <p class:ui-alerte--danger={!form.ok} class:ui-alerte--succes={form.ok} class="ui-alerte" role={form.ok ? "status" : "alert"}>{messageAction(form)}</p>
   {/if}
 
   {#if data.estStaff && data.transitions.length > 0}
@@ -38,7 +47,7 @@
         <form method="POST" action="?/statut">
           <input type="hidden" name="ticketId" value={data.ticket.id} />
           <input type="hidden" name="statut" value={statut} />
-          <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">{libelles[statut] ?? statut}</button>
+          <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">{libellesTransition[statut] ?? statut}</button>
         </form>
       {/each}
     </div>
@@ -57,11 +66,11 @@
   </section>
 
   <section class="ui-carte">
-    <h2 class="text-lg font-semibold">Répondre</h2>
+    <h2 class="text-lg font-semibold">{t.repondre}</h2>
     <form method="POST" action="?/repondre" class="mt-4 space-y-3">
       <input type="hidden" name="ticketId" value={data.ticket.id} />
-      <label class="ui-champ-groupe"><span class="ui-label">Message</span><textarea class="ui-champ" name="message" rows="5" maxlength="5000" required></textarea></label>
-      <button class="ui-bouton ui-bouton--primaire" type="submit">Envoyer la réponse</button>
+      <label class="ui-champ-groupe"><span class="ui-label">{t.message}</span><textarea class="ui-champ" name="message" rows="5" maxlength="5000" required></textarea></label>
+      <button class="ui-bouton ui-bouton--primaire" type="submit">{t.envoyerReponse}</button>
     </form>
   </section>
 </main>

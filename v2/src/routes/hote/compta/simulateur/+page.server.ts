@@ -4,6 +4,7 @@ import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsCompta } from "@/lib/i18n-compta";
 
 const ROLES = ["admin", "hote", "comptable"] as const;
 
@@ -22,6 +23,8 @@ function regimeParDefaut(regimeTenant: string | undefined): RegimeSimulable {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsCompta(langueRequete(event));
   const session = requireRole(event, ROLES);
   const tenantId = tenantIdDeSession(session);
   const tenant = await new DrizzleTenantRepository().trouver(tenantId);
@@ -44,7 +47,7 @@ export const load: PageServerLoad = async (event) => {
     amortissementsCentimes: amortissements,
   });
 
-  return {
+  return { t,
     langue: langueRequete(event),
     regimes: (["micro_bic_non_classe", "micro_bic_classe"] as const).map(
       (id) => ({ id, label: LIBELLES_REGIME_SIMULABLE[id] }),

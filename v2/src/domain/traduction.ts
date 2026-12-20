@@ -12,6 +12,18 @@ const NOMS_LANGUES: Record<LanguePublique, string> = {
   it: "italien",
   de: "allemand",
   nl: "néerlandais",
+  pt: "portugais",
+  pl: "polonais",
+  ru: "russe",
+  "zh-CN": "chinois simplifié",
+  ja: "japonais",
+  ar: "arabe",
+  uk: "ukrainien",
+  ro: "roumain",
+  hi: "hindi",
+  bn: "bengali",
+  id: "indonésien",
+  ur: "ourdou",
 };
 
 export function langueTraductionValide(
@@ -29,7 +41,9 @@ export function nomLangue(langue: LanguePublique): string {
   return NOMS_LANGUES[langue];
 }
 
-const LANGUES_AVEC_ARTICLE_DEFINI = new Set<LanguePublique>(["fr", "nl"]);
+const LANGUES_AVEC_ARTICLE_DEFINI = new Set<LanguePublique>([
+  "fr", "nl", "pt", "pl", "ru", "zh-CN", "ja", "ro", "bn",
+]);
 
 function depuisLangue(langue: LanguePublique): string {
   const nom = nomLangue(langue);

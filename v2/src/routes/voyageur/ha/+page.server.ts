@@ -16,7 +16,12 @@
 
 import { isRedirect } from "@sveltejs/kit";
 import { actionAutorisee, fenetreSejour } from "@/domain/ha/fenetre";
+import { cacheEtatsHa } from "@/domain/ha/cache-etats";
 import { etatAffichable } from "@/domain/ha/fraicheur";
+import {
+  etatsFraisPourLogement,
+  fusionnerEtatsFrais,
+} from "@/lib/server/etats-ha-affichage";
 import { DrizzleDroitsHaRepository } from "@/infrastructure/db/repositories/droits-ha-repository";
 import { DrizzleEtatsHaRepository } from "@/infrastructure/db/repositories/etats-ha-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
@@ -103,7 +108,21 @@ export const load: PageServerLoad = async (event) => {
       .map((droit) => `${droit.capacite}:${droit.cible}`),
   );
 
-  const etats = etatsBruts.map((etat) => {
+  // Cache 30 s (T027) : la fenêtre, elle, n'est jamais cachée — `decision` et
+  // `fenetre` viennent d'être recalculées à l'instant ci-dessus.
+  const cibles = etatsBruts.map((etat) => etat.cible);
+  const etatsFrais = cacheEtatsHa.lire(payload.tenantId, logement.id);
+  if (!etatsFrais && box && cibles.length > 0) {
+    void etatsFraisPourLogement({
+      tenantId: payload.tenantId,
+      logementId: logement.id,
+      boxId: box.boxId,
+      cibles,
+    }).catch(() => {});
+  }
+  const etatsAffiches = fusionnerEtatsFrais(etatsBruts, etatsFrais, maintenant);
+
+  const etats = etatsAffiches.map((etat) => {
     const affichable = etatAffichable({
       valeur: etat.valeur,
       constateLe: etat.constateLe,

@@ -1,17 +1,19 @@
-<script lang="ts">
-  import { traductionsAcces } from "@/lib/i18n-acces";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import Kpi from "@/lib/components/ui/kpi.svelte";
   import type { ActionData, PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
-  const t = $derived(traductionsAcces((data as { langue?: string }).langue ?? "fr"));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -103,7 +105,7 @@
       {#each data.comptes as compte (compte.id)}
         <li class="flex items-center justify-between gap-3 rounded-xl border border-bordure px-3 py-2 text-sm">
           <span>{compte.nom} <span class="text-xs text-encre-faine">· {compte.role}</span></span>
-          <span class="text-xs font-medium">{t.sessions(compte.sessions)}</span>
+          <span class="text-xs font-medium">{tf(t.sessions, { n: compte.sessions }, data.langue)}</span>
         </li>
       {/each}
     </ul>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
+import { LOCALES } from "@/domain/langue";
 import { AIDE, traductionsAide } from "@/lib/i18n/public/aide";
 
 /** Chemins de toutes les feuilles : listes dépliées par index, objets par clé. */
@@ -36,7 +37,7 @@ function textes(
 
 describe("dictionnaire de l'aide", () => {
   it("couvre exactement les six langues", () => {
-    expect(Object.keys(AIDE).sort()).toEqual([...LANGUES_PUBLIQUES].sort());
+    expect(Object.keys(AIDE).sort()).toEqual(LOCALES.map((l) => l.code).sort());
   });
 
   it("présente les mêmes clés et la même forme dans les six langues", () => {
@@ -87,7 +88,7 @@ describe("dictionnaire de l'aide", () => {
   });
 
   it("replie sur le français pour une langue inconnue ou absente", () => {
-    expect(traductionsAide("pt")).toBe(AIDE.fr);
+    expect(traductionsAide("xx")).toBe(AIDE.fr);
     expect(traductionsAide("FR")).toBe(AIDE.fr);
     expect(traductionsAide(null)).toBe(AIDE.fr);
     expect(traductionsAide(undefined)).toBe(AIDE.fr);

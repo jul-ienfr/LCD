@@ -149,17 +149,15 @@ describe("verrou navigateur (FR-040)", () => {
     expect(rejeuTropRapide(10_000, 10_500, 200)).toBe(false);
   });
 
-  it("donne un libellé d'attente dans les six langues", () => {
-    expect(Object.keys(ATTENTE_SOUMISSION).sort()).toEqual(
-      [...LANGUES_PUBLIQUES].sort(),
-    );
+  it("donne un libellé d'attente dans les langues du registre", () => {
     for (const langue of LANGUES_PUBLIQUES) {
       expect(ATTENTE_SOUMISSION[langue]?.trim(), langue).toBeTruthy();
     }
     expect(libelleAttente("fr")).toBe(ATTENTE_SOUMISSION.fr);
     expect(libelleAttente("de")).toBe(ATTENTE_SOUMISSION.de);
     expect(libelleAttente("nl")).toBe(ATTENTE_SOUMISSION.nl);
-    expect(libelleAttente("pt")).toBe(ATTENTE_SOUMISSION.fr);
+    expect(libelleAttente("pt")).toBe(ATTENTE_SOUMISSION.pt);
+    expect(libelleAttente("xx")).toBe(ATTENTE_SOUMISSION.fr);
     expect(libelleAttente(null)).toBe(ATTENTE_SOUMISSION.fr);
   });
 
@@ -204,15 +202,13 @@ describe("verrou navigateur (FR-040)", () => {
     expect(CSS.slice(fin, fin + 400)).toContain("animation: none");
   });
 
-  it("traduit le message de doublon dans les six langues", () => {
+  it("traduit le message de doublon dans les langues du registre", () => {
     const textes = LANGUES_PUBLIQUES.map(
       (langue) => traductionsPubliques(langue).doublon,
     );
     for (const texte of textes) expect(texte.trim()).toBeTruthy();
     expect(new Set(textes).size).toBeGreaterThanOrEqual(4);
-    expect(traductionsPubliques("pt").doublon).toBe(
-      traductionsPubliques("fr").doublon,
-    );
+    expect(traductionsPubliques("pt").doublon.trim()).toBeTruthy();
   });
 });
 
@@ -222,7 +218,7 @@ describe("branchement serveur du doublon (FR-040)", () => {
     const routage = HOOKS.indexOf("svelteKitHandler({");
     expect(appel).toBeGreaterThan(-1);
     expect(routage).toBeGreaterThan(appel);
-    expect(HOOKS).toContain("creerRegistreAntiDoublon({ fenetreMs: 2_000 })");
+    expect(HOOKS).toContain("creerRegistreAntiDoublon({ fenetreMs: 900 })");
     expect(HOOKS).toContain("empreinteSoumission({");
   });
 

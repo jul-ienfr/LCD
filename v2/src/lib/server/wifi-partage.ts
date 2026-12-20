@@ -8,6 +8,9 @@ import { env } from "@/lib/env";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { perimetreDeSession } from "@/lib/server/perimetre";
 import { verifierTokenVoyageur } from "@/lib/voyageur-token";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsCanaux } from "@/lib/i18n-canaux";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 /**
  * Accès aux ressources Wi-Fi d'un logement.
@@ -42,6 +45,9 @@ export async function accesWifi(
   event: RequestEvent,
   logementId: string,
 ): Promise<AccesWifi | Response> {
+  const langue = langueRequete(event);
+  const t = traductionsCanaux(langue);
+  const tApi = traductionsApiInterne(langue);
   const token = event.url.searchParams.get("t")?.trim() ?? "";
   if (token) {
     const voyageur = verifierTokenVoyageur(token);
@@ -50,26 +56,26 @@ export async function accesWifi(
       : verifierLienGuide(env.BETTER_AUTH_SECRET, token);
     const payload = voyageur ?? guide;
     if (!payload || payload.logementId !== logementId) {
-      return refus("Lien invalide ou expiré.", 404);
+      return refus(tApi.lienInvalideExpire, 404);
     }
     const logement = await logementDuTenant(payload.tenantId, logementId);
     return logement
       ? { tenantId: payload.tenantId, logement }
-      : refus("Logement introuvable.", 404);
+      : refus(t.msgLogementIntrouvable, 404);
   }
 
   const session = event.locals.session;
   if (!session || session.user.actif === false || !session.user.tenantId) {
-    return refus("Non autorisé.", 401);
+    return refus(tApi.nonAutorise, 401);
   }
   const perimetre = await perimetreDeSession(session, session.user.tenantId);
   if (!peutVoirLogement(perimetre, logementId)) {
-    return refus("Logement introuvable.", 404);
+    return refus(t.msgLogementIntrouvable, 404);
   }
   const logement = await logementDuTenant(session.user.tenantId, logementId);
   return logement
     ? { tenantId: session.user.tenantId, logement }
-    : refus("Logement introuvable.", 404);
+    : refus(t.msgLogementIntrouvable, 404);
 }
 
 /** QR code SVG de la chaîne Wi-Fi ; `null` si le logement n'a pas de Wi-Fi. */

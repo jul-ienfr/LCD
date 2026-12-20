@@ -12,16 +12,13 @@
   import type { LayoutData } from "./$types";
   import type { Snippet } from "svelte";
   import { onMount } from "svelte";
-  import { LANGUES } from "@/lib/i18n";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
-  import { traductionsPresta } from "@/lib/i18n-presta";
   import BandeauTerrain from "@/lib/components/terrain/bandeau-terrain.svelte";
   import { installerFileTerrain } from "@/lib/client/file-terrain";
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
-  const t = $derived(traductionsPresta(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
   const role = $derived(data.utilisateur?.role ?? "");
   const roleLibelle = $derived(tNav.roles[role] ?? role);
 
@@ -84,7 +81,7 @@
         </ul>
       </nav>
 
-      <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+      <div class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
         <span class="ui-badge hidden lg:inline-flex">{roleLibelle}</span>
 
         <details class="ui-menu">
@@ -104,9 +101,9 @@
                 <input type="hidden" name="retour" value="/presta" />
                 <label class="ui-label text-xs" for="presta-langue">{t.langue}</label>
                 <select class="ui-champ uppercase" id="presta-langue" name="lang">
-                  {#each LANGUES as langue (langue)}
-                    <option value={langue} selected={langue === data.langue}>
-                      {langue}
+                  {#each data.languesStaff as option (option.code)}
+                    <option value={option.code} selected={option.code === data.langue}>
+                      {option.nom}{option.couverture < 100 ? ` · ${option.couverture} %` : ""}
                     </option>
                   {/each}
                 </select>
@@ -118,7 +115,7 @@
                 </button>
               </form>
               <form method="POST" action="/logout">
-                <button class="ui-menu-lien w-full text-left" type="submit">
+                <button class="ui-menu-lien w-full text-start" type="submit">
                   {t.quitter}
                 </button>
               </form>
@@ -130,7 +127,7 @@
   </header>
 
   <div class="mx-auto max-w-3xl px-5 pt-3">
-    <BandeauTerrain langue={data.langue} />
+    <BandeauTerrain t={data.t} />
   </div>
 
   {@render children()}

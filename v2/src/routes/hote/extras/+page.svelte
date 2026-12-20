@@ -1,12 +1,14 @@
-<script lang="ts">
-  import { traductionsExtras } from "@/lib/i18n-extras";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
-  const t = $derived(traductionsExtras(data.langue));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -20,12 +22,12 @@
     </p>
     <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
     <p class="text-encre-douce">
-      {t.resume(data.pagination.totalExtras, data.pagination.totalCommandes)}
+      {tf(t.resume, { extras: data.pagination.totalExtras, commandes: data.pagination.totalCommandes }, data.langue)}
     </p>
   </header>
 
   {#if data.ok === "cree" && data.okNom}
-    <p role="status" class="ui-alerte ui-alerte--ok">{t.okCree(data.okNom)}</p>
+    <p role="status" class="ui-alerte ui-alerte--ok">{tf(t.okCree, { nom: data.okNom }, data.langue)}</p>
   {:else if data.ok}
     <p role="status" class="ui-alerte ui-alerte--ok">{t.okEnregistre}</p>
   {/if}
@@ -53,7 +55,7 @@
         </label>
         <label class="space-y-2">
           <span class="ui-label">{t.nom}</span>
-          <input class="ui-champ" name="nom" placeholder="Petit déjeuner" required />
+          <input class="ui-champ" name="nom" placeholder={t.petitDejeuner} required />
         </label>
         <label class="space-y-2">
           <span class="ui-label">{t.prix}</span>
@@ -96,7 +98,7 @@
               {/if}
               <p class="text-xs text-encre-faine">{extra.logement ?? t.tousLesLogements}</p>
             </div>
-            <div class="text-right">
+            <div class="text-end">
               <p class="font-medium">{extra.prix}</p>
               <p class="text-xs text-encre-faine">{extra.actif ? t.actif : t.inactif}</p>
             </div>
@@ -144,26 +146,32 @@
 
   {#if data.pagination.pages > 1}
     <nav
-      aria-label="Pagination des extras et des commandes"
+      aria-label={t.paginationExtras}
       class="flex flex-wrap items-center gap-3 text-sm"
     >
       {#if data.pagination.lienPrecedent}
         <a
           class="ui-bouton ui-bouton--secondaire ui-bouton--petit"
           href={data.pagination.lienPrecedent}
-          rel="prev">← Précédent</a
+          rel="prev">{t.precedent}</a
         >
       {/if}
       <span class="text-encre-faine">
-        Page {data.pagination.page} sur {data.pagination.pages} ·
-        {data.pagination.totalExtras} extra(s), {data.pagination
-          .totalCommandes} commande(s)
+        {tf(t.pageSur, { page: data.pagination.page, pages: data.pagination.pages }, data.langue)}
+        {tf(
+          t.paginationCompte,
+          {
+            extras: data.pagination.totalExtras,
+            commandes: data.pagination.totalCommandes,
+          },
+          data.langue,
+        )}
       </span>
       {#if data.pagination.lienSuivant}
         <a
           class="ui-bouton ui-bouton--secondaire ui-bouton--petit"
           href={data.pagination.lienSuivant}
-          rel="next">Suivant →</a
+          rel="next">{t.suivant}</a
         >
       {/if}
     </nav>

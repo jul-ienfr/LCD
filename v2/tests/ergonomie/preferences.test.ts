@@ -247,13 +247,9 @@ describe("centre de notifications paginé (FR-043)", () => {
       "lienSuivant: pageCourante < pages ? lien(pageCourante + 1) : null",
     );
     expect(NOTIFICATIONS_PAGE).toContain('role="group"');
-    expect(NOTIFICATIONS_PAGE).toContain(
-      'aria-label="Filtrer les notifications"',
-    );
-    expect(NOTIFICATIONS_PAGE).toContain(
-      'aria-label="Pagination du centre de notifications"',
-    );
-    expect(NOTIFICATIONS_PAGE).toContain("Page {data.pageCourante} sur {data.pages}");
+    expect(NOTIFICATIONS_PAGE).toContain("aria-label={t.notifFiltrer}");
+    expect(NOTIFICATIONS_PAGE).toContain("aria-label={t.notifPagination}");
+    expect(NOTIFICATIONS_PAGE).toContain("tf(t.notifPage");
     expect(NOTIFICATIONS_PAGE).toContain("rel=\"prev\"");
     expect(NOTIFICATIONS_PAGE).toContain("rel=\"next\"");
   });
@@ -276,7 +272,8 @@ describe("traductions des préférences (FR-043)", () => {
         ).toBeTruthy();
       }
     }
-    expect(traductionsPreferences("nl").titre).toBe(reference.titre);
+    expect(traductionsPreferences("xx").titre).toBe(reference.titre);
+    expect(traductionsPreferences("nl").titre).not.toBe("");
   });
 
   it("nomme le lien de préférences dans les cinq langues", () => {

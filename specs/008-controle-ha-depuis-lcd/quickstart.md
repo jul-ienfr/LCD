@@ -20,31 +20,35 @@ cd v2 && npx vitest run tests/domain/ha/fenetre.test.ts
 ## Q-02 — Le jeton ne porte aucune date de séjour
 
 ```bash
-cd v2 && grep -n "valideDe\|valideA\|debut\|fin" src/lib/voyageur-token.ts
+cd v2 && grep -n "valideDe\|valideA" src/lib/voyageur-token.ts
 ```
 
 **Attendu** : aucun résultat. Le jeton porte `tenantId`, `logementId`,
-`reservationId`, `exp` uniquement.
+`reservationId`, `exp` uniquement. (`tokenVoyageurExpireDansJours` calcule une
+date d'expiration à partir de la fin du séjour, mais ne l'écrit pas dans le
+jeton.)
 
 ---
 
 ## Q-03 — Hors fenêtre, l'action est refusée à la minute
 
 ```bash
-cd v2 && npx vitest run -t "hors_fenetre"
+cd v2 && npx vitest run tests/domain/ha/profils-capacites.test.ts tests/domain/ha/fenetre.test.ts
 ```
 
-**Attendu** : trois cas verts — 10 h 59, 11 h 00, 11 h 01.
+**Attendu** : les cas 10 h 59 / 11 h 00 / 11 h 01 et « aucune action hors
+fenêtre » sont verts.
 
 ---
 
 ## Q-04 — Le guide reste lisible après le départ
 
 ```bash
-cd v2 && npx vitest run -t "lecture après départ"
+cd v2 && npx vitest run tests/domain/ha/profils-capacites.test.ts -t "garde la lecture"
 ```
 
-**Attendu** : la route renvoie le guide, et aucune action n'est possible.
+**Attendu** : `lire_etat` est autorisé hors fenêtre, alors que les cinq
+actions sont refusées. La route du guide n'est pas filtrée par la fenêtre.
 
 ---
 
@@ -61,11 +65,11 @@ cd v2 && npx vitest run tests/application/annuler-reservation.test.ts
 ## Q-06 — Prolonger prend effet sans réémettre de jeton
 
 ```bash
-cd v2 && npx vitest run -t "prolongation"
+cd v2 && npx vitest run tests/routes/sejours-prolonger.test.ts tests/domain/ha/prolongation-extras.test.ts
 ```
 
 **Attendu** : la fenêtre s'allonge ; aucun `creerTokenVoyageur` n'est appelé
-(espion de test).
+(le test lit la source de la route pour le prouver).
 
 ---
 
@@ -114,10 +118,12 @@ grep -rn "http://.*lcd\|api.exemple" homeassistant/packages/ | head
 ## Q-11 — Performance
 
 ```bash
-cd v2 && node scripts/mesure-ha.mjs --logements 150 --lectures 1000
+cd v2 && npx tsx scripts/mesure-ha.ts --logements 150 --lectures 1000
 ```
 
-**Attendu** : lecture cache chaud < 20 ms p95, écran < 1,5 s.
+**Attendu** : lecture cache chaud p95 < 20 ms, écran 150 logements < 1,5 s,
+15 appels box à froid (une par box) et zéro à chaud. Le script sort en erreur
+si un seuil est dépassé.
 
 ---
 

@@ -1,16 +1,18 @@
 <script lang="ts">
-  import type { AvisPublieSite } from "./utils";
+  import type { AvisPublieSite, LibellesBlocs } from "./utils";
   import { objet, tableau, texte, texteDe } from "./utils";
 
   let {
     contenu,
     avisPublies = [],
+    libelles,
   }: {
     contenu: Record<string, unknown>;
     avisPublies?: readonly AvisPublieSite[];
+    libelles: LibellesBlocs;
   } = $props();
 
-  const titre = $derived(texte(contenu, "titre", "Ils ont séjourné ici"));
+  const titre = $derived(texte(contenu, "titre", libelles.defautAvisTitre));
 
   // Avis saisis manuellement dans le bloc (contenu éditorial historique).
   const avisManuels = $derived(
@@ -19,7 +21,7 @@
         const record = objet(entree);
         if (!record) return null;
         return {
-          auteur: texteDe(record, "auteur", "Voyageur"),
+          auteur: texteDe(record, "auteur", libelles.avisVoyageur),
           note: texteDe(record, "note"),
           texte: texteDe(record, "texte"),
         };
@@ -35,7 +37,7 @@
     avisPublies
       .filter((entree) => (entree.commentaire ?? "").trim().length > 0)
       .map((entree) => ({
-        auteur: "Voyageur vérifié",
+        auteur: libelles.avisVoyageurVerifie,
         note: entree.note ? String(entree.note) : "",
         texte: entree.commentaire ?? "",
       })),

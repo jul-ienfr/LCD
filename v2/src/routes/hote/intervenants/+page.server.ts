@@ -32,6 +32,7 @@ import { traductionsIntervenants } from "@/lib/i18n-intervenants";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 const SANS_MESURE = "—";
 
@@ -105,34 +106,16 @@ export const load: PageServerLoad = async (event) => {
     scoreLibelle: libelleScore(score.score),
     qualite: score.qualite,
     qualiteLibelle: libelleScore(score.qualite),
-    qualiteDetail: t.detailQualite(
-      score.preuvesValideesSansRefus,
-      score.preuvesRefuseesAuMoinsUneFois,
-    ),
+    qualiteDetail: tf(t.detailQualite, { sansRefus: score.preuvesValideesSansRefus, refusees: score.preuvesRefuseesAuMoinsUneFois }, langueRequete(event)),
     ponctualite: score.ponctualite,
     ponctualiteLibelle: libelleScore(score.ponctualite),
-    ponctualiteDetail: t.detailPonctualite(
-      score.pointagesALHeure,
-      score.pointagesMesurables,
-      retardMoyen(score),
-    ),
+    ponctualiteDetail: tf(t.detailPonctualite, { aLHeure: score.pointagesALHeure, mesurables: score.pointagesMesurables, retardMoyen: retardMoyen(score) }, langueRequete(event)),
     regularite: score.regularite,
     regulariteLibelle: libelleScore(score.regularite),
-    regulariteDetail: t.detailRegularite(
-      score.dureesConformes,
-      score.dureesMesurables,
-      ecartMoyen(score),
-    ),
+    regulariteDetail: tf(t.detailRegularite, { conformes: score.dureesConformes, mesurables: score.dureesMesurables, ecartMoyen: ecartMoyen(score) }, langueRequete(event)),
     interventions: score.interventions,
-    interventionsDetail: t.detailInterventions(
-      score.interventions,
-      score.annulees,
-    ),
-    preuvesDetail: t.detailPreuves(
-      score.preuvesValideesSansRefus,
-      score.preuvesRefuseesAuMoinsUneFois,
-      score.preuvesEnAttente,
-    ),
+    interventionsDetail: tf(t.detailInterventions, { total: score.interventions, annulees: score.annulees }, langueRequete(event)),
+    preuvesDetail: tf(t.detailPreuves, { validees: score.preuvesValideesSansRefus, refusees: score.preuvesRefuseesAuMoinsUneFois, enAttente: score.preuvesEnAttente }, langueRequete(event)),
   }));
 
   const scoresMesurables = scores
@@ -152,13 +135,13 @@ export const load: PageServerLoad = async (event) => {
   const moisPrecedent = decalerMois(mois, -1);
   const joursMoisPrecedent = joursDuMois(moisPrecedent);
 
-  return {
+  return { t,
     langue,
     du: plage.du,
     au: plage.au,
     aujourdHui: new Date().toISOString().slice(0, 10),
     periodeInvalide: erreur,
-    periodeAffichee: t.periodeAffichee(plage.du, plage.au),
+    periodeAffichee: tf(t.periodeAffichee, { du: plage.du, au: plage.au }, langueRequete(event)),
     raccourcis: {
       moisCourant: `/hote/intervenants?du=${joursMois[0]}&au=${joursMois[joursMois.length - 1]}`,
       moisPrecedent: `/hote/intervenants?du=${joursMoisPrecedent[0]}&au=${joursMoisPrecedent[joursMoisPrecedent.length - 1]}`,
@@ -209,6 +192,8 @@ function texte(donnees: FormData, nom: string): string {
 
 export const actions = {
   profil: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsIntervenants(langue);
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -222,7 +207,7 @@ export const actions = {
       if (tarifBrut !== "" && tarifCentimes === null) {
         throw new ErreurMetier(
           "PRESTATAIRE_INVALIDE",
-          "Le tarif horaire est invalide.",
+          t.errTarifHoraire,
         );
       }
       const profil = await new EnregistrerProfilPrestataire(

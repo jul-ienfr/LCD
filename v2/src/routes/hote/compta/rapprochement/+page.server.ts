@@ -16,6 +16,9 @@ import { echecSaisie } from "@/lib/server/saisie";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsCompta } from "@/lib/i18n-compta";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
 
 const TAILLE_MAX = 2 * 1024 * 1024;
 
@@ -30,6 +33,10 @@ function pourcentage(ecartBp: number): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsCompta(langue);
+  const tNav = traductionsNavigation(langue);
+  const statuts = traductionsStatuts(langue);
   const session = requireRole(event, ["admin", "hote", "comptable"]);
   const tenantId = tenantIdDeSession(session);
   const repo = new DrizzleImportsBanqueRepository();
@@ -59,8 +66,8 @@ export const load: PageServerLoad = async (event) => {
   const alerte =
     selectionne !== null && (alerteEcart(selectionne.ecartBp) || anciennes.length > 0);
 
-  return {
-    langue: langueRequete(event),
+  return { t, tNav, statuts,
+    langue,
     selectionne: selectionne
       ? {
           ...selectionne,
@@ -80,10 +87,10 @@ export const load: PageServerLoad = async (event) => {
       negatif: ligne.montantCentimes < 0,
       statut:
         ligne.statut === "rapproche"
-          ? "Rapproché"
+          ? t.rapproche
           : ligne.statut === "orpheline"
-            ? "Orpheline"
-            : "Débit ignoré",
+            ? t.statutOrpheline
+            : t.statutDebitIgnore,
     })),
     nonRapproches: nonRapproches.map((paiement) => ({
       id: paiement.id,
@@ -106,16 +113,18 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
   importer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsCompta(langue);
     const session = requireRole(event, ["admin", "hote", "comptable"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
     const fichier = donnees.get("fichier");
 
     if (!(fichier instanceof File) || fichier.size === 0) {
-      return echecSaisie(donnees, "Fichier manquant.");
+      return echecSaisie(donnees, t.errFichierManquant);
     }
     if (fichier.size > TAILLE_MAX) {
-      return echecSaisie(donnees, "Fichier trop volumineux.");
+      return echecSaisie(donnees, t.errFichierTropVolumineux);
     }
 
     const ref = `BAN-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${crypto.randomUUID().slice(0, 8)}`;
@@ -155,11 +164,11 @@ export const actions = {
         return echecSaisie(donnees, error.message.slice(0, 200));
       }
       logErreur("rapprochement.importer", error, { tenantId });
-      return echecSaisie(donnees, "Import impossible.", { statut: 500 });
+      return echecSaisie(donnees, t.errImportImpossible, { statut: 500 });
     }
 
     if (!importId) {
-      return echecSaisie(donnees, "Import impossible.", { statut: 500 });
+      return echecSaisie(donnees, t.errImportImpossible, { statut: 500 });
     }
     redirect(303, `/hote/compta/rapprochement?import=${importId}`);
   },

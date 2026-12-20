@@ -8,6 +8,7 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
 import {
   LIBELLES_EXTRA,
+  MOTIF_REFUS_MIN,
   deciderDemandeExtra,
   type StatutDemandeExtra,
 } from "@/domain/demande-extra";
@@ -23,6 +24,8 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsDemandesExtra } from "@/lib/i18n-demandes-extra";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
@@ -36,6 +39,8 @@ const STATUTS_FILTRE: StatutDemandeExtra[] = [
 ];
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsDemandesExtra(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const filtre = event.url.searchParams.get("statut") ?? "";
@@ -58,21 +63,17 @@ export const load: PageServerLoad = async (event) => {
   );
 
   return {
+    langue,
+    t,
     statut: statut ?? "",
     statuts: STATUTS_FILTRE,
-    libellesStatut: {
-      demande: "En attente",
-      validee: "Validée",
-      refusee: "Refusée",
-      facturee: "Facturée",
-    } as Record<string, string>,
+    libellesStatut: t.statuts as Record<string, string>,
     demandes: demandes.map((demande) => ({
       id: demande.id,
       ref: demande.ref,
       type: demande.type,
-      libelleType: LIBELLES_EXTRA[demande.type],
+      libelleType: t.types[demande.type] ?? LIBELLES_EXTRA[demande.type],
       prixCentimes: demande.prixCentimes,
-      prixFormatte: `${(demande.prixCentimes / 100).toFixed(2)} €`,
       message: demande.message,
       statut: demande.statut,
       creeLe: demande.creeLe.slice(0, 16).replace("T", " "),
@@ -108,6 +109,15 @@ export const actions: Actions = {
         await perimetreDeSession(session, tenantId),
         demande.logementId,
       );
+      if (demande.statut !== "demande") {
+        return echecSaisie(donnees, "deja-decidee");
+      }
+      if (
+        decision === "refusee" &&
+        (motifRefus?.length ?? 0) < MOTIF_REFUS_MIN
+      ) {
+        return echecSaisie(donnees, "motif-invalide");
+      }
 
       // Validation domaine pure (lève si déjà décidée, motif trop court, etc.)
       const decidee = deciderDemandeExtra(demande, decision, {
@@ -151,7 +161,12 @@ export const actions: Actions = {
     } catch (error) {
       if (isRedirect(error)) throw error;
       if (error instanceof ErreurMetier) {
-        return echecSaisie(donnees, error.message);
+        return echecSaisie(
+          donnees,
+          error.code === "LOGEMENT_HORS_PERIMETRE"
+            ? "demande-introuvable"
+            : "decision-invalide",
+        );
       }
       logErreur("demandes-extra.decider", error, { tenantId, id });
       return echecSaisie(donnees, "demande");

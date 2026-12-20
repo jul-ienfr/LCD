@@ -1,14 +1,16 @@
 <script lang="ts">
   import NavSuperAdmin from "@/lib/components/nav-super-admin.svelte";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
 
   let { data }: { data: PageData } = $props();
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const tNav = $derived(data.tNav);
+  const t = $derived(data.t);
+  const langue = $derived(data.langue);
 </script>
 
 <svelte:head>
-  <title>Journal global — Supervision</title>
+  <title>{t.titrePage}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-12">
@@ -16,57 +18,55 @@
 
   <header class="space-y-2">
     <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-      Plateforme
+      {t.surtitre}
     </p>
-    <h1 class="text-3xl font-semibold tracking-tight">Journal global</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
     <p class="text-encre-douce">
-      200 dernières actions, tous espaces confondus. Lecture seule sur la
-      connexion owner ; les payloads restent repliés et jamais interprétés comme
-      du HTML.
+      {t.intro}
     </p>
   </header>
 
   {#if data.indisponible}
     <p role="status" class="ui-alerte ui-alerte--alerte">
-      Connexion owner absente : journal cross-tenant indisponible.
+      {t.indisponible}
     </p>
   {:else}
     <form class="ui-carte flex flex-wrap items-end gap-3 p-4" method="get">
       <label class="space-y-2 text-sm">
-        <span class="ui-label">Espace</span>
+        <span class="ui-label">{t.espace}</span>
         <select class="ui-champ" name="tenant">
-          <option value="" selected={!data.filtres.tenant}>Tous</option>
+          <option value="" selected={!data.filtres.tenant}>{t.tous}</option>
           {#each data.tenants as tenant (tenant.id)}
             <option value={tenant.id} selected={tenant.id === data.filtres.tenant}>{tenant.nom} ({tenant.slug})</option>
           {/each}
         </select>
       </label>
       <label class="min-w-56 flex-1 space-y-2 text-sm">
-        <span class="ui-label">Action contient</span>
+        <span class="ui-label">{t.actionContient}</span>
         <input
           class="ui-champ"
           maxlength="80"
           name="action"
-          placeholder="reservation, facture, auth…"
+          placeholder={t.actionPlaceholder}
           defaultValue={data.filtres.action}
         />
       </label>
-      <button class="ui-bouton ui-bouton--primaire" type="submit">Filtrer</button>
+      <button class="ui-bouton ui-bouton--primaire" type="submit">{t.filtrer}</button>
     </form>
 
-    <p class="text-sm text-encre-douce">{data.entrees.length} entrée(s) affichée(s).</p>
+    <p class="text-sm text-encre-douce">{tf(t.entreesAffichees, { n: data.entrees.length }, langue)}</p>
 
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div role="region" tabindex="0" aria-label={tNav.tableauDefilant} class="overflow-x-auto rounded-2xl border border-bordure bg-surface">
       <table class="ui-tableau min-w-[900px]">
         <thead>
           <tr>
-            <th>Date (UTC)</th>
-            <th>Espace</th>
-            <th>Auteur</th>
-            <th>Action</th>
-            <th>Cible / réf.</th>
-            <th>Payload</th>
+            <th>{t.colDate}</th>
+            <th>{t.colEspace}</th>
+            <th>{t.colAuteur}</th>
+            <th>{t.colAction}</th>
+            <th>{t.colCible}</th>
+            <th>{t.colPayload}</th>
           </tr>
         </thead>
         <tbody>
@@ -87,9 +87,9 @@
                   —
                 {:else}
                   <details>
-                    <summary class="flex min-h-11 min-w-11 cursor-pointer items-center text-encre-douce">Voir</summary>
+                    <summary class="flex min-h-11 min-w-11 cursor-pointer items-center text-encre-douce">{t.voir}</summary>
                     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-                    <pre role="region" tabindex="0" aria-label="Charge utile" class="mt-2 max-w-md overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-fond p-2">{entree.payloadTexte}</pre>
+                    <pre role="region" tabindex="0" aria-label={t.chargeUtile} class="mt-2 max-w-md overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-fond p-2">{entree.payloadTexte}</pre>
                   </details>
                 {/if}
               </td>

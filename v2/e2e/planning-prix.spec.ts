@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { afficherLogement } from "./aide-planning";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@lcd.test";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe-2026!";
@@ -24,8 +25,7 @@ test("prix par plan tarifaire : création, isolation, désactivation", async ({
   await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
 
   await page.goto("/hote/prix?mois=2026-12");
-  await page.selectOption('select[name="logement"]', { label: nom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, nom, { formulaireReservation: false });
 
   await page.fill('input[name="nom"]', "Non remboursable");
   await page.fill('input[name="code"]', codePlan);
@@ -129,8 +129,7 @@ test("plan dérivé : prix ajusté et règles héritées", async ({ page }) => {
   await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
 
   await page.goto("/hote/prix?mois=2026-12");
-  await page.selectOption('select[name="logement"]', { label: nom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, nom, { formulaireReservation: false });
 
   await page.fill('input[name="date"]', "2026-12-12");
   await page.fill('input[name="prixEuros"]', "100");
@@ -159,6 +158,10 @@ test("plan dérivé : prix ajusté et règles héritées", async ({ page }) => {
 });
 
 test("prix + planning : création, anti-chevauchement", async ({ page }) => {
+  // Suite longue (prix, règles, réservation, anti-chevauchement, ICS) :
+  // la borne par défaut de 60 s devient trop courte dès que le serveur de
+  // test est chargé par le processus omniroute résident.
+  test.setTimeout(240_000);
   const suffix = Date.now();
   const code = `plan-e2e-${suffix}`;
   const nom = `Planning E2E ${suffix}`;
@@ -179,8 +182,7 @@ test("prix + planning : création, anti-chevauchement", async ({ page }) => {
 
   // 2. Prix du 2026-11-15.
   await page.goto("/hote/prix?mois=2026-11");
-  await page.selectOption('select[name="logement"]', { label: nom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, nom, { formulaireReservation: false });
   await expect(page.getByText(nom, { exact: false }).first()).toBeVisible();
 
   await page.fill('input[name="date"]', "2026-11-15");
@@ -245,9 +247,13 @@ test("prix + planning : création, anti-chevauchement", async ({ page }) => {
   await expect(page.getByText("min 3 nuits")).toHaveCount(0);
 
   // 5. Réservation du 15 au 18 novembre.
-  await page.goto("/hote/planning?mois=2026-11");
-  await page.selectOption('select[name="logement"]', { label: nom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await expect(async () => {
+    await page.goto("/hote/planning?mois=2026-11");
+    await afficherLogement(page, nom);
+    await expect(page.locator('input[name="ref"]')).toBeVisible({
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 60_000 });
 
   await page.fill('input[name="ref"]', ref);
   await page.fill('input[name="clientNom"]', "Client E2E");
@@ -266,7 +272,9 @@ test("prix + planning : création, anti-chevauchement", async ({ page }) => {
   await page.fill('input[name="fin"]', "2026-11-19");
   await page.getByRole("button", { name: "Créer la réservation" }).click();
   await expect(
-    page.getByText("Ce logement est déjà occupé sur cette période."),
+    page
+      .getByRole("status")
+      .filter({ hasText: "Ce logement est déjà occupé sur cette période." }),
   ).toBeVisible();
 
   // 6. Export ICS signé du logement.
@@ -283,7 +291,7 @@ test("prix + planning : création, anti-chevauchement", async ({ page }) => {
     .locator('a[href*="/api/calendrier/"]')
     .getAttribute("href");
   expect(lienIcs).toBeTruthy();
-  const ics = await page.request.get(lienIcs ?? "");
+  const ics = await page.request.get(lienIcs ?? "", { timeout: 60_000 });
   expect(ics.status()).toBe(200);
   expect(ics.headers()["content-type"]).toContain("text/calendar");
   const corps = await ics.text();

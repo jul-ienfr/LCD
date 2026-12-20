@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { afficherLogement } from "./aide-planning";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@lcd.test";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe-2026!";
@@ -66,8 +67,7 @@ test.beforeAll(async ({ browser }) => {
 
   // 3. Réservation à venir, puis lien signé affiché par le planning.
   await page.goto("/hote/planning?mois=2026-12");
-  await page.selectOption('select[name="logement"]', { label: NOM_LOGEMENT });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, NOM_LOGEMENT);
   await page.fill('input[name="ref"]', REF_RESERVATION);
   await page.fill('input[name="clientNom"]', "Voyageur Ergonomie");
   await page.fill('input[name="debut"]', "2026-12-01");
@@ -260,6 +260,10 @@ test.describe("premier écran voyageur — avec JavaScript", () => {
     await expect
       .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
       .toBe(true);
+    // Recharger une fois SOUS contrôle : la navigation signée doit passer par
+    // le service worker pour être mise en cache. Le premier rechargement peut
+    // courir avec l'activation et ne pas être intercepté.
+    await page.reload({ waitUntil: "domcontentloaded" });
     // Le script de la page met en cache l'URL signée exacte.
     await expect
       .poll(() =>

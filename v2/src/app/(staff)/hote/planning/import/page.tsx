@@ -181,7 +181,7 @@ export default async function PageImportIcs({
 
       <section className="rounded-2xl border border-bordure bg-fond p-5 text-sm text-encre-douce">
         <h2 className="font-semibold text-encre">Comment ça marche</h2>
-        <ul className="mt-2 list-disc space-y-1 pl-5">
+        <ul className="mt-2 list-disc space-y-1 ps-5">
           <li>
             Les réservations OTA sont importées en <strong>confirmé</strong>,
             avec une référence stable dérivée de l’UID.

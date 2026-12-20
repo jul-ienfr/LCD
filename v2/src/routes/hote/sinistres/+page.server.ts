@@ -24,6 +24,7 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "");
@@ -37,6 +38,10 @@ function retour(logementId: string, suffixe: string): never {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsExploitation(langue);
+  const tNav = traductionsNavigation(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const logements = filtrerParPerimetre(
@@ -47,10 +52,9 @@ export const load: PageServerLoad = async (event) => {
     logements.find(
       (entree) => entree.id === event.url.searchParams.get("logement"),
     ) ?? logements[0];
-  const langue = langueRequete(event);
 
   if (!logement) {
-    return {
+    return { tNav,
       langue,
       t: traductionsExploitation(langue),
       vide: true,
@@ -70,7 +74,7 @@ export const load: PageServerLoad = async (event) => {
     logement.id,
   );
 
-  return {
+  return { tNav,
     langue,
     t: traductionsExploitation(langue),
     vide: false,
@@ -103,6 +107,8 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions = {
   declarer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsExploitation(langue);
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -117,7 +123,7 @@ export const actions = {
       if (montant === null) {
         throw new ErreurMetier(
           "SINISTRE_INVALIDE",
-          "Le montant estimé est invalide.",
+          t.sErrMontantEstime,
         );
       }
       const franchiseBrute = texte(donnees, "franchise").trim();
@@ -127,7 +133,7 @@ export const actions = {
       if (franchise === null) {
         throw new ErreurMetier(
           "SINISTRE_INVALIDE",
-          "La franchise est invalide.",
+          t.sErrFranchise,
         );
       }
 
@@ -173,6 +179,8 @@ export const actions = {
   },
 
   avancer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsExploitation(langue);
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -191,7 +199,7 @@ export const actions = {
       if (montantBrut && montantIndemnise === null) {
         throw new ErreurMetier(
           "SINISTRE_INVALIDE",
-          "Le montant indemnisé est invalide.",
+          t.sErrMontantIndemnise,
         );
       }
 

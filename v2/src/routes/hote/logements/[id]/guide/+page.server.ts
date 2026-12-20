@@ -9,50 +9,77 @@ import { error, fail } from "@sveltejs/kit";
 import { and, eq } from "drizzle-orm";
 import {
   LANGUES_GUIDE,
+  LONGUEUR_MAX_CORPS,
+  LONGUEUR_MAX_TITRE,
   ORDRE_SECTIONS_GUIDE,
+  creerLienGuide,
   langueGuideValide,
   sectionGuideValide,
-  validerContenuSection,
 } from "@/domain/guide-voyageur";
+import { ajouterJours } from "@/domain/calendrier";
+import { langueInfo } from "@/domain/langue";
 import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleGuideContenusRepository } from "@/infrastructure/db/repositories/guides-repository";
+import { DrizzleRecommandationsGuideRepository } from "@/infrastructure/db/repositories/recommandations-guide-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
+import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { auditLogs, logements } from "@/infrastructure/db/schema";
+import {
+  CATEGORIES_LIEU,
+  categorieLieuValide,
+  nomLieuValide,
+  urlLieuValide,
+} from "@/domain/recommandation-guide";
 import { exigerGestionLogement, peutVoirLogement } from "@/domain/perimetre";
+import { jourParis } from "@/lib/date-paris";
+import { env } from "@/lib/env";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
 import { perimetreDeSession } from "@/lib/server/perimetre";
+import { qrCodeDataUrl } from "@/lib/server/qr-code";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { formaterMessage as tf } from "@/lib/i18n/message";
+import {
+  traductionsGuideEditeur,
+  type TraductionsGuideEditeur,
+} from "@/lib/i18n-guide-editeur";
 
-const LIBELLES_SECTIONS: Record<string, string> = {
-  arrivee: "Arrivée",
-  wifi: "WiFi",
-  sejour: "Séjour",
-  depart: "Départ",
-  urgence: "Urgence",
-};
+const libelleLangue = (code: string): string => langueInfo(code).nom;
 
-const LIBELLES_LANGUES: Record<string, string> = {
-  fr: "Français",
-  en: "English",
-  es: "Español",
-  it: "Italiano",
-  de: "Deutsch",
-  nl: "Nederlands",
-};
+type ErreurGuide = { ok: false; message: string };
+
+function echecGuide(
+  langue: string,
+  t: TraductionsGuideEditeur,
+  cle: keyof TraductionsGuideEditeur,
+  params?: Record<string, string>,
+  statut = 400,
+): { status: number; data: ErreurGuide } {
+  const modele = t[cle];
+  const message =
+    typeof modele === "string"
+      ? params
+        ? tf(modele, params, langue)
+        : modele
+      : t.erreurParametres;
+  return fail(statut, { ok: false, message });
+}
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsGuideEditeur(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   if (!peutVoirLogement(await perimetreDeSession(session, tenantId), event.params.id)) {
-    error(404, "Logement introuvable");
+    error(404, t.erreurLogementIntrouvable);
   }
   const logement = await new DrizzleLogementRepository().trouverParId(
     tenantId,
     event.params.id,
   );
-  if (!logement) error(404, "Logement introuvable");
+  if (!logement) error(404, t.erreurLogementIntrouvable);
 
   const langueParam = event.url.searchParams.get("langue");
   const langueActive =
@@ -64,6 +91,10 @@ export const load: PageServerLoad = async (event) => {
     tenantId,
     logement.id,
   );
+  const lieux = await new DrizzleRecommandationsGuideRepository().listerParLogement(
+    tenantId,
+    logement.id,
+  );
 
   // Organiser les contenus par section pour la langue active
   const sections = ORDRE_SECTIONS_GUIDE.map((section) => {
@@ -72,7 +103,7 @@ export const load: PageServerLoad = async (event) => {
     );
     return {
       section,
-      libelle: LIBELLES_SECTIONS[section] ?? section,
+      libelle: t.sections[section] ?? section,
       titre: contenu?.titre ?? "",
       corps: contenu?.corps ?? "",
       existe: !!contenu,
@@ -82,7 +113,40 @@ export const load: PageServerLoad = async (event) => {
   // Langues qui ont au moins un contenu
   const languesAvecContenu = new Set(contenus.map((c) => c.langue));
 
+  // QR du guide : un lien signé par séjour, imprimable et scannable à l'arrivée.
+  const aujourdHui = jourParis();
+  const prochainsSejours = (
+    await new DrizzleReservationRepository().listerParMois(
+      tenantId,
+      aujourdHui,
+      ajouterJours(aujourdHui, 365),
+    )
+  )
+    .filter(
+      (reservation) =>
+        reservation.logementId === logement.id &&
+        reservation.statut !== "annulee" &&
+        reservation.fin >= aujourdHui,
+    )
+    .sort((a, b) => a.debut.localeCompare(b.debut));
+  const reservationQr =
+    prochainsSejours.find(
+      (reservation) =>
+        reservation.id === event.url.searchParams.get("reservation"),
+    ) ?? prochainsSejours[0] ?? null;
+  const guideUrl =
+    reservationQr && env.BETTER_AUTH_SECRET
+      ? `${event.url.origin}/guide/${creerLienGuide(env.BETTER_AUTH_SECRET, {
+          tenantId,
+          logementId: logement.id,
+          reservationId: reservationQr.id,
+        })}`
+      : null;
+  const qrDataUrl = guideUrl ? await qrCodeDataUrl(guideUrl) : null;
+
   return {
+    langue,
+    t,
     logement: {
       id: logement.id,
       code: logement.code,
@@ -93,28 +157,53 @@ export const load: PageServerLoad = async (event) => {
     sections,
     langues: LANGUES_GUIDE.map((l) => ({
       code: l,
-      libelle: LIBELLES_LANGUES[l] ?? l,
+      libelle: libelleLangue(l),
       aContenu: languesAvecContenu.has(l),
+    })),
+    sejours: prochainsSejours.slice(0, 12).map((reservation) => ({
+      id: reservation.id,
+      ref: reservation.ref,
+      debut: reservation.debut,
+      fin: reservation.fin,
+    })),
+    reservationQr: reservationQr?.id ?? null,
+    guideUrl,
+    qrDataUrl,
+    lieux: lieux.map((lieu) => ({
+      id: lieu.id,
+      nom: lieu.nom,
+      categorie: lieu.categorie,
+      adresse: lieu.adresse,
+      url: lieu.url,
+      description: lieu.description,
+      visibleGuide: lieu.visibleGuide,
+      ordre: lieu.ordre,
+    })),
+    categoriesLieu: CATEGORIES_LIEU.map((code) => ({
+      code,
+      libelle: (t.categories as Record<string, string>)[code] ?? code,
     })),
   };
 };
 
 export const actions = {
   enregistrer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsGuideEditeur(langue);
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
     const logementId = String(donnees.get("logementId") ?? "");
     const section = String(donnees.get("section") ?? "");
-    const langue = String(donnees.get("langue") ?? "");
+    const langueGuide = String(donnees.get("langue") ?? "");
     const titre = String(donnees.get("titre") ?? "").trim();
     const corps = String(donnees.get("corps") ?? "").trim();
 
     if (!sectionGuideValide(section)) {
-      return fail(400, { ok: false, message: "Section invalide." });
+      return echecGuide(langue, t, "erreurSection");
     }
-    if (!langueGuideValide(langue)) {
-      return fail(400, { ok: false, message: "Langue invalide." });
+    if (!langueGuideValide(langueGuide)) {
+      return echecGuide(langue, t, "erreurLangue");
     }
 
     exigerGestionLogement(
@@ -122,20 +211,28 @@ export const actions = {
       logementId,
     );
 
-    const erreurs = validerContenuSection({
-      langue,
-      titre,
-      corps,
-    });
-    if (erreurs.length > 0) {
-      return fail(400, { ok: false, message: erreurs.join(" ") });
+    if (!titre) {
+      return echecGuide(langue, t, "erreurTitreRequis");
+    }
+    if (titre.length > LONGUEUR_MAX_TITRE) {
+      return echecGuide(langue, t, "erreurTitreLong", {
+        n: String(LONGUEUR_MAX_TITRE),
+      });
+    }
+    if (!corps) {
+      return echecGuide(langue, t, "erreurCorpsRequis");
+    }
+    if (corps.length > LONGUEUR_MAX_CORPS) {
+      return echecGuide(langue, t, "erreurCorpsLong", {
+        n: String(LONGUEUR_MAX_CORPS),
+      });
     }
 
     try {
       await new DrizzleGuideContenusRepository().enregistrer(tenantId, {
         logementId,
         section,
-        langue,
+        langue: langueGuide,
         titre,
         corps,
       });
@@ -146,28 +243,37 @@ export const actions = {
           qui: session.user.email,
           action: "guide.section",
           cible: logementId,
-          ref: `${section}:${langue}`,
+          ref: `${section}:${langueGuide}`,
           payload: {},
         }),
       );
 
-      return { ok: true, message: `Section « ${LIBELLES_SECTIONS[section]} » enregistrée (${LIBELLES_LANGUES[langue]}).` };
+      return {
+        ok: true,
+        message: tf(
+          t.okSection,
+          { section: t.sections[section] ?? section, langue: libelleLangue(langueGuide) },
+          langue,
+        ),
+      };
     } catch (erreur) {
-      logErreur("guide.enregistrer", erreur, { tenantId, logementId, section, langue });
-      return fail(500, { ok: false, message: "Erreur inattendue. Réessayez." });
+      logErreur("guide.enregistrer", erreur, { tenantId, logementId, section, langue: langueGuide });
+      return echecGuide(langue, t, "erreurInattendue", undefined, 500);
     }
   },
 
   supprimer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsGuideEditeur(langue);
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
     const logementId = String(donnees.get("logementId") ?? "");
     const section = String(donnees.get("section") ?? "");
-    const langue = String(donnees.get("langue") ?? "");
+    const langueGuide = String(donnees.get("langue") ?? "");
 
-    if (!sectionGuideValide(section) || !langueGuideValide(langue)) {
-      return fail(400, { ok: false, message: "Paramètres invalides." });
+    if (!sectionGuideValide(section) || !langueGuideValide(langueGuide)) {
+      return echecGuide(langue, t, "erreurParametres");
     }
 
     exigerGestionLogement(
@@ -178,8 +284,8 @@ export const actions = {
     // Deux étapes (FR-039) : sans `confirmation`, rien n'est supprimé.
     exigerConfirmation(donnees, {
       action: "supprimer",
-      retour: `/hote/logements/${encodeURIComponent(logementId)}/guide?langue=${encodeURIComponent(langue)}`,
-      cible: `${section}:${langue}`,
+      retour: `/hote/logements/${encodeURIComponent(logementId)}/guide?langue=${encodeURIComponent(langueGuide)}`,
+      cible: `${section}:${langueGuide}`,
     });
 
     try {
@@ -187,7 +293,7 @@ export const actions = {
         tenantId,
         logementId,
         section,
-        langue,
+        langueGuide,
       );
 
       await withTenant(tenantId, (tx) =>
@@ -196,27 +302,36 @@ export const actions = {
           qui: session.user.email,
           action: "guide.supprimer",
           cible: logementId,
-          ref: `${section}:${langue}`,
+          ref: `${section}:${langueGuide}`,
           payload: {},
         }),
       );
 
-      return { ok: true, message: `Section « ${LIBELLES_SECTIONS[section]} » supprimée (${LIBELLES_LANGUES[langue]}).` };
+      return {
+        ok: true,
+        message: tf(
+          t.okSupprime,
+          { section: t.sections[section] ?? section, langue: libelleLangue(langueGuide) },
+          langue,
+        ),
+      };
     } catch (erreur) {
-      logErreur("guide.supprimer", erreur, { tenantId, logementId, section, langue });
-      return fail(500, { ok: false, message: "Erreur inattendue. Réessayez." });
+      logErreur("guide.supprimer", erreur, { tenantId, logementId, section, langue: langueGuide });
+      return echecGuide(langue, t, "erreurInattendue", undefined, 500);
     }
   },
 
   langueDefaut: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsGuideEditeur(langue);
     const session = requireRole(event, ["admin", "hote"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
     const logementId = String(donnees.get("logementId") ?? "");
-    const langue = String(donnees.get("langueDefaut") ?? "");
+    const langueGuide = String(donnees.get("langueDefaut") ?? "");
 
-    if (!langueGuideValide(langue)) {
-      return fail(400, { ok: false, message: "Langue invalide." });
+    if (!langueGuideValide(langueGuide)) {
+      return echecGuide(langue, t, "erreurLangue");
     }
 
     exigerGestionLogement(
@@ -228,14 +343,160 @@ export const actions = {
       await withTenant(tenantId, async (tx) => {
         await tx
           .update(logements)
-          .set({ guideLangueDefaut: langue, updatedAt: new Date() })
+          .set({ guideLangueDefaut: langueGuide, updatedAt: new Date() })
           .where(and(eq(logements.tenantId, tenantId), eq(logements.id, logementId)));
       });
 
-      return { ok: true, message: `Langue par défaut du guide : ${LIBELLES_LANGUES[langue]}.` };
+      return {
+        ok: true,
+        message: tf(t.okLangue, { langue: libelleLangue(langueGuide) }, langue),
+      };
     } catch (erreur) {
-      logErreur("guide.langueDefaut", erreur, { tenantId, logementId, langue });
-      return fail(500, { ok: false, message: "Erreur inattendue. Réessayez." });
+      logErreur("guide.langueDefaut", erreur, { tenantId, logementId, langue: langueGuide });
+      return echecGuide(langue, t, "erreurInattendue", undefined, 500);
+    }
+  },
+
+  lieu: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsGuideEditeur(langue);
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const logementId = String(donnees.get("logementId") ?? "");
+    const nom = String(donnees.get("nom") ?? "").trim();
+    const categorie = String(donnees.get("categorie") ?? "autre");
+    const adresse = String(donnees.get("adresse") ?? "").trim();
+    const url = String(donnees.get("url") ?? "").trim();
+    const description = String(donnees.get("description") ?? "").trim();
+    const ordre = Number(donnees.get("ordre") ?? 0);
+
+    if (!nomLieuValide(nom)) {
+      return echecGuide(langue, t, "erreurNomLieu");
+    }
+    if (!categorieLieuValide(categorie)) {
+      return echecGuide(langue, t, "erreurCategorie");
+    }
+    if (!urlLieuValide(url || null)) {
+      return echecGuide(langue, t, "erreurLien");
+    }
+    if (!Number.isInteger(ordre) || ordre < 0 || ordre > 1_000) {
+      return echecGuide(langue, t, "erreurOrdre");
+    }
+
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      const lieu = await new DrizzleRecommandationsGuideRepository().creer({
+        tenantId,
+        logementId,
+        nom,
+        categorie,
+        adresse: adresse || null,
+        url: url || null,
+        description: description || null,
+        ordre,
+      });
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "guide.lieu.creer",
+          cible: lieu.id,
+          ref: lieu.nom,
+          payload: { categorie, ordre },
+        }),
+      );
+      return {
+        ok: true,
+        message: tf(t.okLieu, { nom: lieu.nom }, langue),
+      };
+    } catch (erreur) {
+      logErreur("guide.lieu", erreur, { tenantId, logementId });
+      return echecGuide(langue, t, "erreurInattendue", undefined, 500);
+    }
+  },
+
+  lieuVisibilite: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsGuideEditeur(langue);
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const logementId = String(donnees.get("logementId") ?? "");
+    const lieuId = String(donnees.get("lieuId") ?? "");
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      const lieu =
+        await new DrizzleRecommandationsGuideRepository().basculerVisibilite(
+          tenantId,
+          lieuId,
+        );
+      if (!lieu) {
+        return echecGuide(langue, t, "erreurIntrouvable", undefined, 404);
+      }
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "guide.lieu.visibilite",
+          cible: lieu.id,
+          ref: lieu.nom,
+          payload: { visibleGuide: lieu.visibleGuide },
+        }),
+      );
+      return {
+        ok: true,
+        message: tf(lieu.visibleGuide ? t.okVisible : t.okMasque, { nom: lieu.nom }, langue),
+      };
+    } catch (erreur) {
+      logErreur("guide.lieuVisibilite", erreur, { tenantId, logementId });
+      return echecGuide(langue, t, "erreurInattendue", undefined, 500);
+    }
+  },
+
+  supprimerLieu: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsGuideEditeur(langue);
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const logementId = String(donnees.get("logementId") ?? "");
+    const lieuId = String(donnees.get("lieuId") ?? "");
+    exigerConfirmation(donnees, {
+      action: "supprimerLieu",
+      retour: `/hote/logements/${logementId}/guide`,
+      cible: lieuId,
+    });
+    try {
+      exigerGestionLogement(
+        await perimetreDeSession(session, tenantId),
+        logementId,
+      );
+      const supprime = await new DrizzleRecommandationsGuideRepository().supprimer(
+        tenantId,
+        lieuId,
+      );
+      if (!supprime) {
+        return echecGuide(langue, t, "erreurIntrouvable", undefined, 404);
+      }
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "guide.lieu.supprimer",
+          cible: lieuId,
+        }),
+      );
+      return { ok: true, message: t.okLieuSupprime };
+    } catch (erreur) {
+      logErreur("guide.supprimerLieu", erreur, { tenantId, logementId });
+      return echecGuide(langue, t, "erreurInattendue", undefined, 500);
     }
   },
 } satisfies Actions;

@@ -1,6 +1,7 @@
 import type {
   WhatsAppEnvoi,
   WhatsAppMessage,
+  WhatsAppModele,
   WhatsAppSender,
 } from "@/application/ports/whatsapp";
 import { ErreurMetier } from "@/domain/erreurs";
@@ -35,7 +36,8 @@ export function normaliserNumeroWhatsApp(valeur: string): string {
 /**
  * Adapter WhatsApp Business Cloud (Meta). Désactivé par défaut : le canal
  * `whatsapp` reste indisponible tant que le compte Meta et le numéro ne sont
- * pas configurés. Envoi texte uniquement, dans la fenêtre de service de 24 h.
+ * pas configurés. Texte libre dans la fenêtre de service de 24 h ; modèle
+ * approuvé hors fenêtre.
  */
 export function creerWhatsAppCloud(options?: {
   token?: string;
@@ -60,6 +62,43 @@ export function creerWhatsAppCloud(options?: {
   }
   const url = `${baseUrl.replace(/\/+$/, "")}/${phoneNumberId}/messages`;
 
+  async function poster(corps: Record<string, unknown>): Promise<WhatsAppEnvoi> {
+    // Politique de retry (FR-022) : 429/5xx sont des refus certains, donc
+    // rejoués ; pas d'erreur réseau — Meta n'expose pas de clé
+    // d'idempotence et un timeout pourrait cacher un message déjà envoyé.
+    const reponse = await fetchAvecReessais(
+      url,
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+          accept: "application/json",
+        },
+        body: JSON.stringify(corps),
+      },
+      {
+        timeoutMs: 15_000,
+        rejouerErreurReseau: false,
+        fetchImpl,
+      },
+    );
+    let donnees: ReponseWhatsApp = {};
+    try {
+      donnees = (await reponse.json()) as ReponseWhatsApp;
+    } catch {
+      donnees = {};
+    }
+    if (!reponse.ok) {
+      const motif = donnees.error?.message?.slice(0, 200);
+      throw new ErreurMetier(
+        "FOURNISSEUR_INDISPONIBLE",
+        `WhatsApp a refusé le message (${reponse.status})${motif ? ` : ${motif}` : ""}.`,
+      );
+    }
+    return { externalId: donnees.messages?.[0]?.id ?? null };
+  }
+
   return {
     async envoyer(message: WhatsAppMessage): Promise<WhatsAppEnvoi> {
       const to = normaliserNumeroWhatsApp(message.to);
@@ -70,46 +109,52 @@ export function creerWhatsAppCloud(options?: {
           "Le message WhatsApp est vide.",
         );
       }
-      // Politique de retry (FR-022) : 429/5xx sont des refus certains, donc
-      // rejoués ; pas d'erreur réseau — Meta n'expose pas de clé
-      // d'idempotence et un timeout pourrait cacher un message déjà envoyé.
-      const reponse = await fetchAvecReessais(
-        url,
-        {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${token}`,
-            "content-type": "application/json",
-            accept: "application/json",
-          },
-          body: JSON.stringify({
-            messaging_product: "whatsapp",
-            recipient_type: "individual",
-            to,
-            type: "text",
-            text: { preview_url: false, body: texte },
-          }),
-        },
-        {
-          timeoutMs: 15_000,
-          rejouerErreurReseau: false,
-          fetchImpl,
-        },
-      );
-      let donnees: ReponseWhatsApp = {};
-      try {
-        donnees = (await reponse.json()) as ReponseWhatsApp;
-      } catch {
-        donnees = {};
-      }
-      if (!reponse.ok) {
-        const motif = donnees.error?.message?.slice(0, 200);
+      return poster({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to,
+        type: "text",
+        text: { preview_url: false, body: texte },
+      });
+    },
+
+    async envoyerModele(
+      destinataire: string,
+      modele: WhatsAppModele,
+    ): Promise<WhatsAppEnvoi> {
+      const to = normaliserNumeroWhatsApp(destinataire);
+      const nom = modele.nom.trim();
+      const langue = modele.langue.trim();
+      if (!nom || !langue) {
         throw new ErreurMetier(
-          "FOURNISSEUR_INDISPONIBLE",
-          `WhatsApp a refusé le message (${reponse.status})${motif ? ` : ${motif}` : ""}.`,
+          "MESSAGE_INVALIDE",
+          "Le modèle WhatsApp exige un nom et une langue.",
         );
       }
-      return { externalId: donnees.messages?.[0]?.id ?? null };
+      const parametres = (modele.parametres ?? []).slice(0, 10);
+      return poster({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to,
+        type: "template",
+        template: {
+          name: nom,
+          language: { code: langue },
+          ...(parametres.length > 0
+            ? {
+                components: [
+                  {
+                    type: "body",
+                    parameters: parametres.map((texte) => ({
+                      type: "text",
+                      text: String(texte).slice(0, 1_000),
+                    })),
+                  },
+                ],
+              }
+            : {}),
+        },
+      });
     },
   };
 }

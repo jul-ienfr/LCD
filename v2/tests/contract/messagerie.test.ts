@@ -127,6 +127,34 @@ describe("contrat des connecteurs de messagerie", () => {
     ).rejects.toMatchObject({ code: "CANAL_INDISPONIBLE" });
   });
 
+  it("envoie un modèle WhatsApp quand la fenêtre de 24 h est fermée", async () => {
+    const texte = vi.fn().mockResolvedValue({ externalId: "wamid.texte" });
+    const modele = vi.fn().mockResolvedValue({ externalId: "wamid.modele" });
+    const port = creerCanalMessage({
+      whatsapp: { envoyer: texte, envoyerModele: modele },
+    });
+
+    const resultat = await port.envoyer({
+      canal: "whatsapp",
+      destinataire: "+33612345678",
+      contenu: "Bonjour Camille.",
+      ref: "CONTRAT-whatsapp-modele",
+      modele: {
+        nom: "reponse_hote",
+        langue: "fr",
+        parametres: ["Camille"],
+      },
+    });
+
+    expect(modele).toHaveBeenCalledWith("+33612345678", {
+      nom: "reponse_hote",
+      langue: "fr",
+      parametres: ["Camille"],
+    });
+    expect(texte).not.toHaveBeenCalled();
+    expect(resultat).toEqual({ externalId: "wamid.modele", statut: "envoye" });
+  });
+
   it("refuse un fournisseur absent au lieu de simuler un envoi", async () => {
     const sansEmail = creerCanalMessage({});
     await expect(

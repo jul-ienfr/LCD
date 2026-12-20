@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validerDemandeSejour } from "@/domain/demande-sejour";
+import { motifsRefusFrequents, validerDemandeSejour } from "@/domain/demande-sejour";
 
 /**
  * Demande de séjour — validation (couverture 100 %, FR-030).
@@ -82,5 +82,38 @@ describe("validerDemandeSejour — refus", () => {
         message: "Bonjour",
       }),
     ).not.toThrow();
+  });
+});
+
+describe("motifsRefusFrequents", () => {
+  it("regroupe les refus par motif, casse et espaces ignorés", () => {
+    expect(
+      motifsRefusFrequents([
+        { statut: "refusee", motifRefus: "Dates déjà prises" },
+        { statut: "refusee", motifRefus: "  dates  déjà   prises " },
+        { statut: "refusee", motifRefus: "Budget trop serré" },
+        { statut: "refusee", motifRefus: null },
+        { statut: "refusee", motifRefus: "   " },
+        { statut: "convertie", motifRefus: "Dates déjà prises" },
+        { statut: "qualifiee", motifRefus: null },
+      ]),
+    ).toEqual([
+      { motif: "", nombre: 2 },
+      { motif: "Dates déjà prises", nombre: 2 },
+      { motif: "Budget trop serré", nombre: 1 },
+    ]);
+  });
+
+  it("trie par nombre décroissant puis par motif et tolère le vide", () => {
+    expect(motifsRefusFrequents([])).toEqual([]);
+    expect(
+      motifsRefusFrequents([
+        { statut: "refusee", motifRefus: "Zebre" },
+        { statut: "refusee", motifRefus: "Alpha" },
+      ]),
+    ).toEqual([
+      { motif: "Alpha", nombre: 1 },
+      { motif: "Zebre", nombre: 1 },
+    ]);
   });
 });

@@ -91,13 +91,22 @@ export class CautionRepositoryMemoire implements CautionRepository {
   async enregistrerEmpreinte(
     tenantId: string,
     id: string,
-    data: { empreinteId: string; empreinteStatut: string },
+    data: {
+      empreinteId: string;
+      empreinteStatut: string;
+      expireLe?: Date | null;
+      modeAutorisation?: Caution["modeAutorisation"];
+    },
   ): Promise<Caution | null> {
     const caution = await this.trouverParId(tenantId, id);
     if (!caution) return null;
     caution.mode = "empreinte";
     caution.empreinteId = data.empreinteId;
     caution.empreinteStatut = data.empreinteStatut;
+    if (data.expireLe !== undefined) caution.expireLe = data.expireLe;
+    if (data.modeAutorisation !== undefined) {
+      caution.modeAutorisation = data.modeAutorisation;
+    }
     caution.updatedAt = new Date();
     return caution;
   }
@@ -105,12 +114,17 @@ export class CautionRepositoryMemoire implements CautionRepository {
   async enregistrerCapture(
     tenantId: string,
     id: string,
-    data: { montantCaptureCentimes: number; empreinteStatut: string },
+    data: {
+      montantCaptureCentimes: number;
+      empreinteStatut: string;
+      captureLe?: Date | null;
+    },
   ): Promise<Caution | null> {
     const caution = await this.trouverParId(tenantId, id);
     if (!caution) return null;
     caution.montantCaptureCentimes = data.montantCaptureCentimes;
     caution.empreinteStatut = data.empreinteStatut;
+    if (data.captureLe !== undefined) caution.captureLe = data.captureLe;
     caution.updatedAt = new Date();
     return caution;
   }

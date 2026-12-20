@@ -9,10 +9,16 @@ import { emettreEvenement } from "@/lib/evenements";
 import { logErreur } from "@/lib/logger";
 import { requireSession, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { traductionsSupport } from "@/lib/i18n-support";
 
 const PRIORITES: PrioriteTicket[] = ["basse", "normale", "haute", "urgente"];
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const statuts = traductionsStatuts(langue);
+  const t = traductionsSupport(langue);
   const session = requireSession(event);
   const tenantId = tenantIdDeSession(session);
   const estStaff = ["admin", "hote"].includes(session.user.role ?? "");
@@ -22,6 +28,9 @@ export const load: PageServerLoad = async (event) => {
   );
 
   return {
+    statuts,
+    t,
+    langue,
     estStaff,
     email: session.user.email,
     ok: event.url.searchParams.get("ok") === "cree",
@@ -44,7 +53,7 @@ export const actions = {
     const donnees = await event.request.formData();
     const priorite = String(donnees.get("priorite") ?? "normale") as PrioriteTicket;
     if (!PRIORITES.includes(priorite)) {
-      return fail(400, { ok: false, message: "Priorité invalide." });
+      return fail(400, { ok: false, code: "erreurPriorite" as const });
     }
     try {
       const resultat = await new CreerTicket(
@@ -77,9 +86,9 @@ export const actions = {
       return redirect(303, "/support?ok=cree");
     } catch (error) {
       if (isRedirect(error)) throw error;
-      if (error instanceof ErreurMetier) return fail(400, { ok: false, message: error.message });
+      if (error instanceof ErreurMetier) return fail(400, { ok: false, code: "metier" as const, message: error.message });
       logErreur("support.creer", error, { tenantId });
-      return fail(500, { ok: false, message: "Erreur inattendue. Réessayez." });
+      return fail(500, { ok: false, code: "erreurInattendue" as const });
     }
   },
 } satisfies Actions;

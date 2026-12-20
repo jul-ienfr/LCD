@@ -164,6 +164,8 @@ async function groupeDuTenant(
 
 export const actions = {
   portee: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsPerimetre(langue);
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -171,16 +173,16 @@ export const actions = {
     const portee = texte(donnees, "portee");
 
     if (!porteeLogementsValide(portee)) {
-      return fail(400, { message: "Portée invalide." });
+      return fail(400, { message: t.erreurPortee });
     }
     const cible = await new DrizzleUserRepository().trouverParId(
       tenantId,
       userId,
     );
-    if (!cible) return fail(404, { message: "Compte introuvable." });
+    if (!cible) return fail(404, { message: t.erreurCompte });
     if (compteAdministrateur(cible.role)) {
       return fail(400, {
-        message: "Un administrateur reste sur tout le parc.",
+        message: t.erreurAdminParc,
       });
     }
 
@@ -203,12 +205,14 @@ export const actions = {
     } catch (error) {
       if (isRedirect(error)) throw error;
       logErreur("perimetre.portee", error, { tenantId, userId });
-      return fail(500, { message: "Erreur inattendue. Réessayez." });
+      return fail(500, { message: t.erreurInattendue });
     }
     redirect(303, "/hote/perimetre?ok=portee");
   },
 
   attribuer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsPerimetre(langue);
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -217,12 +221,12 @@ export const actions = {
     const niveau = texte(donnees, "niveau") || "gestion";
 
     if (!niveauAccesValide(niveau)) {
-      return fail(400, { message: "Niveau invalide." });
+      return fail(400, { message: t.erreurNiveau });
     }
     const cibles = await ciblesDuTenant(tenantId, { userId, logementId });
-    if (!cibles.compteOk) return fail(404, { message: "Compte introuvable." });
+    if (!cibles.compteOk) return fail(404, { message: t.erreurCompte });
     if (!cibles.logementOk) {
-      return fail(404, { message: "Logement introuvable." });
+      return fail(404, { message: t.erreurLogement });
     }
 
     try {
@@ -245,12 +249,14 @@ export const actions = {
     } catch (error) {
       if (isRedirect(error)) throw error;
       logErreur("perimetre.attribuer", error, { tenantId, userId, logementId });
-      return fail(500, { message: "Erreur inattendue. Réessayez." });
+      return fail(500, { message: t.erreurInattendue });
     }
     redirect(303, "/hote/perimetre?ok=droit");
   },
 
   retirer: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsPerimetre(langue);
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -283,12 +289,14 @@ export const actions = {
     } catch (error) {
       if (isRedirect(error)) throw error;
       logErreur("perimetre.retirer", error, { tenantId, userId, logementId });
-      return fail(500, { message: "Erreur inattendue. Réessayez." });
+      return fail(500, { message: t.erreurInattendue });
     }
     redirect(303, "/hote/perimetre?ok=retrait");
   },
 
   creerGroupe: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsPerimetre(langue);
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -296,7 +304,7 @@ export const actions = {
     const description = texte(donnees, "description").slice(0, 300) || null;
 
     if (nom.length < 2) {
-      return fail(400, { message: "Donnez un nom au groupe (2 caractères au moins)." });
+      return fail(400, { message: t.erreurNomGroupe });
     }
 
     try {
@@ -321,15 +329,17 @@ export const actions = {
         error !== null &&
         (error as { code?: string }).code === "23505"
       ) {
-        return fail(400, { message: "Ce nom de groupe est déjà pris dans cet espace." });
+        return fail(400, { message: t.erreurGroupe });
       }
       logErreur("perimetre.groupe.creer", error, { tenantId, nom });
-      return fail(500, { message: "Erreur inattendue. Réessayez." });
+      return fail(500, { message: t.erreurInattendue });
     }
     redirect(303, "/hote/perimetre?ok=groupe");
   },
 
   modifierGroupe: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsPerimetre(langue);
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -339,7 +349,7 @@ export const actions = {
     const actif = texte(donnees, "actif") === "oui";
 
     if (nom.length < 2) {
-      return fail(400, { message: "Donnez un nom au groupe (2 caractères au moins)." });
+      return fail(400, { message: t.erreurNomGroupe });
     }
 
     try {
@@ -348,7 +358,7 @@ export const actions = {
         groupeId,
         { nom, description, actif },
       );
-      if (!modifie) return fail(404, { message: "Groupe introuvable." });
+      if (!modifie) return fail(404, { message: t.erreurGroupeIntrouvable });
       await withTenant(tenantId, (tx) =>
         tx.insert(auditLogs).values({
           tenantId,
@@ -366,15 +376,17 @@ export const actions = {
         error !== null &&
         (error as { code?: string }).code === "23505"
       ) {
-        return fail(400, { message: "Ce nom de groupe est déjà pris dans cet espace." });
+        return fail(400, { message: t.erreurGroupe });
       }
       logErreur("perimetre.groupe.modifier", error, { tenantId, groupeId });
-      return fail(500, { message: "Erreur inattendue. Réessayez." });
+      return fail(500, { message: t.erreurInattendue });
     }
     redirect(303, "/hote/perimetre?ok=groupe");
   },
 
   supprimerGroupe: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsPerimetre(langue);
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -401,12 +413,14 @@ export const actions = {
     } catch (error) {
       if (isRedirect(error)) throw error;
       logErreur("perimetre.groupe.supprimer", error, { tenantId, groupeId });
-      return fail(500, { message: "Erreur inattendue. Réessayez." });
+      return fail(500, { message: t.erreurInattendue });
     }
     redirect(303, "/hote/perimetre?ok=groupeSupprime");
   },
 
   membre: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsPerimetre(langue);
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -424,10 +438,10 @@ export const actions = {
       });
     } else {
       if (!(await groupeDuTenant(tenantId, groupeId))) {
-        return fail(404, { message: "Groupe introuvable." });
+        return fail(404, { message: t.erreurGroupeIntrouvable });
       }
       if (!(await ciblesDuTenant(tenantId, { userId })).compteOk) {
-        return fail(404, { message: "Compte introuvable." });
+        return fail(404, { message: t.erreurCompte });
       }
     }
 
@@ -453,12 +467,14 @@ export const actions = {
     } catch (error) {
       if (isRedirect(error)) throw error;
       logErreur("perimetre.groupe.membre", error, { tenantId, groupeId, userId });
-      return fail(500, { message: "Erreur inattendue. Réessayez." });
+      return fail(500, { message: t.erreurInattendue });
     }
     redirect(303, "/hote/perimetre?ok=groupe");
   },
 
   droitGroupe: async (event) => {
+    const langue = langueRequete(event);
+    const t = traductionsPerimetre(langue);
     const session = requireRole(event, ["admin"]);
     const tenantId = tenantIdDeSession(session);
     const donnees = await event.request.formData();
@@ -468,7 +484,7 @@ export const actions = {
     const ajouter = texte(donnees, "ajouter") === "oui";
 
     if (!niveauAccesValide(niveau)) {
-      return fail(400, { message: "Niveau invalide." });
+      return fail(400, { message: t.erreurNiveau });
     }
 
     if (!ajouter) {
@@ -481,10 +497,10 @@ export const actions = {
       });
     } else {
       if (!(await groupeDuTenant(tenantId, groupeId))) {
-        return fail(404, { message: "Groupe introuvable." });
+        return fail(404, { message: t.erreurGroupeIntrouvable });
       }
       if (!(await ciblesDuTenant(tenantId, { logementId })).logementOk) {
-        return fail(404, { message: "Logement introuvable." });
+        return fail(404, { message: t.erreurLogement });
       }
     }
 
@@ -519,7 +535,7 @@ export const actions = {
         groupeId,
         logementId,
       });
-      return fail(500, { message: "Erreur inattendue. Réessayez." });
+      return fail(500, { message: t.erreurInattendue });
     }
     redirect(303, "/hote/perimetre?ok=groupe");
   },

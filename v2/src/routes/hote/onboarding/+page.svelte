@@ -1,8 +1,35 @@
 <script lang="ts">
-  import { formaterDureeChrono } from "@/domain/chrono-onboarding";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
+
+  const libellesChrono = $derived<Record<string, string>>({
+    debut: data.t.oChronoDebut,
+    logement: data.t.oChronoLogement,
+    copro: data.t.oChronoCopro,
+    publication: data.t.oChronoPublication,
+    reservation_test: data.t.oChronoReservationTest,
+  });
+
+  function dureeChrono(ms: number | null): string {
+    if (ms === null) return "—";
+    const minutes = Math.floor(ms / 60_000);
+    if (minutes < 1) return data.t.oDureeSousMinute;
+    if (minutes < 60) return tf(data.t.oDureeMinutes, { n: minutes }, data.langue);
+    const heures = Math.floor(minutes / 60);
+    const resteMinutes = minutes % 60;
+    if (heures < 24) {
+      return resteMinutes > 0
+        ? tf(data.t.oDureeHeures, { h: heures, m: resteMinutes }, data.langue)
+        : tf(data.t.oDureeHeuresSeules, { h: heures }, data.langue);
+    }
+    const jours = Math.floor(heures / 24);
+    const resteHeures = heures % 24;
+    return resteHeures > 0
+      ? tf(data.t.oDureeJours, { j: jours, h: resteHeures }, data.langue)
+      : tf(data.t.oDureeJoursSeuls, { j: jours }, data.langue);
+  }
 </script>
 
 <svelte:head>
@@ -18,9 +45,10 @@
       <h1 class="text-3xl font-semibold tracking-tight">{data.t.oTitre}</h1>
       <p class="max-w-2xl text-encre-douce">{data.t.oDescription}</p>
       <nav class="flex flex-wrap gap-4 text-sm">
-        <a class="inline-flex min-h-11 items-center underline" href="/hote/import">Importer un CSV</a>
-        <a class="inline-flex min-h-11 items-center underline" href="/hote/onboarding/reservation-test">Réservation test</a>
-        <a class="inline-flex min-h-11 items-center underline" href="/aide">Centre d'aide</a>
+        <a class="inline-flex min-h-11 items-center underline" href="/hote/import/annonce">{data.t.oImporterAnnonce}</a>
+        <a class="inline-flex min-h-11 items-center underline" href="/hote/import">{data.t.oImporterCsv}</a>
+        <a class="inline-flex min-h-11 items-center underline" href="/hote/onboarding/reservation-test">{data.t.oReservationTest}</a>
+        <a class="inline-flex min-h-11 items-center underline" href="/aide">{data.t.oCentreAide}</a>
       </nav>
     </div>
     <a class="inline-flex min-h-11 items-center text-sm underline" href="/hote">{data.t.retour}</a>
@@ -100,36 +128,57 @@
 
     <section class="ui-carte space-y-3">
       <div>
-        <h2 class="text-lg font-semibold">Chrono d’onboarding</h2>
+        <h2 class="text-lg font-semibold">{data.t.oChrono}</h2>
         <p class="mt-1 text-sm text-encre-douce">
-          Temps réellement écoulé depuis la création du compte, calculé à partir
-          du journal d’audit. Une étape non franchie n’est pas comptée.
+          {data.t.oChronoAide}
         </p>
       </div>
       <p class="text-sm">
-        <strong>Durée totale :</strong>
-        {formaterDureeChrono(data.chrono.totalMs)}
+        <strong>{data.t.oDureeTotale}</strong>
+        {dureeChrono(data.chrono.totalMs)}
         {#if data.chrono.termine}
-          <span class="ui-badge ui-badge--accent ml-2">Terminé</span>
+          <span class="ui-badge ui-badge--accent ms-2">{data.t.oTermine}</span>
         {:else}
-          <span class="ui-badge ui-badge--alerte ml-2">En cours</span>
+          <span class="ui-badge ui-badge--alerte ms-2">{data.t.oEnCours}</span>
         {/if}
       </p>
       <ol class="divide-y divide-bordure text-sm">
         {#each data.chrono.etapes as etape (etape.code)}
           <li class="flex flex-wrap items-center justify-between gap-2 py-2">
-            <span class="font-medium">{etape.libelle}</span>
+            <span class="font-medium">{libellesChrono[etape.code] ?? etape.libelle}</span>
             <span class="text-encre-douce">
               {#if etape.at}
                 {etape.at.toISOString().slice(0, 16).replace("T", " ")} UTC
-                · +{formaterDureeChrono(etape.depuisDebutMs)}
+                · +{dureeChrono(etape.depuisDebutMs)}
               {:else}
-                Non franchie
+                {data.t.oNonFranchie}
               {/if}
             </span>
           </li>
         {/each}
       </ol>
+    </section>
+
+    <section class="ui-carte space-y-3">
+      <div>
+        <h2 class="text-lg font-semibold">{data.t.oPack}</h2>
+        <p class="mt-1 text-sm text-encre-douce">
+          {data.t.oPackAide}
+        </p>
+      </div>
+      {#if data.pack !== null}
+        <p class="ui-alerte ui-alerte--ok" role="status">
+          {data.pack === "0"
+            ? data.t.oPackDeja
+            : tf(data.t.oPackInstalle, { n: Number(data.pack) }, data.langue)}
+        </p>
+      {/if}
+      <form method="POST" action="?/pack">
+        <input type="hidden" name="logementId" value={logement.id} />
+        <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">
+          {data.t.oInstallerPack}
+        </button>
+      </form>
     </section>
 
     <ol class="space-y-3">
@@ -225,7 +274,7 @@
               </form>
               {#if logement.publication !== "publiee" && !data.peutPublier}
                 <p class="mt-2 text-sm text-alerte">
-                  {data.t.verifierCopro}
+                  {data.motifRefusTexte ?? data.t.verifierCopro}
                 </p>
               {/if}
             </div>

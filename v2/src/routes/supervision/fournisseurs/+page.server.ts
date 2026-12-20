@@ -29,8 +29,69 @@ import { creerSynchroniseurFournisseur } from "@/lib/server/fournisseur-runtime"
 import { santeLogementFournisseur } from "@/lib/server/fournisseur-sante";
 import { logErreur } from "@/lib/logger";
 import { exigerConfirmation } from "@/lib/server/confirmation";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 import { requireSuperAdmin, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsFournisseurs } from "@/lib/i18n-staff";
+
+/** Clés de catalogue par fournisseur pour la fiche descriptive. */
+const CLES_FICHE: Record<
+  string,
+  { prix: string; forts: readonly string[]; limites: readonly string[] }
+> = {
+  beds24: {
+    prix: "prixBeds24",
+    forts: ["fortsBeds24_1", "fortsBeds24_2", "fortsBeds24_3"],
+    limites: ["limitesBeds24_1", "limitesBeds24_2"],
+  },
+  channex: {
+    prix: "prixChannex",
+    forts: ["fortsChannex_1", "fortsChannex_2", "fortsChannex_3"],
+    limites: ["limitesChannex_1", "limitesChannex_2"],
+  },
+  smoobu: {
+    prix: "prixSmoobu",
+    forts: ["fortsSmoobu_1", "fortsSmoobu_2", "fortsSmoobu_3"],
+    limites: ["limitesSmoobu_1", "limitesSmoobu_2", "limitesSmoobu_3"],
+  },
+  hostport: {
+    prix: "prixHostport",
+    forts: ["fortsHostport_1", "fortsHostport_2", "fortsHostport_3"],
+    limites: ["limitesHostport_1", "limitesHostport_2"],
+  },
+  nobeds: {
+    prix: "prixNobeds",
+    forts: ["fortsNobeds_1", "fortsNobeds_2", "fortsNobeds_3"],
+    limites: ["limitesNobeds_1", "limitesNobeds_2"],
+  },
+};
+
+const CLES_MOTIF: readonly string[] = [
+  "motif1",
+  "motif2",
+  "motif3",
+  "motif4",
+  "motif5",
+];
+
+const CLES_ALERTE: Record<string, string> = {
+  disjoncteur: "alerteDisjoncteur",
+  erreur: "alerteErreur",
+  jamais: "alerteJamais",
+  retard: "alerteRetard",
+};
+
+const CLES_MESSAGE_OK: Record<string, string> = {
+  actif: "okActif",
+  inactif: "okInactif",
+  affecte: "okAffecte",
+  retire: "okRetire",
+  suspendu: "okSuspendu",
+  repris: "okRepris",
+  demandes: "okDemandes",
+};
 
 function texte(donnees: FormData, cle: string): string {
   return String(donnees.get(cle) ?? "").trim();
@@ -56,6 +117,9 @@ async function auditer(
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const tNav = traductionsNavigation(langue);
+  const t = traductionsFournisseurs(langue);
   const session = requireSuperAdmin(event);
   const repo = new DrizzleFournisseurRepository();
   const demandesRepo = new DrizzleDemandeSyncRepository();
@@ -67,59 +131,71 @@ export const load: PageServerLoad = async (event) => {
   const activationParCode = new Map(
     (activations ?? []).map((activation) => [activation.code, activation]),
   );
-  const fiches = CATALOGUE_FOURNISSEURS.map((fiche) => ({
-    ...fiche,
-    actif: activationParCode.get(fiche.code)?.actif ?? false,
-    configure: fournisseurConfigure(fiche.code),
-    webhookConfigure: webhookFournisseurConfigure(fiche.code),
-    affectations:
-      logements?.filter((logement) => logement.fournisseurCode === fiche.code)
-        .length ?? 0,
-  }));
+  // Les clés ne sont rattachées que si le nombre d'entrées correspond, sinon
+  // l'écran affiche le texte du domaine : jamais de liste tronquée.
+  const clesDeListe = (
+    cles: readonly string[] | undefined,
+    textes: readonly string[],
+  ): (string | null)[] =>
+    cles && cles.length === textes.length
+      ? textes.map((_, index) => cles[index] ?? null)
+      : textes.map(() => null);
+
+  const fiches = CATALOGUE_FOURNISSEURS.map((fiche) => {
+    const cles = CLES_FICHE[fiche.code];
+    return {
+      ...fiche,
+      actif: activationParCode.get(fiche.code)?.actif ?? false,
+      configure: fournisseurConfigure(fiche.code),
+      webhookConfigure: webhookFournisseurConfigure(fiche.code),
+      affectations:
+        logements?.filter((logement) => logement.fournisseurCode === fiche.code)
+          .length ?? 0,
+      prixCle: cles?.prix ?? null,
+      pointsFortsCles: clesDeListe(cles?.forts, fiche.pointsForts),
+      limitesCles: clesDeListe(cles?.limites, fiche.limites),
+    };
+  });
   const maintenant = new Date();
   const logementsAvecSante = (logements ?? []).map((logement) => ({
     ...logement,
     sante: santeLogementFournisseur(logement, maintenant),
   }));
-  const alertes = construireAlertesFournisseurs(logementsAvecSante);
+  const alertes = construireAlertesFournisseurs(logementsAvecSante).map(
+    (alerte) => ({
+      ...alerte,
+      messageCle: CLES_ALERTE[alerte.cle] ?? null,
+    }),
+  );
   const demandes = (demandesBrutes ?? []).map((demande) => {
     const logement = logements?.find(
       (entree) => entree.logementId === demande.logementId,
     );
     return {
+    langue,
       ...demande,
       tenantNom: logement?.tenantNom ?? demande.tenantId,
       logementNom: logement?.logementNom ?? demande.logementId,
     };
   });
-  const recommandations = RECOMMANDATIONS_FOURNISSEURS.map((entree) => ({
+  const recommandations = RECOMMANDATIONS_FOURNISSEURS.map((entree, index) => ({
     ...entree,
+    motifCle: CLES_MOTIF[index] ?? null,
     principalNom: ficheFournisseur(entree.principal)?.nom ?? entree.principal,
     alternativeNom: entree.alternative
       ? (ficheFournisseur(entree.alternative)?.nom ?? entree.alternative)
       : null,
   }));
   const ok = event.url.searchParams.get("ok");
-  const message =
-    ok === "actif"
-      ? "Fournisseur activé."
-      : ok === "inactif"
-        ? "Fournisseur désactivé."
-        : ok === "affecte"
-          ? "Fournisseur affecté au logement."
-          : ok === "retire"
-            ? "Fournisseur retiré du logement."
-            : ok === "suspendu"
-              ? "Fournisseur suspendu pour ce logement ; le flux iCal reste actif."
-              : ok === "repris"
-                ? "Fournisseur réactivé pour ce logement."
-                : ok === "demandes"
-              ? `Demandes relancées : ${
-                  event.url.searchParams.get("relancees") ?? "0"
-                }. Traitement en cours.`
-              : null;
+  const messageCle = ok ? (CLES_MESSAGE_OK[ok] ?? null) : null;
+  const messageParams =
+    ok === "demandes"
+      ? { n: Number(event.url.searchParams.get("relancees") ?? "0") }
+      : {};
 
-  return {
+  return { tNav, t,
+    messageCle,
+    messageParams,
     email: session.user.email ?? null,
     fiches,
     logements: logementsAvecSante,
@@ -128,18 +204,18 @@ export const load: PageServerLoad = async (event) => {
     demandesOwnerDisponible: demandesBrutes !== null,
     ownerDisponible: logements !== null,
     recommandations,
-    message,
   };
 };
 
 export const actions = {
   activer: async (event) => {
     const session = requireSuperAdmin(event);
+    const t = traductionsFournisseurs(langueRequete(event));
     const donnees = await event.request.formData();
     const code = texte(donnees, "code");
     const actif = texte(donnees, "actif") === "true";
     if (!codeFournisseurValide(code)) {
-      return fail(400, { ok: false, message: "Fournisseur inconnu." });
+      return fail(400, { ok: false, message: t.fournisseurInconnu });
     }
     try {
       await new ActiverFournisseur(
@@ -156,25 +232,23 @@ export const actions = {
         return fail(400, { ok: false, message: error.message });
       }
       logErreur("supervision.fournisseurs.activer", error);
-      return fail(500, {
-        ok: false,
-        message: "Erreur inattendue pendant l’activation.",
-      });
+      return fail(500, { ok: false, message: t.erreurActivation });
     }
     redirect(303, `/supervision/fournisseurs?ok=${actif ? "actif" : "inactif"}`);
   },
 
   affecter: async (event) => {
     const session = requireSuperAdmin(event);
+    const t = traductionsFournisseurs(langueRequete(event));
     const donnees = await event.request.formData();
     const tenantId = texte(donnees, "tenantId");
     const logementId = texte(donnees, "logementId");
     const fournisseurCode = texte(donnees, "fournisseurCode");
     if (!codeFournisseurValide(fournisseurCode)) {
-      return fail(400, { ok: false, message: "Fournisseur inconnu." });
+      return fail(400, { ok: false, message: t.fournisseurInconnu });
     }
     if (!tenantId || !logementId) {
-      return fail(400, { ok: false, message: "Logement manquant." });
+      return fail(400, { ok: false, message: t.logementManquant });
     }
     try {
       await new AffecterFournisseur(
@@ -210,22 +284,20 @@ export const actions = {
         tenantId,
         logementId,
       });
-      return fail(500, {
-        ok: false,
-        message: "Erreur inattendue pendant l’affectation.",
-      });
+      return fail(500, { ok: false, message: t.erreurAffectation });
     }
     redirect(303, "/supervision/fournisseurs?ok=affecte");
   },
 
   basculer: async (event) => {
     const session = requireSuperAdmin(event);
+    const t = traductionsFournisseurs(langueRequete(event));
     const donnees = await event.request.formData();
     const tenantId = texte(donnees, "tenantId");
     const logementId = texte(donnees, "logementId");
     const actif = texte(donnees, "actif") === "true";
     if (!tenantId || !logementId) {
-      return fail(400, { ok: false, message: "Logement manquant." });
+      return fail(400, { ok: false, message: t.logementManquant });
     }
     try {
       await new BasculerFournisseur(
@@ -246,10 +318,7 @@ export const actions = {
         tenantId,
         logementId,
       });
-      return fail(500, {
-        ok: false,
-        message: "Erreur inattendue pendant la bascule.",
-      });
+      return fail(500, { ok: false, message: t.erreurBascule });
     }
     redirect(
       303,
@@ -259,11 +328,12 @@ export const actions = {
 
   retirer: async (event) => {
     const session = requireSuperAdmin(event);
+    const t = traductionsFournisseurs(langueRequete(event));
     const donnees = await event.request.formData();
     const tenantId = texte(donnees, "tenantId");
     const logementId = texte(donnees, "logementId");
     if (!tenantId || !logementId) {
-      return fail(400, { ok: false, message: "Logement manquant." });
+      return fail(400, { ok: false, message: t.logementManquant });
     }
     // Deux étapes (FR-039) : sans `confirmation`, le fournisseur reste affecté.
     exigerConfirmation(donnees, {
@@ -290,21 +360,19 @@ export const actions = {
         tenantId,
         logementId,
       });
-      return fail(500, {
-        ok: false,
-        message: "Erreur inattendue pendant le retrait.",
-      });
+      return fail(500, { ok: false, message: t.erreurRetrait });
     }
     redirect(303, "/supervision/fournisseurs?ok=retire");
   },
 
   synchroniser: async (event) => {
     const session = requireSuperAdmin(event);
+    const t = traductionsFournisseurs(langueRequete(event));
     const donnees = await event.request.formData();
     const tenantId = texte(donnees, "tenantId");
     const logementId = texte(donnees, "logementId");
     if (!tenantId || !logementId) {
-      return fail(400, { ok: false, message: "Logement manquant." });
+      return fail(400, { ok: false, message: t.logementManquant });
     }
     try {
       const verrou = await acquerirVerrouSysteme(
@@ -312,10 +380,7 @@ export const actions = {
         env.FOURNISSEUR_SYNC_LEASE_MINUTES,
       );
       if (!verrou) {
-        return fail(409, {
-          ok: false,
-          message: "Une synchronisation est déjà en cours.",
-        });
+        return fail(409, { ok: false, message: t.syncDejaEnCours });
       }
       try {
         const resultat = await creerSynchroniseurFournisseur().executer({
@@ -341,7 +406,7 @@ export const actions = {
         );
         return {
           ok: resultat.statut !== "configuration_incomplete",
-          message: `Synchronisation ${resultat.statut}${
+          message: `${tf(t.syncResultat, { statut: resultat.statut })}${
             resultat.message ? ` : ${resultat.message}` : ""
           }`,
           fournisseur: resultat.statut,
@@ -362,15 +427,13 @@ export const actions = {
         tenantId,
         logementId,
       });
-      return fail(500, {
-        ok: false,
-        message: "Erreur inattendue pendant la synchronisation.",
-      });
+      return fail(500, { ok: false, message: t.erreurSynchronisation });
     }
   },
 
   rejouerDemandes: async (event) => {
     const session = requireSuperAdmin(event);
+    const t = traductionsFournisseurs(langueRequete(event));
     let relancees = 0;
     try {
       relancees = await new DrizzleDemandeSyncRepository().relancerToutes();
@@ -382,27 +445,21 @@ export const actions = {
       });
     } catch (error) {
       logErreur("supervision.fournisseurs.demandes", error);
-      return fail(500, {
-        ok: false,
-        message: "Erreur inattendue pendant le rejeu des demandes.",
-      });
+      return fail(500, { ok: false, message: t.erreurDemandes });
     }
     redirect(303, `/supervision/fournisseurs?ok=demandes&relancees=${relancees}`);
   },
 
   tester: async (event) => {
     const session = requireSuperAdmin(event);
+    const t = traductionsFournisseurs(langueRequete(event));
     const donnees = await event.request.formData();
     const code = texte(donnees, "code");
     if (!codeFournisseurValide(code)) {
-      return fail(400, { ok: false, message: "Fournisseur inconnu." });
+      return fail(400, { ok: false, message: t.fournisseurInconnu });
     }
     if (!fournisseurConfigure(code as CodeFournisseur)) {
-      return fail(400, {
-        ok: false,
-        message:
-          "Clé serveur absente : renseignez la variable d’environnement du fournisseur.",
-      });
+      return fail(400, { ok: false, message: t.cleEnvAbsente });
     }
     try {
       const resultat = await creerFournisseur(code).testerConnexion();
@@ -422,7 +479,7 @@ export const actions = {
       logErreur("supervision.fournisseurs.tester", error, { code });
       return fail(500, {
         ok: false,
-        message: "Erreur inattendue pendant le test.",
+        message: t.erreurTest,
         fournisseur: code,
       });
     }

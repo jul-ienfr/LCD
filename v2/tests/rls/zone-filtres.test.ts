@@ -26,6 +26,8 @@ const exportsStaff = [
   "factures",
   "paiements",
   "comptable",
+  "statistiques",
+  "rapport-pdf",
   "fec",
   "factur-x",
 ].map((nom) => ({

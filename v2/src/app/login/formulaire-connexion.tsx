@@ -113,7 +113,7 @@ export function FormulaireConnexion({
           />
         </label>
 
-        <p className="text-right text-sm">
+        <p className="text-end text-sm">
           <Link className="underline" href="/mot-de-passe-oublie">
             Mot de passe oublié ?
           </Link>

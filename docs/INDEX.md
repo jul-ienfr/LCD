@@ -49,6 +49,7 @@ Source de vérité : ce fichier pour la carte ; chaque document pour son contenu
 | `docs/decisions/ADR-05-messagerie.md` | messagerie | accepté |
 | `docs/decisions/ADR-07-hebergement-gratuit-northflank.md` | **Northflank Sandbox (gratuit, phase de test)** | **à contresigner** |
 | `docs/decisions/ADR-06-hebergement-production.md` | VPS Docker + Caddy + PostgreSQL (cible commerciale) | à contresigner |
+| `docs/decisions/ADR-10-polices-internationales.md` | polices ar/zh/ja : pile système sur le web, Noto embarqué pour les PDF | accepté |
 | `docs/decisions/PACK-SIGNATURE-L0.md` | ratification L0 | en attente |
 | `docs/decisions/BUDGET-PARTENAIRES-2026-11.md` | coûts partenaires | informatif |
 | `docs/80-stack-sveltekit.md` | stack SvelteKit (ADR-008) | accepté |
@@ -99,7 +100,12 @@ Côté application :
 | 003 — audit des plans initiaux | `specs/003-audit-parite-plans-initiaux/` | absorbé par 002 |
 | 004 — ergonomie et expérience client | `specs/004-ergonomie-experience-client/` | 13 tâches, 11 validations humaines |
 | 005 — mise en production | `specs/005-mise-en-production/` | phases 1–2 faites, phases 3–6 externes |
-| 006 — autonomie et finitions | `specs/006-autonomie-et-finitions/` | brouillon du 19/11 : exploitation autonome, fiabilité, boucle de preuve, finitions, modules |
+| 006 - autonomie et finitions | `specs/006-autonomie-et-finitions/` | brouillon du 19/11 : exploitation autonome, fiabilité, boucle de preuve, finitions, modules |
+| 007 - Intercom Ring LCD | `specs/007-intercom-ring-lcd/` | terminé |
+| 008 - contrôle HA depuis LCD | `specs/008-controle-ha-depuis-lcd/` | terminé |
+| 009 - comblement des divergences | `specs/009-comblement-divergences/` | 148/154 ; 6 tâches externes |
+| 010 - i18n multilingue | `specs/010-i18n-multilingue/` | 18 locales, 2 surfaces, catalogues complets ; relecture native et recettes restantes |
+| 011 - optimisation architecture 2026 | `specs/011-optimisation-architecture-2026/` | 29/43 ; gates et validations externes restants |
 
 ## Analyses et audits
 
@@ -137,6 +143,9 @@ restent valides.
 
 | Document | Rôle | Statut |
 |---|---|---|
+| `docs/glossaire-i18n-metier.md` | glossaire métier i18n (6 termes × 18 locales, extrait des catalogues) | ACTIF |
+| `docs/baseline-i18n-2026-12-19.md` | baseline i18n mesurée le 19/12 : clés par surface, poids JS staff, tests, `fr-FR`, RTL | ACTIF |
+| `docs/i18n-mesure-usage-et-relecture-2026-12-19.md` | cadrage T002/T003/T110/T007 : outil `i18n:mesurer`, porte vague 4, volume de relecture et grille de budget | ACTIF |
 | `docs/ag-sas-p10-12.md` | assemblée générale / SAS | ACTIF |
 | `docs/checklist-taches-restantes.md` | tâches terrain V1 (55 items) | ARCHIVE |
 | `docs/decision-serrure-acces.md` | décision serrure et accès | ACTIF |

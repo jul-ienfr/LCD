@@ -1,17 +1,19 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsTourisme } from "@/lib/i18n-tourisme";
+  
   import type { ActionData, PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
 
-  const t = $derived(traductionsTourisme(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>
@@ -37,7 +39,7 @@
   {/if}
 
   <section class="space-y-3">
-    <h2 class="text-lg font-semibold">{t.lieux(data.lieux.length)}</h2>
+    <h2 class="text-lg font-semibold">{tf(t.lieux, { n: data.lieux.length }, data.langue)}</h2>
     {#if data.lieux.length === 0}
       <p class="rounded-2xl border border-dashed border-bordure p-6 text-encre-douce">
         {t.aucunLieu}
@@ -127,11 +129,11 @@
         </label>
         <label class="space-y-2">
           <span class="ui-label">{t.acces}</span>
-          <input class="ui-champ" name="acces" placeholder="10 min à pied" />
+          <input class="ui-champ" name="acces" placeholder={t.placeholderAcces} />
         </label>
         <label class="space-y-2">
           <span class="ui-label">{t.prixIndicatif}</span>
-          <input class="ui-champ" name="prixIndicatif" placeholder="gratuit" />
+          <input class="ui-champ" name="prixIndicatif" placeholder={t.placeholderPrix} />
         </label>
         <label class="space-y-2">
           <span class="ui-label">{t.lien}</span>

@@ -11,7 +11,7 @@
  * - un envoi est unique par (tenant, envoiRef) : un rejeu d'envoi ne
  *   duplique pas la trace.
  */
-import { and, desc, eq, gte, lte } from "drizzle-orm";
+import { and, desc, eq, gte, lt, lte } from "drizzle-orm";
 import type {
   EnvoiReleve,
   EnvoisRelevesRepository,
@@ -257,6 +257,31 @@ export class DrizzleEnvoisRelevesRepository implements EnvoisRelevesRepository {
         )
         .orderBy(desc(envoisReleves.envoyeAt))
         .limit(100);
+      return rows.map(versEnvoi);
+    });
+  }
+
+  /** Envois de relevés dont la date tombe dans `[debut, finExclue)`. */
+  async listerPeriode(
+    tenantId: string,
+    debut: string,
+    finExclue: string,
+  ): Promise<EnvoiReleve[]> {
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(envoisReleves)
+        .where(
+          and(
+            eq(envoisReleves.tenantId, tenantId),
+            gte(envoisReleves.envoyeAt, new Date(`${debut}T00:00:00.000Z`)),
+            lt(
+              envoisReleves.envoyeAt,
+              new Date(`${finExclue}T00:00:00.000Z`),
+            ),
+          ),
+        )
+        .orderBy(desc(envoisReleves.envoyeAt));
       return rows.map(versEnvoi);
     });
   }

@@ -171,11 +171,13 @@ test.describe("T068 — ergonomie staff", () => {
     // Le tableau des arrivées n'existe que s'il y a au moins une arrivée dans
     // les 7 jours : on en crée une via le formulaire natif du planning.
     await page.goto("/hote/planning");
-    const formulaire = page.locator('form[action="?/creer"]');
+    const formulaire = page.locator('form[action^="?/creer"]');
     if ((await formulaire.count()) === 1) {
       const options = formulaire.locator('select[name="logementId"] option');
       if ((await options.count()) > 0) {
-        await formulaire.locator('input[name="ref"]').fill("E2E-T065");
+        await formulaire
+          .locator('input[name="ref"]')
+          .fill(`E2E-T065-${Date.now()}`);
         await formulaire.locator('input[name="clientNom"]').fill("Voyageur E2E");
         await Promise.all([
           page.waitForLoadState("load"),

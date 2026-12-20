@@ -4,19 +4,18 @@ import { DrizzleTarifRepository } from "@/infrastructure/db/repositories/tarif-r
 import { DrizzleTenantRepository } from "@/infrastructure/db/repositories/tenant-repository";
 import { logErreur } from "@/lib/logger";
 import { photoLogement } from "@/lib/photos-logement";
+import { langueRequetePublique } from "@/lib/server/langue";
+import { traductionsVitrine } from "@/lib/i18n/public/vitrine";
+import { formaterNombreAvecOptions } from "@/lib/i18n/formater";
 import type { PageServerLoad } from "./$types";
 
-const euros = new Intl.NumberFormat("fr-FR", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0,
-});
-
-export const load: PageServerLoad = async ({ parent }) => {
-  const data = await parent();
+export const load: PageServerLoad = async (event) => {
+  const data = await event.parent();
+  const langue = langueRequetePublique(event);
+  const t = traductionsVitrine(langue);
   try {
     const tenant = await new DrizzleTenantRepository().trouverParSlug("lcd");
-    if (!tenant) return { ...data, adresses: [] };
+    if (!tenant) return { ...data, adresses: [], t };
 
     const publies = (
       await new DrizzleLogementRepository().listerParTenant(tenant.id)
@@ -50,14 +49,21 @@ export const load: PageServerLoad = async ({ parent }) => {
           nom: logement.nom,
           adresse: logement.adresse,
           photo: photoLogement(logement.code, index),
-          prix: prix.length > 0 ? euros.format(Math.min(...prix) / 100) : null,
+          prix:
+            prix.length > 0
+              ? formaterNombreAvecOptions(Math.min(...prix) / 100, langue, {
+                  style: "currency",
+                  currency: "EUR",
+                  maximumFractionDigits: 0,
+                })
+              : null,
         };
       }),
     );
 
-    return { ...data, adresses };
+    return { ...data, adresses, t };
   } catch (error) {
     logErreur("page.accueil.adresses", error);
-    return { ...data, adresses: [] };
+    return { ...data, adresses: [], t };
   }
 };

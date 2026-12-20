@@ -1,47 +1,65 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
 
   const statut = $derived(page.status);
   const requestId = $derived(
     typeof page.error?.requestId === "string" ? page.error.requestId : null,
   );
+  // Repli minimal si le layout racine n'a pas pu charger son catalogue.
+  const secours = {
+    surtitreHote: "{statut}",
+    surfaceHote: "LCD",
+    titre403: "",
+    titre404Hote: "",
+    titreActionHote: "",
+    expl403: "",
+    expl500Hote: "",
+    explAutreHote: "",
+    reference: "",
+    tableauDeBord: "LCD",
+    aide: "LCD",
+  } as const;
+  const t = $derived(page.data.tErreurs ?? secours);
+  const surtitre = $derived(
+    tf(t.surtitreHote, { statut }, page.data.langue ?? "fr"),
+  );
 </script>
 
 <svelte:head>
-  <title>{statut} — Espace hôte</title>
+  <title>{statut} — {t.surfaceHote}</title>
   <meta name="robots" content="noindex" />
 </svelte:head>
 
 <main id="contenu" class="mx-auto flex min-h-[60vh] max-w-2xl flex-col justify-center gap-6 px-6 py-16">
   <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-    Espace hôte · erreur {statut}
+    {surtitre}
   </p>
   <h1 class="text-3xl font-semibold tracking-tight">
     {#if statut === 403}
-      Vous n’avez pas accès à cette page.
+      {t.titre403}
     {:else if statut === 404}
-      Cette page de l’espace hôte n’existe pas.
+      {t.titre404Hote}
     {:else}
-      L’action n’a pas abouti.
+      {t.titreActionHote}
     {/if}
   </h1>
   <p class="text-encre-douce">
     {#if statut === 403}
-      Votre rôle ne permet pas cette action. Demandez à un administrateur si
-      vous pensez qu’il s’agit d’une erreur.
+      {t.expl403}
     {:else if statut >= 500}
-      L’incident a été enregistré. Vos données n’ont pas été modifiées.
+      {t.expl500Hote}
     {:else}
-      {page.error?.message ?? "Réessayez ou revenez au tableau de bord."}
+      {page.error?.message ?? t.explAutreHote}
     {/if}
   </p>
   {#if requestId}
     <p class="rounded-carte border border-bordure bg-surface px-4 py-3 text-sm">
-      Référence : <code>{requestId}</code>
+      {t.reference} <code>{requestId}</code>
     </p>
   {/if}
   <div class="flex flex-wrap gap-3">
-    <a class="ui-bouton ui-bouton--primaire" href="/hote">Tableau de bord</a>
-    <a class="ui-bouton ui-bouton--secondaire" href="/aide">Aide</a>
+    <a class="ui-bouton ui-bouton--primaire" href="/hote">{t.tableauDeBord}</a>
+    <a class="ui-bouton ui-bouton--secondaire" href="/aide">{t.aide}</a>
   </div>
 </main>

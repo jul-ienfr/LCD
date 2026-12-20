@@ -959,6 +959,117 @@ async function testerIsolationPerimetre(owner, app) {
   }
 }
 
+async function testerIsolationInboxCanaux(owner, app) {
+  const suffix = randomUUID().slice(0, 12);
+  const phone = `PHONE-${suffix}`;
+  let tenantId = null;
+  try {
+    const [tenant] = await owner`
+      insert into tenants (slug, nom)
+      values (${`rls-canal-${suffix}`}, 'RLS canal')
+      returning id
+    `;
+    tenantId = tenant.id;
+    const [fil] = await owner`
+      insert into fils_voyageur
+        (tenant_id, voyageur_nom, voyageur_telephone, cle_regroupement)
+      values
+        (${tenantId}, 'RLS canal', ${`+336${suffix.replace(/\D/g, "").slice(0, 8).padEnd(8, "0")}`},
+         ${`tel:rls-${suffix}`})
+      returning id
+    `;
+
+    await app`select set_config('app.tenant_id', ${tenantId}, false)`;
+    await app`
+      insert into whatsapp_configs (tenant_id, phone_number_id, actif)
+      values (${tenantId}, ${phone}, true)
+    `;
+    await app`
+      insert into messages_canal
+        (tenant_id, fil_id, canal, sens, external_id, contenu)
+      values
+        (${tenantId}, ${fil.id}, 'whatsapp', 'entrant', ${`wamid-rls-${suffix}`}, 'Bonjour')
+    `;
+    const [configAvec] = await app`
+      select count(*)::int as n from whatsapp_configs where tenant_id = ${tenantId}
+    `;
+    const [messageAvec] = await app`
+      select count(*)::int as n from messages_canal where fil_id = ${fil.id}
+    `;
+    const [resolu] = await app`
+      select tenant_pour_phone_number_id(${phone}) as id
+    `;
+
+    await app`select set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', false)`;
+    const [configAutre] = await app`
+      select count(*)::int as n from whatsapp_configs where tenant_id = ${tenantId}
+    `;
+    const [messageAutre] = await app`
+      select count(*)::int as n from messages_canal where fil_id = ${fil.id}
+    `;
+
+    let refusConfig = false;
+    try {
+      await app`
+        insert into whatsapp_configs (tenant_id, phone_number_id, actif)
+        values (${tenantId}, ${`${phone}-refus`}, true)
+      `;
+    } catch {
+      refusConfig = true;
+    }
+    let refusMessage = false;
+    try {
+      await app`
+        insert into messages_canal
+          (tenant_id, fil_id, canal, sens, external_id, contenu)
+        values
+          (${tenantId}, ${fil.id}, 'whatsapp', 'entrant', ${`wamid-rls-${suffix}-refus`}, 'Refus')
+      `;
+    } catch {
+      refusMessage = true;
+    }
+
+    // Une configuration inactive ne résout plus de tenant pour le webhook.
+    await app`select set_config('app.tenant_id', ${tenantId}, false)`;
+    await app`
+      update whatsapp_configs set actif = false where phone_number_id = ${phone}
+    `;
+    const [resoluInactif] = await app`
+      select tenant_pour_phone_number_id(${phone}) as id
+    `;
+
+    console.log(
+      JSON.stringify({
+        configAvecTenant: configAvec.n,
+        configAutreTenant: configAutre.n,
+        messageAvecTenant: messageAvec.n,
+        messageAutreTenant: messageAutre.n,
+        refusConfig,
+        refusMessage,
+        tenantResolu: resolu.id === tenantId,
+        tenantInactif: resoluInactif.id,
+      }),
+    );
+    if (
+      configAvec.n !== 1 ||
+      configAutre.n !== 0 ||
+      messageAvec.n !== 1 ||
+      messageAutre.n !== 0 ||
+      !refusConfig ||
+      !refusMessage ||
+      resolu.id !== tenantId ||
+      resoluInactif.id !== null
+    ) {
+      throw new Error("RLS non conforme : inbox canaux non isolée.");
+    }
+    console.log("RLS VALIDÉE : inbox canaux et résolution webhook isolées.");
+  } finally {
+    if (tenantId) {
+      await owner`delete from tenants where id = ${tenantId}`;
+    }
+  }
+}
+
 async function testerIsolationClesApiIntegrations(owner, app) {
   const suffix = randomUUID().slice(0, 12);
   const hash = `${randomUUID().replaceAll("-", "")}${randomUUID().replaceAll("-", "")}`;
@@ -1281,6 +1392,13 @@ async function verifierRlsTablesSite(owner) {
     "paiements_proprietaires",
     "guide_contenus",
     "acces_serrure",
+    "import_annonces",
+    "push_subscriptions",
+    "saisons",
+    "regles_last_minute",
+    "gap_nights",
+    "remises_sejour",
+    "recommandations_guide",
     "demandes_extra",
     "avis_voyageur",
     "cles_api",
@@ -1516,6 +1634,7 @@ async function main() {
       await testerIsolationPaiementsProprietaires(owner, app);
       await testerIsolationGuideEtSerrure(owner, app);
       await testerIsolationDemandesExtraAvis(owner, app);
+      await testerIsolationInboxCanaux(owner, app);
       await testerIsolationClesApiIntegrations(owner, app);
       await testerIsolationPerimetre(owner, app);
       await testerCreationEspaceApp(owner, app);

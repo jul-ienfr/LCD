@@ -1,10 +1,12 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsEntretienDomaine } from "@/lib/i18n-entretien-domaine";
+  
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  const t = $derived(traductionsEntretienDomaine((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
 
   function classe(statut: string): string {
     if (statut === "actif" || statut === "verifie") {
@@ -63,7 +65,7 @@
 
   <section class="space-y-3">
     <h2 class="text-xl font-semibold">
-      {t.dCompte(data.domaines.length)}
+      {tf(t.dCompte, { n: data.domaines.length }, data.langue)}
     </h2>
 
     {#if data.domaines.length === 0}
@@ -84,7 +86,7 @@
             <div class="space-y-1 rounded-xl border border-bordure bg-surface p-3 text-sm">
               <p class="font-medium">{t.dDns}</p>
               <p class="break-all font-mono text-xs">
-                {t.dDnsDetail(domaine.domaine, domaine.verificationToken)}
+                {tf(t.dDnsDetail, { domaine: domaine.domaine, jeton: domaine.verificationToken }, data.langue)}
               </p>
             </div>
           {/if}

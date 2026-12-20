@@ -25,7 +25,8 @@
    */
   import { page } from "$app/state";
   import type { Snippet } from "svelte";
-  import { traductionsConfirmation } from "@/lib/i18n-confirmation";
+  import type { TraductionsConfirmation } from "@/lib/i18n-confirmation";
+  import { formaterMessage } from "@/lib/i18n/message";
 
   let {
     langue,
@@ -49,12 +50,12 @@
     classe?: string;
   } = $props();
 
-  const t = $derived(traductionsConfirmation(langue));
+  const t = $derived(page.data.tConfirmation as TraductionsConfirmation);
   const enConfirmation = $derived(
     page.url.searchParams.get("confirmer") === jeton &&
       page.url.searchParams.get("cible") === cible,
   );
-  const question = $derived(t.question(libelle));
+  const question = $derived(formaterMessage(t.question, { libelle }));
 
   const lienConfirmation = $derived.by(() => {
     const parametres = new URLSearchParams(page.url.search);
@@ -71,6 +72,17 @@
     const requete = parametres.toString();
     return requete ? `${page.url.pathname}?${requete}` : page.url.pathname;
   });
+
+  // La seconde étape conserve les paramètres de contexte (`logement`, etc.) :
+  // sinon le `load` qui suit l'action retombe sur le premier logement et
+  // affiche une page qui n'est plus celle où l'utilisateur a confirmé.
+  const actionPost = $derived.by(() => {
+    const parametres = new URLSearchParams(page.url.search);
+    parametres.delete("confirmer");
+    parametres.delete("cible");
+    const requete = parametres.toString();
+    return requete ? `?/${action}&${requete}` : `?/${action}`;
+  });
 </script>
 
 {#if enConfirmation}
@@ -84,7 +96,7 @@
     <p>{question}</p>
     <p class="text-xs">{t.aide}</p>
     <div class="flex flex-wrap items-center gap-2">
-      <form method="POST" action="?/{action}">
+      <form method="POST" action={actionPost}>
         <input type="hidden" name="confirmation" value={jeton} />
         {#each Object.entries(champs) as [nom, valeur] (nom)}
           <input type="hidden" name={nom} value={valeur} />

@@ -41,6 +41,7 @@ function creerRepoMock(options?: {
     listerParLogement: async () => [],
     listerParReservation: async () => [],
     revoquer: async () => null,
+    etendreFenetre: async () => 0,
   };
   return { repo, crees };
 }

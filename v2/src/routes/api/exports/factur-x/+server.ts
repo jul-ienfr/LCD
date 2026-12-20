@@ -13,13 +13,17 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
 import { resoudreFiltreZone } from "@/lib/server/filtre-zone";
 import type { RequestHandler } from "./$types";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 function nomFichierSur(numero: string, id: string): string {
   const base = numero.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
   return `${base || id}.xml`;
 }
 
-export const GET: RequestHandler = async ({ locals, url }) => {
+export const GET: RequestHandler = async ({ locals, url, request, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   const session = locals.session;
   const refus = verifierAccesApi(session, ["admin", "hote", "comptable"]);
   if (refus) return refus;
@@ -30,7 +34,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   const premier = jours[0];
   const dernier = jours[jours.length - 1];
   if (!premier || !dernier) {
-    return new Response("Mois invalide", { status: 400 });
+    return new Response(tApi.moisInvalide, { status: 400 });
   }
 
   const tenantId = tenantIdDeSession(session!);
@@ -48,7 +52,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   );
   const emises = factures.filter((facture) => facture.statut === "emise" || facture.statut === "payee");
   if (emises.length === 0) {
-    return new Response("Aucune facture émise pour ce mois.", { status: 404 });
+    return new Response(tApi.aucuneFactureEmiseMois, { status: 404 });
   }
 
   const [tenant, fiscal, logements] = await Promise.all([

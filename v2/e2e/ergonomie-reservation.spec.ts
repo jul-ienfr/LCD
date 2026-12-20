@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   erreursUtiles,
   parcourirTunnel,
+  purgerLogementsDeTunnel,
   refuserSuivi,
   surveillerConsole,
 } from "./support/reservation-demo";
@@ -9,17 +10,20 @@ import {
 /**
  * T044 — parcours voyageur du tunnel de réservation, avec et sans JavaScript.
  *
- * Chaque test part de l'accueil public (le voyageur arrive par là) et va
- * jusqu'où le scénario l'exige : prix affiché, erreur de saisie localisée,
- * confirmation. Aucun JavaScript n'est requis : la suite tourne aussi dans le
- * projet `sans-js` (`javaScriptEnabled: false`) et ne remplit que des champs
- * natifs.
+ * Chaque test provisionne son logement publié et tarifé (le tunnel voyageur ne
+ * dépend plus des logements de vitrine de la démo, saturés par les exécutions
+ * précédentes) et va jusqu'où le scénario l'exige : prix affiché, erreur de
+ * saisie localisée, confirmation. Aucun JavaScript n'est requis : la suite
+ * tourne aussi dans le projet `sans-js` (`javaScriptEnabled: false`) et ne
+ * remplit que des champs natifs.
  */
 
 // Ni bandeau de consentement, ni trace : le bas de page reste cliquable.
 test.beforeEach(async ({ context }) => {
   await refuserSuivi(context);
 });
+
+test.afterAll(purgerLogementsDeTunnel);
 
 test("le tunnel annonce le prix avant toute coordonnée", async ({ page }) => {
   const erreurs = surveillerConsole(page);
@@ -81,6 +85,9 @@ test("une saisie invalide affiche une erreur localisée et garde les valeurs", a
 test("la demande envoyée donne une référence et son récapitulatif", async ({
   page,
 }) => {
+  // Le site de démo est partagé : l'envoi peut balayer plusieurs créneaux déjà
+  // pris avant d'enregistrer la demande.
+  test.setTimeout(120_000);
   const erreurs = surveillerConsole(page);
   const sejour = await parcourirTunnel(page, { envoyer: true });
   const reference = sejour.reference ?? "";
@@ -110,6 +117,7 @@ test.describe("tunnel sur un écran de téléphone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test("la barre d'action mobile agit sans masquer le contenu", async ({ page }) => {
+    test.setTimeout(120_000);
     const erreurs = surveillerConsole(page);
 
     // T040 — la barre mobile porte l'action, le formulaire la lui cède ; le

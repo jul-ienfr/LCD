@@ -18,6 +18,11 @@ function versDomaine(row: typeof cautions.$inferSelect): Caution {
     mode: (row.mode as Caution["mode"]) ?? "virement",
     empreinteId: row.empreinteId,
     empreinteStatut: row.empreinteStatut,
+    modeAutorisation:
+      (row.modeAutorisation as Caution["modeAutorisation"]) ?? "standard",
+    expireLe: row.expireLe,
+    captureLe: row.captureLe,
+    renouveleeLe: row.renouveleeLe,
     montantCaptureCentimes: row.montantCaptureCentimes,
     statut: row.statut as Caution["statut"],
     dateReception: row.dateReception,
@@ -141,7 +146,13 @@ export class DrizzleCautionRepository implements CautionRepository {
   async enregistrerEmpreinte(
     tenantId: string,
     id: string,
-    data: { empreinteId: string; empreinteStatut: string },
+    data: {
+      empreinteId: string;
+      empreinteStatut: string;
+      expireLe?: Date | null;
+      modeAutorisation?: Caution["modeAutorisation"];
+      renouveleeLe?: Date | null;
+    },
   ): Promise<Caution | null> {
     await withTenant(tenantId, async (tx) => {
       await tx
@@ -150,6 +161,9 @@ export class DrizzleCautionRepository implements CautionRepository {
           mode: "empreinte",
           empreinteId: data.empreinteId,
           empreinteStatut: data.empreinteStatut,
+          expireLe: data.expireLe ?? undefined,
+          modeAutorisation: data.modeAutorisation ?? undefined,
+          renouveleeLe: data.renouveleeLe ?? undefined,
           updatedAt: new Date(),
         })
         .where(and(eq(cautions.tenantId, tenantId), eq(cautions.id, id)));
@@ -160,7 +174,11 @@ export class DrizzleCautionRepository implements CautionRepository {
   async enregistrerCapture(
     tenantId: string,
     id: string,
-    data: { montantCaptureCentimes: number; empreinteStatut: string },
+    data: {
+      montantCaptureCentimes: number;
+      empreinteStatut: string;
+      captureLe?: Date | null;
+    },
   ): Promise<Caution | null> {
     await withTenant(tenantId, async (tx) => {
       await tx
@@ -168,6 +186,7 @@ export class DrizzleCautionRepository implements CautionRepository {
         .set({
           montantCaptureCentimes: data.montantCaptureCentimes,
           empreinteStatut: data.empreinteStatut,
+          captureLe: data.captureLe ?? undefined,
           updatedAt: new Date(),
         })
         .where(and(eq(cautions.tenantId, tenantId), eq(cautions.id, id)));

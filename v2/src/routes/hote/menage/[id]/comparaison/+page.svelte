@@ -1,32 +1,29 @@
-<script lang="ts">
-  import type { PageData } from "./$types";
-  import { traductionsMenage } from "@/lib/i18n-menage";
 
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  import type { PageData } from "./$types";
+  
   let { data }: { data: PageData } = $props();
 
-  const t = $derived(traductionsMenage(data.langue));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
-  <title>{t.titrePageComparaison(data.logement.nom)}</title>
+  <title>{tf(t.titrePageComparaison, { nom: data.logement.nom }, data.langue)}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-5xl space-y-8 px-6 py-12">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-2">
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-        {t.espaceComparaison(data.menage.ref)}
+        {tf(t.espaceComparaison, { ref: data.menage.ref }, data.langue)}
       </p>
       <h1 class="text-3xl font-semibold tracking-tight">
-        {t.comparaisonTitre(data.logement.nom)}
+        {tf(t.comparaisonTitre, { nom: data.logement.nom }, data.langue)}
       </h1>
       <p class="text-encre-douce">{t.comparaisonDescription}</p>
       <p class="text-sm text-encre-faine">
-        {t.bilanComparaison(
-          data.bilan.pieces,
-          data.bilan.avecPhotos,
-          data.bilan.comparables,
-        )}
+        {tf(t.bilanComparaison, { pieces: data.bilan.pieces, avecPhotos: data.bilan.avecPhotos, comparables: data.bilan.comparables }, data.langue)}
       </p>
     </div>
     <a class="ui-lien-action text-sm" href={`/hote/menage/${data.menage.id}`}>

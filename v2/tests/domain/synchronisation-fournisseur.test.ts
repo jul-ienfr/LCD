@@ -84,6 +84,29 @@ describe("construireCalendrierAri", () => {
       }),
     ).toThrow("Période ARI invalide");
   });
+
+  it("brade une nuit d'écart sans passer sous le plancher", () => {
+    const calendrier = construireCalendrierAri({
+      debut: "2027-01-01",
+      fin: "2027-01-05",
+      occupations: [
+        { debut: "2027-01-01", fin: "2027-01-02" },
+        { debut: "2027-01-03", fin: "2027-01-04" },
+      ],
+      tarifs: [
+        { date: "2027-01-01", prixCentimes: 10_000 },
+        { date: "2027-01-02", prixCentimes: 20_000 },
+        { date: "2027-01-03", prixCentimes: 10_000 },
+      ],
+      reglesGap: [{ nuitsMax: 1, remiseBp: 2_500 }],
+      plancherCentimes: 16_000,
+    });
+    const parDate = new Map(
+      calendrier.tarifs.map((tarif) => [tarif.date, tarif.prixCentimes]),
+    );
+    expect(parDate.get("2027-01-02")).toBe(16_000);
+    expect(parDate.get("2027-01-01")).toBe(10_000);
+  });
 });
 
 describe("construireRestrictionsAri", () => {
@@ -144,5 +167,26 @@ describe("construireRestrictionsAri", () => {
     expect(restrictions[1]?.date).toBe("2027-01-04");
     expect(restrictions[1]?.departAutorisee).toBeUndefined();
     expect(restrictions[1]?.stopSell).toBeUndefined();
+  });
+});
+
+describe("construireCalendrierAri — règles de gap invalides", () => {
+  it("ignore une règle hors bornes et garde la plus petite fenêtre", () => {
+    const calendrier = construireCalendrierAri({
+      debut: "2027-01-01",
+      fin: "2027-01-05",
+      occupations: [
+        { debut: "2027-01-01", fin: "2027-01-02" },
+        { debut: "2027-01-03", fin: "2027-01-04" },
+      ],
+      tarifs: [{ date: "2027-01-02", prixCentimes: 20_000 }],
+      reglesGap: [
+        { nuitsMax: 0, remiseBp: 1_000 },
+        { nuitsMax: 1, remiseBp: 1_000 },
+        { nuitsMax: 2, remiseBp: 1_000 },
+      ],
+      plancherCentimes: 0,
+    });
+    expect(calendrier.tarifs.length).toBeGreaterThan(0);
   });
 });

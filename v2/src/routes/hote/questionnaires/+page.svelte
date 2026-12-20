@@ -1,14 +1,14 @@
 <script lang="ts">
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
   import Kpi from "@/lib/components/ui/kpi.svelte";
-  import { traductionsRelation } from "@/lib/i18n-relation";
+  
   import type { PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  
 
   let { data }: { data: PageData } = $props();
 
-  const t = $derived(traductionsRelation(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
 </script>
 
 <svelte:head>

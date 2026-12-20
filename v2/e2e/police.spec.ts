@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { afficherLogement } from "./aide-planning";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@lcd.test";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe-2026!";
@@ -24,8 +25,7 @@ test("fiche de police : dépôt voyageur, lecture hôte, purge planifiée", asyn
   await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
 
   await page.goto("/hote/planning?mois=2026-12");
-  await page.selectOption('select[name="logement"]', { label: nomLogement });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await afficherLogement(page, nomLogement);
   await page.fill('input[name="ref"]', refResa);
   await page.fill('input[name="clientNom"]', "Voyageur Police");
   await page.fill('input[name="voyageurs"]', "2");
@@ -52,7 +52,11 @@ test("fiche de police : dépôt voyageur, lecture hôte, purge planifiée", asyn
   await page.goto(`/voyageur?t=${token}`);
   await page.getByRole("link", { name: "Remplir une fiche" }).click();
   await page.waitForURL(/\/voyageur\/police\?t=/);
-  await expect(page.getByText("0/2 fiche(s) reçue(s)")).toBeVisible();
+  // Le libellé i18n utilise un pluriel ICU et des espaces autour de « / » :
+  // on vise le motif plutôt que l'ancienne chaîne « 0/2 fiche(s) reçue(s) ».
+  await expect(
+    page.getByRole("heading", { name: /^0\s*\/\s*2\s*fiche/ }),
+  ).toBeVisible();
 
   await page.fill('input[name="nom"]', "Dupont");
   await page.fill('input[name="prenoms"]', "Marie");
@@ -67,7 +71,9 @@ test("fiche de police : dépôt voyageur, lecture hôte, purge planifiée", asyn
   await page.getByRole("button", { name: "Enregistrer la fiche" }).click();
 
   await expect(page.getByText("Fiche enregistrée. Merci.")).toBeVisible();
-  await expect(page.getByText("1/2 fiche(s) reçue(s)")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /^1\s*\/\s*2\s*fiche/ }),
+  ).toBeVisible();
 
   await page.goto("/hote/police");
   await expect(

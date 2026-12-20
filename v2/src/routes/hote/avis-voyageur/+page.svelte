@@ -1,45 +1,51 @@
 <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
-
-  const LIBELLES_ACTION: Record<string, string> = {
-    publier: "Avis publié.",
-    masquer: "Avis masqué.",
-    repondre: "Réponse enregistrée.",
-  };
+  const t = $derived(data.t);
+  const messageErreur = $derived.by(() => {
+    if (!erreur) return null;
+    if (erreur === "introuvable") return t.erreurIntrouvable;
+    if (erreur === "saisie") return t.erreurSaisie;
+    if (erreur === "action") return t.erreurAction;
+    return t.erreurInattendue;
+  });
+  const libellesAction = $derived<Record<string, string>>({
+    publier: t.okPublie,
+    masquer: t.okMasque,
+    repondre: t.okReponse,
+  });
 </script>
 
 <svelte:head>
-  <title>Avis voyageurs — LCD Parc</title>
+  <title>{t.titrePage}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-4xl space-y-8 px-6 py-12">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div class="space-y-2">
       <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-        Qualité et transparence
+        {t.surtitre}
       </p>
-      <h1 class="text-3xl font-semibold tracking-tight">Avis voyageurs</h1>
+      <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
       <p class="text-encre-douce">
-        Publiez les avis reçus, répondez publiquement ou masquez un contenu
-        abusif avec un motif. Un avis négatif n'est jamais masqué pour son seul
-        contenu.
+        {t.description}
       </p>
     </div>
-    <a class="ui-lien-action text-sm" href="/hote">← Tableau de bord</a>
+    <a class="ui-lien-action text-sm" href="/hote">{t.retour}</a>
   </header>
 
-  <nav class="flex flex-wrap gap-2" aria-label="Filtrer par statut">
+  <nav class="flex flex-wrap gap-2" aria-label={t.filtrerStatut}>
     <a
       class="ui-bouton ui-bouton--petit {data.statut === '' ? 'ui-bouton--primaire' : 'ui-bouton--secondaire'}"
       href="/hote/avis-voyageur"
       aria-current={data.statut === "" ? "page" : undefined}
     >
-      Tous
+      {t.tous}
     </a>
     {#each data.statuts as statut (statut)}
       <a
@@ -54,16 +60,18 @@
 
   {#if data.ok}
     <p class="ui-alerte ui-alerte--ok" role="status">
-      {LIBELLES_ACTION[data.ok] ?? "Avis mis à jour."}
+      {libellesAction[data.ok] ?? t.okMisAJour}
     </p>
   {/if}
-  {#if erreur}
-    <p class="ui-alerte ui-alerte--danger" role="alert">{erreur}</p>
+  {#if messageErreur}
+    <p class="ui-alerte ui-alerte--danger" role="alert">{messageErreur}</p>
   {/if}
 
   {#if data.avis.length === 0}
     <section class="ui-carte py-8 text-center text-encre-douce">
-      Aucun avis{data.statut ? ` au statut « ${data.libellesStatut[data.statut]} »` : ""}.
+      {data.statut
+        ? tf(t.aucunStatut, { statut: data.libellesStatut[data.statut] }, data.langue)
+        : t.aucun}
     </section>
   {:else}
     <div class="space-y-4">
@@ -73,17 +81,17 @@
             <div class="space-y-1">
               <h2 class="text-lg font-semibold">
                 {avis.logement}
-                <span class="ml-2 text-sm font-normal text-encre-faine">{avis.ref}</span>
+                <span class="ms-2 text-sm font-normal text-encre-faine">{avis.ref}</span>
               </h2>
               <p class="text-sm text-encre-douce">
-                Invité le {avis.inviteLe}
-                {#if avis.recuLe}· Reçu le {avis.recuLe}{/if}
-                {#if avis.publieLe}· Publié le {avis.publieLe}{/if}
+                {tf(t.inviteLe, { date: avis.inviteLe }, data.langue)}
+                {#if avis.recuLe}{tf(t.recuLe, { date: avis.recuLe }, data.langue)}{/if}
+                {#if avis.publieLe}{tf(t.publieLe, { date: avis.publieLe }, data.langue)}{/if}
               </p>
             </div>
-            <div class="text-right">
+            <div class="text-end">
               {#if avis.note}
-                <p class="text-lg" aria-label={`Note ${avis.note} sur 5`}>
+                <p class="text-lg" aria-label={tf(t.noteSur, { note: avis.note }, data.langue)}>
                   {"★".repeat(avis.note)}<span class="text-encre-faine"
                     >{"★".repeat(5 - avis.note)}</span
                   >
@@ -101,7 +109,7 @@
 
           {#if avis.reponseHote}
             <p class="rounded bg-surface2 p-3 text-sm text-encre-douce">
-              <strong>Réponse de l'hôte :</strong> {avis.reponseHote}
+              <strong>{t.reponseHote}</strong> {avis.reponseHote}
             </p>
           {/if}
 
@@ -114,7 +122,7 @@
                 name="action"
                 value="publier"
               >
-                Publier cet avis
+                {t.publier}
               </button>
             </form>
           {/if}
@@ -124,7 +132,7 @@
               <form method="POST" action="?/moderer" class="space-y-2">
                 <input type="hidden" name="id" value={avis.id} />
                 <label class="ui-champ-groupe">
-                  <span class="ui-label">Répondre publiquement</span>
+                  <span class="ui-label">{t.repondrePubliquement}</span>
                   <textarea
                     class="ui-champ min-h-20"
                     name="reponse"
@@ -138,14 +146,14 @@
                   name="action"
                   value="repondre"
                 >
-                  Enregistrer la réponse
+                  {t.enregistrerReponse}
                 </button>
               </form>
 
               <form method="POST" action="?/moderer" class="space-y-2">
                 <input type="hidden" name="id" value={avis.id} />
                 <label class="ui-champ-groupe">
-                  <span class="ui-label">Masquer (motif obligatoire, 10 caractères min.)</span>
+                  <span class="ui-label">{t.masquerLabel}</span>
                   <input
                     class="ui-champ"
                     name="motif"
@@ -160,7 +168,7 @@
                   name="action"
                   value="masquer"
                 >
-                  Masquer l'avis
+                  {t.masquer}
                 </button>
               </form>
             </div>
@@ -170,5 +178,5 @@
     </div>
   {/if}
 
-  <a class="ui-lien-action text-sm" href="/hote">← Retour au tableau de bord</a>
+  <a class="ui-lien-action text-sm" href="/hote">{t.retourBas}</a>
 </main>

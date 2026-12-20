@@ -1,13 +1,14 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
-  import { traductionsCommunication } from "@/lib/i18n-communication";
-  import type { PageData } from "./$types";
+    import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
 
   // Dictionnaire reconstruit côté client : les libellés paramétrés sont des
   // fonctions, non sérialisables dans les données de `load`.
-  const t = $derived(traductionsCommunication(data.langue));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -103,9 +104,9 @@
         {#each data.cartes as carte (carte.ton)}
           <article class="space-y-3 rounded-2xl border border-accent bg-accent-douce p-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-lg font-semibold">{data.comparaison ? t.aVariante(carte.tonLibelle) : t.aBrouillon}</h2>
+              <h2 class="text-lg font-semibold">{data.comparaison ? tf(t.aVariante, { ton: carte.tonLibelle }, data.langue) : t.aBrouillon}</h2>
               <span class="rounded-full bg-surface px-3 py-1 text-xs font-medium">
-                {carte.modele} · {carte.cout} · {t.aMots(carte.mots, data.maxMots)}
+                {carte.modele} · {carte.cout} · {tf(t.aMots, { mots: carte.mots, max: data.maxMots }, data.langue)}
               </span>
             </div>
             <details class="text-xs">

@@ -28,6 +28,11 @@ import {
   requireSuperAdmin,
   tenantIdDeSession,
 } from "@/lib/server/session";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsStatuts } from "@/lib/i18n-statuts";
+import { traductionsApparence } from "@/lib/i18n-staff";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 async function auditer(
   session: ReturnType<typeof requireSuperAdmin>,
@@ -52,6 +57,10 @@ function texte(donnees: FormData, cle: string): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const tNav = traductionsNavigation(langueRequete(event));
+  const statuts = traductionsStatuts(langueRequete(event));
+  const t = traductionsApparence(langue);
   requireSuperAdmin(event);
   const { apparence, apercu } = await apparencePourRequete(event);
   const [versionPubliee, brouillon, versions] = await Promise.all([
@@ -68,6 +77,7 @@ export const load: PageServerLoad = async (event) => {
     : null;
 
   return {
+    langue, tNav, t, statuts,
     apparence: brouillonApparence ?? publiee,
     publiee,
     brouillon: brouillon
@@ -104,19 +114,19 @@ export const load: PageServerLoad = async (event) => {
 export const actions = {
   enregistrer: async (event) => {
     const session = requireSuperAdmin(event);
+    const t = traductionsApparence(langueRequete(event));
     const donnees = await event.request.formData();
     const themeId = texte(donnees, "themeId");
     const accentActif = donnees.get("accentActif") === "on";
     const accent = accentActif ? texte(donnees, "accent") : "";
 
     if (!estThemeValide(themeId)) {
-      return fail(400, { message: "Thème inconnu." });
+      return fail(400, { message: t.themeInconnu });
     }
     const theme = themeParId(themeId)!;
     if (accent && !accentValidePourTheme(accent, theme)) {
       return fail(400, {
-        message:
-          "Cette couleur d’accent n’atteint pas 4,5:1 sur le thème, en clair et en sombre.",
+        message: t.accentInvalide,
       });
     }
 
@@ -146,24 +156,25 @@ export const actions = {
       });
       return {
         ok: true,
-        message: `Brouillon enregistré : ${theme.nom}. Publiez-le pour l’appliquer à tout le site.`,
+        message: tf(t.brouillonEnregistre, { theme: theme.nom }),
       };
     } catch (error) {
       if (isRedirect(error)) throw error;
       logErreur("apparence.enregistrer", error);
       return fail(500, {
-        message: "Enregistrement impossible. Vérifiez la base et réessayez.",
+        message: t.enregistrementImpossible,
       });
     }
   },
 
   publier: async (event) => {
     const session = requireSuperAdmin(event);
+    const t = traductionsApparence(langueRequete(event));
     const donnees = await event.request.formData();
     const motif = texte(donnees, "motif") || null;
     const brouillon = await lireApparenceBrouillon();
     if (!brouillon) {
-      return fail(400, { message: "Aucun brouillon à publier." });
+      return fail(400, { message: t.aucunBrouillon });
     }
     try {
       const apparencePubliee = normaliserApparence(brouillon.configuration);
@@ -171,7 +182,7 @@ export const actions = {
       const theme = themeParId(themeId);
       if (!theme) {
         return fail(400, {
-          message: `Thème inconnu « ${themeId} » : publication refusée.`,
+          message: tf(t.themeInconnuPublie, { id: themeId }),
           problemes: [],
         });
       }
@@ -187,7 +198,7 @@ export const actions = {
       );
       if (!rapport.ok) {
         return fail(400, {
-          message: rapport.message ?? "Publication refusée par les garde-fous.",
+          message: rapport.message ?? t.publicationRefusee,
           problemes: rapport.problemes,
         });
       }
@@ -204,22 +215,23 @@ export const actions = {
       });
       return {
         ok: true,
-        message: `Version ${version.version} publiée pour tout le site.`,
+        message: tf(t.versionPublieeTout, { version: version.version }),
       };
     } catch (error) {
       if (isRedirect(error)) throw error;
       logErreur("apparence.publier", error);
-      return fail(500, { message: "Publication impossible." });
+      return fail(500, { message: t.publicationImpossible });
     }
   },
 
   revenir: async (event) => {
     const session = requireSuperAdmin(event);
+    const t = traductionsApparence(langueRequete(event));
     const donnees = await event.request.formData();
     const versionId = texte(donnees, "versionId");
     const motif = texte(donnees, "motif") || null;
     if (!versionId) {
-      return fail(400, { message: "Version manquante." });
+      return fail(400, { message: t.versionManquante });
     }
     try {
       const version = await revenirApparence(versionId, session.user.email, motif);
@@ -230,12 +242,12 @@ export const actions = {
       });
       return {
         ok: true,
-        message: `Version ${version.version} republiée.`,
+        message: tf(t.versionRepubliee, { version: version.version }),
       };
     } catch (error) {
       if (isRedirect(error)) throw error;
       logErreur("apparence.revenir", error);
-      return fail(500, { message: "Retour impossible." });
+      return fail(500, { message: t.retourImpossible });
     }
   },
 

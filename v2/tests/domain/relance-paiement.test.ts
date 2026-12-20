@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CADENCES_RELANCE_PAIEMENT,
   ajouterJours,
   echeancesARelancer,
   type LigneRelance,
@@ -12,6 +13,9 @@ function ligne(partiel: Partial<LigneRelance> = {}): LigneRelance {
     ref: "DIR-1",
     clientNom: "Camille",
     email: "camille@example.test",
+    logementNom: "Villa Océan",
+    debut: "2026-12-20",
+    fin: "2026-12-27",
     type: "acompte",
     montantCentimes: 30_000,
     exigibleLe: "2026-11-20",
@@ -47,5 +51,28 @@ describe("relances de paiement", () => {
       { tenantId: "t1", aujourdhui: "2026-11-06", fenetreJours: 2 },
     );
     expect(relances).toHaveLength(0);
+  });
+
+  it("ne relance qu'aux jours de la cadence", () => {
+    const aujourdhui = "2026-11-06";
+    const relances = echeancesARelancer(
+      [
+        ligne({ echeanceId: "j30", exigibleLe: ajouterJours(aujourdhui, 30) }),
+        ligne({ echeanceId: "j29", exigibleLe: ajouterJours(aujourdhui, 29) }),
+        ligne({ echeanceId: "j7", exigibleLe: ajouterJours(aujourdhui, 7) }),
+        ligne({ echeanceId: "retard5", exigibleLe: ajouterJours(aujourdhui, -5) }),
+        ligne({ echeanceId: "retard7", exigibleLe: ajouterJours(aujourdhui, -7) }),
+      ],
+      {
+        tenantId: "t1",
+        aujourdhui,
+        joursDeRelance: CADENCES_RELANCE_PAIEMENT,
+      },
+    );
+    expect(relances.map((r) => r.echeanceId).sort()).toEqual([
+      "j30",
+      "j7",
+      "retard7",
+    ]);
   });
 });

@@ -1,4 +1,4 @@
-import type { Canal, CodeCanal } from "@/domain/canal";
+import type { Canal, CodeCanal, ModePrixCanal } from "@/domain/canal";
 
 export interface FluxCanalData {
   url: string;
@@ -15,6 +15,8 @@ export interface CreerCanalData {
   actif: boolean;
   exportActif: boolean;
   bufferJours: number;
+  prixMode?: ModePrixCanal;
+  prixValeur?: number;
   notes: string | null;
   flux: FluxCanalData | null;
 }
@@ -26,6 +28,8 @@ export interface ModifierCanalData {
   actif: boolean;
   exportActif: boolean;
   bufferJours: number;
+  prixMode?: ModePrixCanal;
+  prixValeur?: number;
   notes: string | null;
 }
 

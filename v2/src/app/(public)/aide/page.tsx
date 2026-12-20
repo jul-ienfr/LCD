@@ -136,7 +136,7 @@ export default function PageAide() {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">Les 6 rôles</h2>
         <div className="overflow-x-auto rounded-2xl border border-bordure bg-surface">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="border-b border-bordure text-encre-faine">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
@@ -166,7 +166,7 @@ export default function PageAide() {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">Les espaces</h2>
         <div className="overflow-x-auto rounded-2xl border border-bordure bg-surface">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="border-b border-bordure text-encre-faine">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
@@ -211,7 +211,7 @@ export default function PageAide() {
 
       <section className="space-y-3 rounded-2xl border border-bordure bg-surface p-6 shadow-sm">
         <h2 className="text-xl font-semibold">Ce qui est réel — et les limites</h2>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-encre-douce">
+        <ul className="list-disc space-y-1 ps-5 text-sm text-encre-douce">
           <li>
             Les réservations, contrats, factures, paiements, ménages et
             incidents sont enregistrés en base et tracés dans le journal

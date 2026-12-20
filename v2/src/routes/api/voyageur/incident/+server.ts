@@ -4,7 +4,10 @@ import { DrizzleIncidentRepository } from "@/infrastructure/db/repositories/inci
 import { DrizzleReservationRepository } from "@/infrastructure/db/repositories/reservation-repository";
 import { logErreur } from "@/lib/logger";
 import { verifierTokenVoyageur } from "@/lib/voyageur-token";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsSupport } from "@/lib/i18n-support";
 import type { RequestHandler } from "./$types";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 const TAILLE_MAX = 10_000;
 
@@ -17,25 +20,29 @@ const json = (corps: unknown, status: number) =>
     },
   });
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async (event) => {
+  const langue = langueRequete(event);
+  const tApi = traductionsApiInterne(langue);
+  const { request } = event;
+  const t = traductionsSupport(langueRequete(event));
   const longueur = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(longueur) && longueur > TAILLE_MAX) {
-    return json({ ok: false, erreur: "Payload trop volumineux." }, 413);
+    return json({ ok: false, erreur: tApi.payloadTropVolumineux }, 413);
   }
 
   const texte = await request.text();
   if (texte.length > TAILLE_MAX) {
-    return json({ ok: false, erreur: "Payload trop volumineux." }, 413);
+    return json({ ok: false, erreur: tApi.payloadTropVolumineux }, 413);
   }
 
   let body: unknown;
   try {
     body = JSON.parse(texte);
   } catch {
-    return json({ ok: false, erreur: "JSON invalide." }, 400);
+    return json({ ok: false, erreur: tApi.jsonInvalide }, 400);
   }
   if (typeof body !== "object" || body === null) {
-    return json({ ok: false, erreur: "Corps invalide." }, 400);
+    return json({ ok: false, erreur: tApi.corpsInvalide }, 400);
   }
 
   const { token, ref, message } = body as {
@@ -47,7 +54,7 @@ export const POST: RequestHandler = async ({ request }) => {
     typeof token === "string" ? verifierTokenVoyageur(token) : null;
   if (!payload) {
     return json(
-      { ok: false, erreur: "Lien voyageur invalide ou expiré." },
+      { ok: false, erreur: tApi.lienVoyageurInvalide },
       401,
     );
   }
@@ -88,6 +95,6 @@ export const POST: RequestHandler = async ({ request }) => {
       tenantId: payload.tenantId,
       reservationId: payload.reservationId,
     });
-    return json({ ok: false, erreur: "Erreur inattendue." }, 500);
+    return json({ ok: false, erreur: t.erreurInattendueCourt }, 500);
   }
 };

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, or } from "drizzle-orm";
 import type {
   CreerFilData,
   CreerMessageFilData,
@@ -19,7 +19,12 @@ import {
   type StatutFil,
 } from "@/domain/fil-voyageur";
 import { withTenant } from "../client";
-import { filsVoyageur, messagesVoyageur, piecesJointesMessage } from "../schema";
+import {
+  filsVoyageur,
+  messagesCanal,
+  messagesVoyageur,
+  piecesJointesMessage,
+} from "../schema";
 
 function versPieceJointe(
   row: typeof piecesJointesMessage.$inferSelect,
@@ -60,6 +65,7 @@ function versMessage(row: typeof messagesVoyageur.$inferSelect): MessageFil {  r
     id: row.id,
     tenantId: row.tenantId,
     filId: row.filId ?? "",
+    logementId: row.logementId,
     ref: row.ref,
     canal: row.canal as CanalFil,
     sens: row.sens as SensMessage,
@@ -365,6 +371,33 @@ export class DrizzleFilsVoyageurRepository implements FilsVoyageurRepository {
    * `listerMessages` pour chaque fil (N+1), on charge une fois les messages
    * des fils demandés et on agrège — logique partagée dans le domaine.
    */
+  /** Messages créés sur une période, pour le SLA de première réponse. */
+  async listerMessagesPeriode(
+    tenantId: string,
+    debut: Date,
+    finExclue: Date,
+    logementIds?: readonly string[],
+  ): Promise<MessageFil[]> {
+    if (logementIds && logementIds.length === 0) return [];
+    return withTenant(tenantId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(messagesVoyageur)
+        .where(
+          and(
+            eq(messagesVoyageur.tenantId, tenantId),
+            gte(messagesVoyageur.createdAt, debut),
+            lt(messagesVoyageur.createdAt, finExclue),
+            logementIds && logementIds.length > 0
+              ? inArray(messagesVoyageur.logementId, [...logementIds])
+              : undefined,
+          ),
+        )
+        .orderBy(asc(messagesVoyageur.createdAt));
+      return rows.map(versMessage);
+    });
+  }
+
   async resumerMessagesParFils(
     tenantId: string,
     filIds: readonly string[],
@@ -382,7 +415,38 @@ export class DrizzleFilsVoyageurRepository implements FilsVoyageurRepository {
           ),
         )
         .orderBy(asc(messagesVoyageur.createdAt));
-      return resumerMessagesParFils(ids, rows.map(versMessage));
+      // Les messages entrants des canaux comptent aussi dans le résumé de la
+      // liste (non-lus, dernier contenu, canal).
+      const canal = await tx
+        .select()
+        .from(messagesCanal)
+        .where(
+          and(
+            eq(messagesCanal.tenantId, tenantId),
+            inArray(messagesCanal.filId, ids),
+          ),
+        )
+        .orderBy(asc(messagesCanal.recuLe));
+      const tous: MessageFil[] = [
+        ...rows.map(versMessage),
+        ...canal.map((message) => ({
+          id: message.id,
+          tenantId: message.tenantId,
+          filId: message.filId,
+          ref: `canal-${message.id}`,
+          canal: message.canal as CanalFil,
+          sens: message.sens as SensMessage,
+          contenu: message.contenu,
+          destinataire: message.destinataire,
+          expediteur: message.expediteur,
+          externalId: message.externalId,
+          statut: message.statut,
+          envoyeAt: message.recuLe,
+          luAt: message.luAt,
+          createdAt: message.recuLe,
+        })),
+      ];
+      return resumerMessagesParFils(ids, tous);
     });
   }
 

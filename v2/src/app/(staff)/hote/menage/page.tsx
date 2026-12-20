@@ -211,7 +211,7 @@ export default async function PageMenage({
           </p>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-bordure bg-surface">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[720px] text-start text-sm">
               <thead className="border-b border-bordure bg-surface-2 text-xs uppercase tracking-wide text-encre-faine">
                 <tr>
                   <th className="p-3">Date</th>

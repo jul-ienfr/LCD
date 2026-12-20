@@ -28,7 +28,11 @@ test("carnet d’entretien : intervention, coût et historique", async ({
   await page.waitForURL(/logement=/);
 
   await page.selectOption('select[name="type"]', "reparation");
-  await page.fill('input[name="prestataire"]', "Plombier E2E");
+  // FR-049 : le prestataire vient de l'annuaire (compte `presta` semé), plus
+  // d'un champ libre — sinon le carnet ne pourrait pas relier coût et profil.
+  await page.selectOption('select[name="prestataireId"]', {
+    label: "Prestataire LCD",
+  });
   await page.fill('input[name="cout"]', "120");
   await page.fill('input[name="titre"]', titre);
   await page.fill(
@@ -48,7 +52,7 @@ test("carnet d’entretien : intervention, coût et historique", async ({
   const ligne = historique.locator("tbody tr").filter({ hasText: titre });
   await expect(ligne).toHaveCount(1);
   await expect(ligne).toContainText("Réparation");
-  await expect(ligne).toContainText("Plombier E2E");
+  await expect(ligne).toContainText("Prestataire LCD");
   await expect(ligne).toContainText(/120,00/);
   await expect(ligne).toContainText("Remplacement du mitigeur de la douche.");
 });

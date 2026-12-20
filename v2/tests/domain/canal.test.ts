@@ -7,6 +7,7 @@ import {
   externalListingIdValide,
   ficheCanal,
   libelleCanalValide,
+  prixCanalValide,
 } from "@/domain/canal";
 
 describe("canal", () => {
@@ -48,5 +49,14 @@ describe("canal", () => {
     expect(externalListingIdValide("12345678")).toBe(true);
     expect(externalListingIdValide("abc\u0000def")).toBe(false);
     expect(externalListingIdValide("x".repeat(121))).toBe(false);
+  });
+
+  it("valide le prix de canal en points de base ou en centimes", () => {
+    expect(prixCanalValide("regle", 500)).toBe(true);
+    expect(prixCanalValide("regle", -1_000)).toBe(true);
+    expect(prixCanalValide("regle", 60_000)).toBe(false);
+    expect(prixCanalValide("fixe", 15_000)).toBe(true);
+    expect(prixCanalValide("fixe", 0)).toBe(false);
+    expect(prixCanalValide("autre", 100)).toBe(false);
   });
 });

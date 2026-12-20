@@ -7,8 +7,12 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsConformite(langueRequete(event));
+  const tNav = traductionsNavigation(langueRequete(event));
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
 
@@ -29,7 +33,7 @@ export const load: PageServerLoad = async (event) => {
   const nomLogement = new Map(logements.map((logement) => [logement.id, logement.nom]));
   const refSejour = new Map(reservations.map((reservation) => [reservation.id, reservation.ref]));
 
-  return {
+  return { tNav,
     t: traductionsConformite(langueRequete(event)),
     fiches: fiches.map((fiche) => ({
       id: fiche.id,

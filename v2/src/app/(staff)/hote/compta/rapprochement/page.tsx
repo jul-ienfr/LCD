@@ -198,12 +198,12 @@ export default async function PageRapprochement({
           ) : null}
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[720px] text-start text-sm">
               <thead className="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine">
                 <tr>
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2 pr-3">Libellé</th>
-                  <th className="py-2 pr-3 text-right">Montant</th>
+                  <th className="py-2 pe-3">Date</th>
+                  <th className="py-2 pe-3">Libellé</th>
+                  <th className="py-2 pe-3 text-end">Montant</th>
                   <th className="py-2">Statut</th>
                 </tr>
               </thead>
@@ -213,12 +213,12 @@ export default async function PageRapprochement({
                     className="border-b border-bordure last:border-0"
                     key={ligne.id}
                   >
-                    <td className="py-2 pr-3 tabular-nums">
+                    <td className="py-2 pe-3 tabular-nums">
                       {ligne.dateOperation}
                     </td>
-                    <td className="py-2 pr-3">{ligne.libelle}</td>
+                    <td className="py-2 pe-3">{ligne.libelle}</td>
                     <td
-                      className={`py-2 pr-3 text-right tabular-nums ${
+                      className={`py-2 pe-3 text-end tabular-nums ${
                         ligne.montantCentimes < 0 ? "text-encre-douce" : ""
                       }`}
                     >

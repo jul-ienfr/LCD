@@ -897,6 +897,174 @@
       "when": 1797412800000,
       "tag": "0127_logements_wifi_principal",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1797499200000,
+      "tag": "0128_agent_local_commandes",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1797585600000,
+      "tag": "0129_commandes_ha",
+      "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1797585600001,
+      "tag": "0130_mode_reservation",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1797585600002,
+      "tag": "0131_cautions_autorisation",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1797585600003,
+      "tag": "0132_paiements_crypto",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1797585600004,
+      "tag": "0133_paiements_remboursement",
+      "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1797585600005,
+      "tag": "0134_import_annonces",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1797585600006,
+      "tag": "0135_push_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1797585600007,
+      "tag": "0136_saisons_last_minute",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1797585600008,
+      "tag": "0137_gap_nights_remises",
+      "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1797585600009,
+      "tag": "0138_logements_capacite_max",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1797585600010,
+      "tag": "0139_recommandations_guide",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1797585600011,
+      "tag": "0140_avis_externes",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1797585600012,
+      "tag": "0141_avis_voyageur_rappel",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1797585600013,
+      "tag": "0142_reservations_commission_canal",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1797585600014,
+      "tag": "0143_partages_rapports",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1797585600015,
+      "tag": "0144_statistiques_snapshots",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1797585600016,
+      "tag": "0145_inbox_canaux",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1797585600017,
+      "tag": "0146_reservations_langue",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1797585600018,
+      "tag": "0147_langue_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1797585600019,
+      "tag": "0148_litiges_releves",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1797585600020,
+      "tag": "0149_menages_fait_le_probleme",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1797585600021,
+      "tag": "0150_enregistrement_logement",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1797585600022,
+      "tag": "0151_facturation_electronique",
+      "breakpoints": true
     }
   ]
 }

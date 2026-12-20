@@ -129,6 +129,65 @@ compte ou une certification ; `Hors v1` = volontairement non livré.
 | FR-071 | Analytics et pixels | mesure first-party | — | Hors v1 |
 | FR-072 | Rester en euros | formatage | tests | Fait |
 
+## FR étendues — spec 009 (comblement des divergences)
+
+Statut au 2026-12-06, détail dans `specs/009-comblement-divergences/tasks.md`
+et preuves dans `docs/ops/recette-2026-12/README.md`. La numérotation est celle
+de la spec 009 (elle ne prolonge pas la table ci-dessus).
+
+| FR 009 | Exigence | Statut | Limite |
+|---|---|---|---|
+| FR-037 | WhatsApp : texte libre 24 h, modèle hors fenêtre | Fait | Compte Meta réel absent |
+| FR-038 | Médias WhatsApp stockés et liés au fil | Partiel | Identifiant, type et légende conservés ; fichier non téléchargé |
+| FR-039 | Fil : canal, consentement, opt-out, dernier entrant | Fait | — |
+| FR-040 | Port fournisseur `lireMessages`/`envoyerMessage` | Fait | Capacités déclarées fausses sinon |
+| FR-041 | Message OTA dans le même fil | Partiel | Prêt, aucun fournisseur iCal n'expose le messaging |
+| FR-042 | Non-lus, assignation, SLA, brouillon IA | Fait | SLA 4 h pour la première réponse |
+| FR-043 | Refus si consentement absent ou opt-out | Fait | — |
+| FR-044 | Échec d'envoi visible avec motif | Fait | — |
+| FR-045 | QR et lien signé par logement | Fait | — |
+| FR-046 | Guide ≥ 6 langues avec repli | Fait | 18 langues au registre |
+| FR-047 | Recommandations de lieux | Fait | — |
+| FR-048 | Commerces issus de l'annuaire touristique | Fait | — |
+| FR-049 | « Contacter l'hôte » → inbox | Fait | — |
+| FR-050 | Guide lisible hors ligne | Fait | — |
+| FR-051 | Guide exportable en PDF | Fait | — |
+| FR-052 | Pas de données d'un autre tenant ni jeton expiré | Fait | E2E d'isolation |
+| FR-053 | Import d'avis OTA exposés | Partiel | Saisie extranet ; API fournisseur selon compte |
+| FR-054 | Déduplication `(source, external_id)` | Fait | — |
+| FR-055 | Moyenne par logement et par canal | Fait | — |
+| FR-056 | Réponse à un avis, brouillon IA, validation | Fait | — |
+| FR-057 | Demande J+1 et rappel J+7 | Fait | — |
+| FR-058 | Avis publiés et moyenne sur le site | Fait | — |
+| FR-059 | Retrait/modération audité | Fait | — |
+| FR-060 | Widget iframe/bouton/flottant, thème clair/sombre | Fait | — |
+| FR-061 | Snippet et note d'attribution | Fait | — |
+| FR-062 | Blog/FAQ/villes, sitemap, JSON-LD | Fait | — |
+| FR-063 | Domaine : DNS, vérification, certificat | Fait | — |
+| FR-064 | Comparateur direct vs OTA daté et sourcé | Fait | Saisie manuelle, aucun relevé inventé |
+| FR-065 | Pas de prix OTA inventé | Fait | — |
+| FR-066 | 6 langues, rendu HTML d'abord | Fait | — |
+| FR-067 | Budget JS : voyageur < 50 Ko, staff < 200 Ko gzip | Fait | `tests/budget-js.test.ts`, `npm run audit:js` |
+| FR-068 | Capacités fournisseur prouvées par contrat | Fait | `fournisseurs-capacites.test.ts` ; sandbox externe manquante |
+| FR-069 | Prix par canal appliqué avant push | Fait | — |
+| FR-070 | Mapping rate plan obligatoire si plusieurs plans | Fait | — |
+| FR-071 | Alerte de silence fournisseur | Fait | — |
+| FR-072 | Stop-sell bloque direct et canaux | Fait | — |
+| FR-073 | « Direct certifié » vs « via fournisseur certifié » | Fait | `v2/docs/distribution-directe.md` |
+| FR-074 | Réconciliation local/distant | Fait | — |
+| FR-075 | Aucun appel OTA natif hors fournisseur certifié | Fait | — |
+| FR-076 | Manifeste PWA complet | Fait | — |
+| FR-077 | Invitation à installer non bloquante | Fait | — |
+| FR-078 | Web Push ; Capacitor en second phase | Partiel | Push codé sans clés VAPID réelles ; Capacitor non fait |
+| FR-079 | Guide et pointage prestataire hors ligne | Fait | — |
+| FR-080 | Décision PWA vs Capacitor documentée | Fait | `docs/decisions/ADR-09-mobile.md` |
+| FR-081 | 8 modules de formation avec progression | Fait | — |
+| FR-082 | Calculateur public d'économie OTA | Fait | — |
+| FR-083 | Page publique de conformité avec preuve | Fait | — |
+| FR-084 | Tableau conformité par logement | Fait | — |
+| FR-085 | Liens vers guide/source | Fait | — |
+| FR-086 | Aucune affirmation sans source datée | Fait | Filtre domaine + tests |
+
 ## Convergence (T900 → T908)
 
 Les tâches de convergence couvrent la documentation, la suppression de

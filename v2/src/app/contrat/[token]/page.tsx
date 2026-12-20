@@ -205,7 +205,7 @@ export default async function PageContrat({
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Clauses du séjour</h2>
-        <ol className="list-decimal space-y-2 pl-5 text-sm text-encre-douce">
+        <ol className="list-decimal space-y-2 ps-5 text-sm text-encre-douce">
           {contrat.clauses.map((clause) => (
             <li key={clause}>{clause}</li>
           ))}

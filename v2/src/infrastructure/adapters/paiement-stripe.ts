@@ -45,6 +45,35 @@ function appelStripe(
   );
 }
 
+/**
+ * Convertit une session Checkout (`cs_...`) en PaymentIntent (`pi_...`).
+ * Un paiement enregistré depuis un webhook porte l'identifiant de session ;
+ * l'API de remboursement, elle, exige le PaymentIntent.
+ */
+async function resoudrePaymentIntent(
+  sessionId: string,
+  secretKey: string,
+): Promise<string> {
+  const reponse = await appelStripe(
+    `${API_STRIPE}/checkout/sessions/${encodeURIComponent(sessionId)}`,
+    { headers: { Authorization: `Bearer ${secretKey}` } },
+  );
+  if (!reponse.ok) {
+    const detail = await reponse.text();
+    throw new Error(
+      `Stripe session ${reponse.status} : ${detail.slice(0, 300)}`,
+    );
+  }
+  const donnees = (await reponse.json()) as { payment_intent?: string | null };
+  const intention = donnees.payment_intent?.trim();
+  if (!intention || !/^pi_[A-Za-z0-9]+$/.test(intention)) {
+    throw new Error(
+      "Session Stripe sans PaymentIntent remboursable.",
+    );
+  }
+  return intention;
+}
+
 interface ReponseSessionStripe {
   id?: string;
   url?: string;
@@ -72,6 +101,7 @@ interface ReponseIntention {
   status?: string;
   amount?: number;
   amount_received?: number;
+  amount_capturable?: number;
   metadata?: Record<string, string>;
 }
 
@@ -85,7 +115,7 @@ interface EvenementStripe {
   /** Identifiant de l'événement (`evt_...`) : clé de la trace FR-024. */
   id?: string;
   type?: string;
-  data?: { object?: ReponseSessionStripe & ReponseLitige };
+  data?: { object?: ReponseSessionStripe & ReponseLitige & ReponseIntention };
 }
 
 export function identifiantLitigeValide(disputeId: string): boolean {
@@ -224,6 +254,57 @@ export function creerPaiementStripe(): Paiement {
       );
     },
 
+    async creerSessionEmpreinte(
+      intention: IntentionEmpreinte & { successUrl: string; cancelUrl: string },
+    ): Promise<{ id: string; url: string }> {
+      const body = new URLSearchParams();
+      body.set("mode", "payment");
+      body.set("success_url", intention.successUrl);
+      body.set("cancel_url", intention.cancelUrl);
+      body.set("client_reference_id", intention.ref);
+      body.set("line_items[0][quantity]", "1");
+      body.set("line_items[0][price_data][currency]", "eur");
+      body.set(
+        "line_items[0][price_data][unit_amount]",
+        String(intention.montantCentimes),
+      );
+      body.set(
+        "line_items[0][price_data][product_data][name]",
+        "Empreinte de caution",
+      );
+      body.set("payment_intent_data[capture_method]", "manual");
+      if (intention.autorisationEtendue) {
+        body.set(
+          "payment_intent_data[payment_method_options][card][request_extended_authorization]",
+          "if_available",
+        );
+      }
+      if (intention.emailClient) {
+        body.set("customer_email", intention.emailClient);
+      }
+      for (const [cle, valeur] of Object.entries(intention.metadata ?? {})) {
+        body.set(`metadata[${cle}]`, valeur);
+        body.set(`payment_intent_data[metadata][${cle}]`, valeur);
+      }
+
+      const reponse = await appelStripe(`${API_STRIPE}/checkout/sessions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body,
+      });
+      if (!reponse.ok) {
+        const detail = await reponse.text();
+        throw new Error(`Stripe empreinte ${reponse.status} : ${detail.slice(0, 300)}`);
+      }
+      const session = sessionDepuisReponse(
+        (await reponse.json()) as ReponseSessionStripe,
+      );
+      return { id: session.id, url: session.url };
+    },
+
     async creerEmpreinte(
       intention: IntentionEmpreinte,
     ): Promise<EmpreinteCarte> {
@@ -238,6 +319,12 @@ export function creerPaiementStripe(): Paiement {
       body.set("currency", "eur");
       body.set("capture_method", "manual");
       body.set("payment_method_types[0]", "card");
+      if (intention.autorisationEtendue) {
+        body.set(
+          "payment_method_options[card][request_extended_authorization]",
+          "if_available",
+        );
+      }
       if (intention.emailClient) {
         body.set("receipt_email", intention.emailClient);
       }
@@ -352,11 +439,14 @@ export function creerPaiementStripe(): Paiement {
       if (!reference) {
         throw new Error("Identifiant de paiement Stripe manquant.");
       }
-      if (!/^pi_[A-Za-z0-9]+$/.test(reference)) {
+      if (!/^(pi|cs)_[A-Za-z0-9_]+$/.test(reference)) {
         throw new Error(
-          "Identifiant de paiement Stripe invalide : un PaymentIntent (pi_) est requis.",
+          "Identifiant de paiement Stripe invalide : PaymentIntent (pi_) ou session Checkout (cs_) requis.",
         );
       }
+      const paymentIntent = reference.startsWith("cs_")
+        ? await resoudrePaymentIntent(reference, secretKey)
+        : reference;
       if (
         montantCentimes !== undefined &&
         (!Number.isInteger(montantCentimes) || montantCentimes <= 0)
@@ -364,7 +454,7 @@ export function creerPaiementStripe(): Paiement {
         throw new Error("Stripe : montant de remboursement invalide.");
       }
       const body = new URLSearchParams();
-      body.set("payment_intent", reference);
+      body.set("payment_intent", paymentIntent);
       if (montantCentimes !== undefined) {
         body.set("amount", String(montantCentimes));
       }
@@ -431,6 +521,43 @@ export function creerPaiementStripe(): Paiement {
           type: "litige",
           evenementId,
           litige: composerLitigeStripe(session, metadata),
+        };
+      }
+      if (evenement.type?.startsWith("payment_intent.")) {
+        if (!session?.id) {
+          throw new Error("Événement PaymentIntent sans identifiant.");
+        }
+        const sousType =
+          evenement.type === "payment_intent.amount_capturable_updated"
+            ? ("autorisee" as const)
+            : evenement.type === "payment_intent.succeeded"
+              ? ("capturee" as const)
+              : evenement.type === "payment_intent.canceled"
+                ? ("annulee" as const)
+                : null;
+        if (!sousType) {
+          return {
+            type: "autre",
+            evenementId,
+            sessionId: session.id,
+            montantCentimes: session.amount ?? 0,
+            devise: "EUR",
+            reference: "",
+            metadata: session.metadata ?? {},
+          };
+        }
+        return {
+          type: "empreinte",
+          evenementId,
+          sousType,
+          paymentIntentId: session.id,
+          montantCentimes:
+            session.amount_capturable ??
+            session.amount_received ??
+            session.amount ??
+            0,
+          devise: "EUR",
+          metadata: session.metadata ?? {},
         };
       }
       if (

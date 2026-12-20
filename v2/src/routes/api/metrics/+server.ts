@@ -19,14 +19,18 @@ import {
   lireCompteursExploitation,
 } from "@/lib/server/metriques-exploitation";
 import type { RequestHandler } from "./$types";
+import { langueRequeteApi } from "@/lib/server/langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 const debut = Date.now();
 
-export const GET: RequestHandler = async ({ request }) => {
+export const GET: RequestHandler = async ({ request, url, cookies }) => {
+  const langue = langueRequeteApi({ request, url, cookies });
+  const tApi = traductionsApiInterne(langue);
   if (env.METRICS_TOKEN) {
     const attendu = `Bearer ${env.METRICS_TOKEN}`;
     if (request.headers.get("authorization") !== attendu) {
-      return new Response("Non autorisé.", { status: 401 });
+      return new Response(tApi.nonAutorise, { status: 401 });
     }
   }
 

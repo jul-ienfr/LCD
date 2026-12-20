@@ -49,6 +49,16 @@ const DELAI_HOOK = 60_000;
 beforeAll(async () => {
   try {
     await sql`SELECT 1`;
+    // Une base joignable mais non migrée n'est pas un terrain de test : sans
+    // ce garde, la suite échoue sur `relation "tenants" does not exist` au
+    // lieu de s'ignorer, ce qui rend la CI rouge pour une mauvaise raison.
+    const [schema] = await sql<{ presente: boolean }[]>`
+      SELECT to_regclass('public.tenants') IS NOT NULL AS presente
+    `;
+    if (!schema?.presente) {
+      baseDisponible = false;
+      return;
+    }
   } catch {
     baseDisponible = false;
     return;

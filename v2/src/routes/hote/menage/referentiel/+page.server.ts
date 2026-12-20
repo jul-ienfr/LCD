@@ -19,6 +19,7 @@ import { perimetreDeSession } from "@/lib/server/perimetre";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsMenage } from "@/lib/i18n-menage";
 
 /** Rows offered for additions, au-delà des lignes du référentiel. */
 const LIGNES_LIBRES = 6;
@@ -70,9 +71,11 @@ function lien(logementId: string, params: Record<string, string> = {}): string {
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsMenage(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
-  const langue = langueRequete(event);
   const perimetre = await perimetreDeSession(session, tenantId);
   const logements = filtrerParPerimetre(
     perimetre,
@@ -83,7 +86,7 @@ export const load: PageServerLoad = async (event) => {
     logements[0];
 
   if (!logement) {
-    return {
+    return { t,
       langue,
       vide: true,
       logements: [],
@@ -106,7 +109,7 @@ export const load: PageServerLoad = async (event) => {
     new DrizzleMenageReferentielRepository(),
   ).lister(tenantId, logement.id);
 
-  return {
+  return { t,
     langue,
     vide: false,
     logements: logements.map((entree) => ({ id: entree.id, nom: entree.nom })),

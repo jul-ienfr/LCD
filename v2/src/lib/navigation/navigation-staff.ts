@@ -135,7 +135,7 @@ const NAVIGATION_BRUT: NavigationStaff = {
     {
       href: "/hote/rapports",
       cle: "rapports",
-      roles: ["super_admin", "admin", "hote", "comptable", "commercial"],
+      roles: ["super_admin", "admin", "hote", "operateur", "comptable"],
     },
   ],
 
@@ -343,7 +343,14 @@ const NAVIGATION_BRUT: NavigationStaff = {
             {
               href: "/hote/previsions",
               cle: "previsions",
-              roles: ["super_admin", "admin", "hote", "comptable", "commercial"],
+              roles: [
+                "super_admin",
+                "admin",
+                "hote",
+                "operateur",
+                "comptable",
+                "commercial",
+              ],
             },
           ],
         },

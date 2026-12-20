@@ -6,6 +6,9 @@
  * `fetch` injecté. Aucun outil n'écrit ni ne sort du périmètre de la clé API.
  */
 
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
+import { formaterMessage } from "@/lib/i18n/message";
+
 export interface ProprieteSchemaMcp {
   type: "string" | "integer";
   description: string;
@@ -311,7 +314,7 @@ export async function traiterMessageMcp(
       | { name?: unknown; arguments?: unknown }
       | undefined;
     if (!params || typeof params.name !== "string") {
-      return erreur(id, -32602, "Paramètre « name » requis.");
+      return erreur(id, -32602, formaterMessage(traductionsApiInterne("fr").parametreRequis, { nom: "name" }));
     }
     const args =
       params.arguments && typeof params.arguments === "object"

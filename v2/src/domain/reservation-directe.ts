@@ -9,6 +9,10 @@ export type TarifNuit = {
   prixParPersonneCentimes?: number;
   /** Occupants sans supplément pour cette nuit (défaut 2). */
   personnesIncluses?: number;
+  /** Étapes de calcul du prix, pour l'explication affichée au voyageur. */
+  detail?: string[];
+  /** Supplément voyageurs pour cette nuit, en centimes. */
+  supplementPersonnesCentimes?: number;
 };
 
 export type DevisDirect = {
@@ -46,6 +50,7 @@ export function devisDirect(
   const parDate = new Map<string, number>();
   const parPersonne = new Map<string, number>();
   const inclusesParDate = new Map<string, number>();
+  const detailParDate = new Map<string, string[]>();
   const voyageurs = parametres.voyageurs ?? 1;
   const personnesInclusesDefaut = parametres.personnesIncluses ?? 2;
   if (!Number.isInteger(voyageurs) || voyageurs < 1 || voyageurs > 20) {
@@ -91,6 +96,9 @@ export function devisDirect(
       );
     }
     parDate.set(tarif.date, tarif.prixCentimes);
+    if (tarif.detail && tarif.detail.length > 0) {
+      detailParDate.set(tarif.date, tarif.detail);
+    }
     if (tarif.prixParPersonneCentimes !== undefined) {
       parPersonne.set(tarif.date, tarif.prixParPersonneCentimes);
     }
@@ -110,9 +118,16 @@ export function devisDirect(
     else {
       // Les deux tables sont remplies en même temps pour chaque tarif.
       const incluses = inclusesParDate.get(date)!;
-      supplementPersonnesCentimes +=
+      const supplement =
         (parPersonne.get(date) ?? 0) * Math.max(0, voyageurs - incluses);
-      lignes.push({ date, prixCentimes: prix });
+      supplementPersonnesCentimes += supplement;
+      lignes.push({
+        date,
+        prixCentimes: prix,
+        detail: detailParDate.get(date),
+        supplementPersonnesCentimes: supplement,
+        personnesIncluses: incluses,
+      });
     }
     date = ajouterJours(date, 1);
   }

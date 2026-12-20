@@ -716,7 +716,7 @@ export default async function PageVoyageur({
                   <label className="text-sm text-encre-douce">
                     {d.quantite}
                     <input
-                      className="ml-2 w-16 rounded-lg border border-bordure p-1 text-center"
+                      className="ms-2 w-16 rounded-lg border border-bordure p-1 text-center"
                       defaultValue={1}
                       max={20}
                       min={1}

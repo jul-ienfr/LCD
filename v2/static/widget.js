@@ -8,6 +8,10 @@
   }
   var base = new URL(script.src).origin;
   var params = "tenant=" + encodeURIComponent(tenant) + "&widget=1";
+  var theme = (script.getAttribute("data-theme") || "auto").toLowerCase();
+  if (theme === "clair" || theme === "sombre" || theme === "auto") {
+    params += "&theme=" + theme;
+  }
   var transmis = ["utm_source", "utm_medium", "utm_campaign", "code"];
   var recherche = new URLSearchParams(window.location.search);
   for (var i = 0; i < transmis.length; i++) {

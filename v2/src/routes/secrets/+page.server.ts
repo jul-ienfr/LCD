@@ -6,17 +6,16 @@ import {
 } from "@/domain/etats-secrets";
 import { env } from "@/lib/env";
 import { requireSuperAdmin } from "@/lib/server/session";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsNavigation } from "@/lib/i18n-nav";
+import { traductionsSecrets } from "@/lib/i18n-secrets";
 import type { PageServerLoad } from "./$types";
-
-const LIBELLES: Record<EtatSecret, string> = {
-  configure: "configuré",
-  absent: "absent",
-  defaut_local: "défaut local",
-  alerte: "alerte",
-};
 
 export const load: PageServerLoad = async (event) => {
   requireSuperAdmin(event);
+  const langue = langueRequete(event);
+  const tNav = traductionsNavigation(langue);
+  const t = traductionsSecrets(langue);
 
   // FR-013 : chaque interrupteur du schéma env est lu ici, sans exposer la
   // valeur brute — seulement vrai/faux.
@@ -54,13 +53,16 @@ export const load: PageServerLoad = async (event) => {
   const compte = compteParEtat(items);
 
   return {
+    tNav,
+    t,
+    langue,
     items: items.map((item) => ({
       ...item,
-      libelle: LIBELLES[item.etat],
+      libelle: t.statuts[item.etat],
     })),
     compte: (Object.keys(compte) as EtatSecret[]).map((etat) => ({
       etat,
-      libelle: LIBELLES[etat],
+      libelle: t.statuts[etat],
       nombre: compte[etat],
     })),
     alerteProduction: env.NODE_ENV === "production" && compte.alerte > 0,

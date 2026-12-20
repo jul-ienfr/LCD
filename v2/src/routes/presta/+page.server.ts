@@ -1,5 +1,8 @@
 import { isRedirect, redirect } from "@sveltejs/kit";
 import { ChangerStatutMission } from "@/application/use-cases/changer-statut-mission";
+import { CreerTicket } from "@/application/use-cases/creer-ticket";
+import { PRIORITES_TICKET, type PrioriteTicket } from "@/domain/ticket";
+import { DrizzleTicketRepository } from "@/infrastructure/db/repositories/ticket-repository";
 import { RepondreDispatch } from "@/application/use-cases/dispatch";
 import {
   PointerMission,
@@ -33,10 +36,14 @@ import { echecSaisie } from "@/lib/server/saisie";
 import { exigerConfirmation } from "@/lib/server/confirmation";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsPresta } from "@/lib/i18n-presta";
 
 const STATUTS: StatutMission[] = ["planifiee", "en_cours", "terminee", "annulee"];
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+  const t = traductionsPresta(langueRequete(event));
   const session = requireRole(event, ["presta", "admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
   const repo = new DrizzleMissionRepository();
@@ -81,7 +88,7 @@ export const load: PageServerLoad = async (event) => {
     );
   const horodatage = (date: Date) => `${jourParis(date)} ${heureParis(date)}`;
 
-  return {
+  return { t,
     nom: session.user.name,
     email: session.user.email,
     estPresta: session.user.role === "presta",
@@ -89,6 +96,10 @@ export const load: PageServerLoad = async (event) => {
     // redirige sans code, le test `presta-retours` verrouille cette règle.
     ok: event.url.searchParams.get("ok"),
     erreur: event.url.searchParams.get("erreur"),
+    priorites: PRIORITES_TICKET.map((priorite) => ({
+      valeur: priorite,
+      libelle: t.priorites[priorite],
+    })),
     missions: missions.map((mission) => {
       const prevue = dureePrevueMinutes(mission.type, mission.dureePrevueMinutes);
       const reelle =
@@ -413,5 +424,79 @@ export const actions = {
         ? "/presta?ok=dispatch_accepte"
         : "/presta?ok=dispatch_refuse",
     );
+  },
+
+  signaler: async (event) => {
+    const session = requireRole(event, ["presta", "admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const missionId = String(donnees.get("missionId") ?? "");
+    const priorite = String(
+      donnees.get("priorite") ?? "normale",
+    ) as PrioriteTicket;
+    if (!missionId || !PRIORITES_TICKET.includes(priorite)) {
+      return echecSaisie(donnees, "probleme");
+    }
+
+    try {
+      const mission = await new DrizzleMissionRepository().trouverParId(
+        tenantId,
+        missionId,
+      );
+      if (!mission) return echecSaisie(donnees, "probleme");
+      if (
+        session.user.role === "presta" &&
+        mission.assignedUserId !== session.user.id
+      ) {
+        return echecSaisie(donnees, "droits");
+      }
+
+      const resultat = await new CreerTicket(
+        new DrizzleTicketRepository(),
+      ).executer({
+        tenantId,
+        createdByUserId: session.user.id,
+        ref: `SUP-${crypto.randomUUID()}`,
+        sujet:
+          String(donnees.get("sujet") ?? "").trim() ||
+          `Problème signalé — ${mission.ref}`,
+        priorite,
+        message: String(donnees.get("message") ?? ""),
+        auteurLabel: session.user.email,
+        logementId: mission.logementId,
+        reservationId: mission.reservationId,
+      });
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "ticket.creer",
+          cible: resultat.ticket.id,
+          ref: resultat.ticket.ref,
+          payload: {
+            priorite: resultat.ticket.priorite,
+            source: "intervenant",
+            missionId,
+            logementId: mission.logementId,
+          },
+        }),
+      );
+      await emettreEvenement(tenantId, "ticket.created", {
+        ticketId: resultat.ticket.id,
+        ref: resultat.ticket.ref,
+        priorite: resultat.ticket.priorite,
+        sujet: resultat.ticket.sujet,
+        logementId: mission.logementId,
+      });
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (error instanceof ErreurMetier) {
+        return echecSaisie(donnees, "probleme");
+      }
+      logErreur("presta.signaler", error, { tenantId, missionId });
+      return echecSaisie(donnees, "inattendu", { statut: 500 });
+    }
+
+    redirect(303, "/presta?ok=probleme");
   },
 } satisfies Actions;

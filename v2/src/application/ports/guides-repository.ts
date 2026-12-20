@@ -150,4 +150,16 @@ export interface AccesSerrureRepository {
     accesId: string,
     options: { par: string; maintenant?: string },
   ): Promise<AccesSerrureRow | null>;
+
+  /**
+   * Étend la fenêtre des accès encore actifs d'une réservation (prolongation,
+   * FR-009). Les codes déjà révoqués ne sont pas ressuscités. Retourne le
+   * nombre de lignes mises à jour.
+   */
+  etendreFenetre(
+    tenantId: string,
+    reservationId: string,
+    valideA: string,
+    options: { par: string },
+  ): Promise<number>;
 }

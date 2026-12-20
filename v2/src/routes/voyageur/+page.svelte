@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { page } from "$app/state";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import EntetePublique from "@/lib/components/entete-publique.svelte";
   import BandeauSynchro from "@/lib/components/voyageur/bandeau-synchro.svelte";
   /*
@@ -13,14 +13,13 @@
   import WifiPartage from "@/lib/components/ui/wifi-partage.svelte";
   import CarteEssentielle from "@/lib/components/voyageur/carte-essentielle.svelte";
   import SommaireSejour from "@/lib/components/voyageur/sommaire-sejour.svelte";
-  import { traductionsVoyageur } from "@/lib/i18n/public/voyageur";
   import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
 
   /** Libellés du premier écran voyageur (T047), six langues + repli `fr`. */
-  const tv = $derived(traductionsVoyageur(data.langue));
+  const tv = $derived(data.tv);
   /** Libellés historiques de `@/lib/i18n.ts` (formulaires et statuts). */
   const d = $derived(data.d);
 
@@ -67,57 +66,22 @@
   // formulaire d'incident natif (même canal que l'action dédiée, T051).
   const ecrireHref = "#incident";
 
-  /**
-   * T053/T054 : le <script> inline en fin de page n'était jamais exécuté —
-   * Svelte 5 le rend depuis un <template>, et un script cloné n'est pas relancé.
-   * Les mêmes effets vivent donc dans `onMount`, qui s'exécute après
-   * l'hydratation, uniquement quand le séjour signé est affiché.
-   */
-  onMount(() => {
-    if (!data.token || !data.reservation) return;
-    const bloc = document.querySelector<HTMLElement>("[data-hors-ligne]");
-    const appliquerHorsLigne = () => {
-      if (bloc) bloc.hidden = navigator.onLine !== false;
-    };
-    window.addEventListener("online", appliquerHorsLigne);
-    window.addEventListener("offline", appliquerHorsLigne);
-    appliquerHorsLigne();
-
-    return () => {
-      window.removeEventListener("online", appliquerHorsLigne);
-      window.removeEventListener("offline", appliquerHorsLigne);
-    };
-  });
-
-  // Impression (T053) : un <details> replié n'est pas imprimable ; on
-  // déplie les sections juste avant l'impression.
-  // Doit être enregistré en dehors d'onMount pour qu'il survive les
-  // recompositions Svelte 5 et soit disponible quel que soit le contexte d'hydratation.
-  if (typeof window !== "undefined") {
-    const deplierPourImpression = () => {
-      document
-        .querySelectorAll("details[data-section-repliable]")
-        .forEach((section) => section.setAttribute("open", ""));
-    };
-    window.addEventListener("beforeprint", deplierPourImpression);
-    // emulateMedia() dans les tests et certains navigateurs déclenchent
-    // le changement de media query sans l'événement beforeprint.
-    const mediaPrint = window.matchMedia?.("print");
-    mediaPrint?.addEventListener?.("change", (e) => {
-      if (e.matches) deplierPourImpression();
-    });
-  }
+  // Impression (T053) et bandeau hors ligne (T054) : la page est rendue sans
+  // hydratation (`csr = false`), donc un `onMount` ne s'exécuterait jamais.
+  // Les deux comportements vivent dans `/voyageur.js`, chargé par la page.
 </script>
 
 <svelte:head>
   <title>{d.votreSejour} — LCD Parc</title>
   <meta name="description" content={tv.sousTitre} />
   <script src="/outbox.js" defer></script>
+  <script src="/voyageur.js" defer></script>
 </svelte:head>
 
 <EntetePublique
   logoUrl={data.identite.logoUrl}
   nom={data.identite.nom}
+  t={data.tCommun}
   retourLibelle={d.retourAccueil}
 />
 
@@ -417,11 +381,11 @@
               <label class="ui-champ-groupe">
                 <span class="ui-label">{d.avisNote}</span>
                 <select class="ui-champ" name="note">
-                  <option value="5">5 — excellent</option>
-                  <option value="4">4 — très bien</option>
-                  <option value="3">3 — correct</option>
-                  <option value="2">2 — moyen</option>
-                  <option value="1">1 — à améliorer</option>
+                  <option value="5">{d.avisNote5}</option>
+                  <option value="4">{d.avisNote4}</option>
+                  <option value="3">{d.avisNote3}</option>
+                  <option value="2">{d.avisNote2}</option>
+                  <option value="1">{d.avisNote1}</option>
                 </select>
               </label>
               <label class="ui-champ-groupe">
@@ -526,7 +490,7 @@
                     <input type="hidden" name="extraId" value={extra.id} />
                     <input type="hidden" name="ref" value={data.refs.extras[extra.id]} />
                     <label class="text-sm text-encre-douce">{d.quantite}
-                      <input class="ml-2 w-16 rounded-controle border border-bordure p-1 text-center" type="number" name="quantite" min="1" max="20" value="1" />
+                      <input class="ms-2 w-16 rounded-controle border border-bordure p-1 text-center" type="number" name="quantite" min="1" max="20" value="1" />
                     </label>
                     <button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">{d.commander}</button>
                   </form>
@@ -607,12 +571,12 @@
         </summary>
         <div class="mt-4">
           <p class="mt-2 text-sm text-encre-douce">
-            Obligatoire avant l’arrivée : une fiche par personne hébergée.
-            {data.fichesPolice}/{data.reservation.voyageurs} reçue(s). Données conservées
-            6 mois, aucune pièce d’identité demandée.
+            {data.tPolice.consigneFiches}
+            {tf(data.tPolice.fichesRecues, { recues: data.fichesPolice, total: data.reservation.voyageurs }, data.langue)}.
+            {data.tPolice.conservation}
           </p>
           <a class="ui-bouton ui-bouton--secondaire mt-3" href={`/voyageur/police?t=${encodeURIComponent(data.token)}&lang=${data.langue}`}>
-            {data.fichesPolice >= data.reservation.voyageurs ? "Voir les fiches déposées" : "Remplir une fiche"}
+            {data.fichesPolice >= data.reservation.voyageurs ? tv.voirFichesDeposees : tv.remplirFiche}
           </a>
         </div>
       </details>

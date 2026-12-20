@@ -1,12 +1,23 @@
-<script lang="ts">
-  import { traductionsFactures } from "@/lib/i18n-factures";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
+  
   import type { ActionData, PageData } from "./$types";
   import { formaterEuros } from "@/lib/format";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  const t = $derived(traductionsFactures((data as { langue?: string }).langue ?? "fr"));
-  const statuts = $derived(traductionsStatuts((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
+  const statuts = $derived(data.statuts);
+  const statutElectroniqueLibelle = $derived(
+    data.facture.statutElectronique === "emise"
+      ? t.feStatutEmise
+      : data.facture.statutElectronique === "echec"
+        ? t.feStatutEchec
+        : data.facture.statutElectronique === "annulee"
+          ? t.feStatutAnnulee
+          : t.feStatutNonEmise,
+  );
 </script>
 
 <svelte:head>
@@ -43,9 +54,9 @@
       <div>
         <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">{t.facture}</p>
         <h1 class="mt-1 break-all font-mono text-2xl font-semibold">{data.facture.numero}</h1>
-        <p class="mt-2 text-sm text-encre-douce">{t.emiseLe(data.facture.dateEmission)}{data.facture.echeance ? ` · ${t.echeanceLe(data.facture.echeance)}` : ""}</p>
+        <p class="mt-2 text-sm text-encre-douce">{tf(t.emiseLe, { date: data.facture.dateEmission }, data.langue)}{data.facture.echeance ? ` · ${tf(t.echeanceLe, { date: data.facture.echeance }, data.langue)}` : ""}</p>
       </div>
-      <div class="text-right text-sm text-encre-douce">
+      <div class="text-end text-sm text-encre-douce">
         <p class="font-semibold text-encre">{data.tenant.nom}</p>
         <p>{t.conciergerie}</p>
         {#if data.tenant.siren}<p class="font-mono text-xs">SIREN {data.tenant.siren}</p>{/if}
@@ -59,33 +70,36 @@
         <p class="mt-1 font-medium">{data.facture.clientNom}</p>
         {#if data.facture.clientEmail}<p class="break-all text-sm text-encre-douce">{data.facture.clientEmail}</p>{/if}
       </div>
-      <div class="sm:text-right">
+      <div class="sm:text-end">
         <h2 class="text-sm font-semibold uppercase tracking-wide text-encre-faine">{t.statut}</h2>
         <p class="mt-1 font-medium">{statuts[data.facture.statut] ?? data.facture.statut}</p>
       </div>
     </section>
 
     <table class="ui-tableau w-full border-collapse text-sm">
-      <thead><tr><th>{t.designationCol}</th><th class="text-right">{t.qte}</th><th class="text-right">{t.pu}</th><th class="text-right">{t.total}</th></tr></thead>
+      <thead><tr><th>{t.designationCol}</th><th class="text-end">{t.qte}</th><th class="text-end">{t.pu}</th><th class="text-end">{t.total}</th></tr></thead>
       <tbody>
         {#each data.facture.lignes as ligne (ligne.id)}
           <tr>
             <td>{ligne.designation}</td>
-            <td class="text-right">{ligne.quantite}</td>
-            <td class="text-right">{formaterEuros(ligne.prixUnitaireCentimes)}</td>
-            <td class="text-right">{formaterEuros(ligne.totalCentimes)}</td>
+            <td class="text-end">{ligne.quantite}</td>
+            <td class="text-end">{formaterEuros(ligne.prixUnitaireCentimes)}</td>
+            <td class="text-end">{formaterEuros(ligne.totalCentimes)}</td>
           </tr>
         {/each}
       </tbody>
     </table>
 
-    <section class="ml-auto max-w-xs space-y-1 text-sm">
+    <section class="ms-auto max-w-xs space-y-1 text-sm">
       <div class="flex justify-between"><span class="text-encre-douce">{t.totalHt}</span><span>{formaterEuros(data.facture.montantHtCentimes)}</span></div>
       <div class="flex justify-between"><span class="text-encre-douce">{t.tvaLigne}</span><span>{formaterEuros(data.facture.tvaCentimes)}</span></div>
       <div class="flex justify-between"><span class="text-encre-douce">{t.taxeLigne}</span><span>{formaterEuros(data.facture.taxeSejourCentimes)}</span></div>
       <div class="flex justify-between border-t border-bordure pt-2 text-base font-semibold"><span>{t.totalTtc}</span><span>{formaterEuros(data.facture.montantTtcCentimes)}</span></div>
       {#if data.paiements.length > 0}
         <div class="flex justify-between pt-2"><span class="text-encre-douce">{t.dejaPaye}</span><span>{formaterEuros(data.totalPaye)}</span></div>
+        {#if data.totalRembourse > 0}
+          <div class="flex justify-between"><span class="text-encre-douce">{t.totalRembourse}</span><span>−{formaterEuros(data.totalRembourse)}</span></div>
+        {/if}
         <div class="flex justify-between font-medium"><span>{t.resteAPayer}</span><span>{formaterEuros(data.reste)}</span></div>
       {/if}
     </section>
@@ -104,20 +118,79 @@
     </footer>
   </article>
 
+  <section class="ui-carte space-y-3 print:hidden">
+    <h2 class="text-lg font-semibold">{t.feTitre}</h2>
+    <p class="text-sm text-encre-douce">
+      {t.feStatut} : <span class="font-semibold">{statutElectroniqueLibelle}</span>
+      {#if data.facture.formatElectronique}
+        · {t.feFormat} : <span class="font-mono">{data.facture.formatElectronique}</span>
+      {/if}
+    </p>
+    {#if data.facture.electroniqueDerniereErreur}
+      <p class="text-sm text-alerte">
+        {tf(t.feEchec, { erreur: data.facture.electroniqueDerniereErreur }, data.langue)}
+      </p>
+    {/if}
+    <div class="flex flex-wrap gap-2">
+      {#if data.peutEmettreElectronique}
+        <form method="POST" action="?/emettreElectronique">
+          <input type="hidden" name="factureId" value={data.facture.id} />
+          <button class="ui-bouton ui-bouton--primaire ui-bouton--petit" type="submit">
+            {data.peutRejouerElectronique ? t.feRejouer : t.feEmettre}
+          </button>
+        </form>
+      {/if}
+      {#if data.facture.fichierElectronique}
+        <a
+          class="ui-bouton ui-bouton--secondaire ui-bouton--petit"
+          download
+          href={`/api/factures/${data.facture.id}/electronique`}
+        >
+          {t.feTelecharger}
+        </a>
+      {/if}
+    </div>
+  </section>
+
   <section class="ui-carte space-y-4 print:hidden">
     <div>
       <h2 class="text-lg font-semibold">{t.paiements}</h2>
-      <p class="text-sm text-encre-douce">{data.totalPaye > 0 ? t.encaisses(formaterEuros(data.totalPaye), formaterEuros(data.reste)) : t.aucunEncaissement}</p>
+      <p class="text-sm text-encre-douce">{data.totalPaye > 0 ? tf(t.encaisses, { paye: formaterEuros(data.totalPaye), reste: formaterEuros(data.reste) }, data.langue) : t.aucunEncaissement}</p>
     </div>
     {#if data.paiements.length > 0}
       <ul class="divide-y divide-bordure">
         {#each data.paiements as p (p.id)}
-          <li class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-            <div>
-              <p class="font-medium">{p.mode} · {formaterEuros(p.montantCentimes)}</p>
-              <p class="text-encre-faine">{p.date}{p.reference ? ` · ${p.reference}` : ""}{p.notes ? ` · ${p.notes}` : ""}</p>
+          <li class="space-y-2 py-3 text-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="font-medium">
+                  {#if p.type === "remboursement"}
+                    <span class="text-red-700">{t.remboursement}</span> · −{formaterEuros(p.montantCentimes)}
+                  {:else}
+                    {p.mode} · {formaterEuros(p.montantCentimes)}
+                  {/if}
+                </p>
+                <p class="text-encre-faine">{p.date}{p.reference ? ` · ${p.reference}` : ""}{p.motif ? ` · ${p.motif}` : ""}{p.notes ? ` · ${p.notes}` : ""}</p>
+              </div>
+              <span class="font-mono text-xs text-encre-faine">{p.ref}</span>
             </div>
-            <span class="font-mono text-xs text-encre-faine">{p.ref}</span>
+            {#if p.type !== "remboursement" && p.remboursableCentimes > 0}
+              {#if p.crypto}
+                <p class="text-xs text-encre-faine">{t.remboursementCryptoManuel}</p>
+              {:else}
+                <details>
+                  <summary class="cursor-pointer text-xs underline">{t.rembourser} · {tf(t.remboursable, { montant: formaterEuros(p.remboursableCentimes) }, data.langue)}</summary>
+                  <form method="POST" action="?/rembourser" class="mt-2 grid gap-2 sm:grid-cols-3">
+                    <input type="hidden" name="factureId" value={data.facture.id} />
+                    <input type="hidden" name="paiementId" value={p.id} />
+                    <input type="hidden" name="refRemboursement" value={data.refRemboursement} />
+                    <label class="ui-champ-groupe"><span class="ui-label">{t.montantRemboursement}</span><input class="ui-champ" name="montantRemboursementEuros" inputmode="decimal" required /></label>
+                    <label class="ui-champ-groupe sm:col-span-2"><span class="ui-label">{t.motifRemboursement}</span><input class="ui-champ" name="motifRemboursement" required minlength="2" maxlength="500" /></label>
+                    <div><button class="ui-bouton ui-bouton--secondaire ui-bouton--petit" type="submit">{t.rembourser}</button></div>
+                  </form>
+                </details>
+              {/if}
+            {/if}
           </li>
         {/each}
       </ul>
@@ -138,10 +211,36 @@
               <option value="especes">{t.especes}</option>
               <option value="cheque">{t.cheque}</option>
               <option value="stripe">{t.stripe}</option>
+              <option value="crypto">{t.crypto}</option>
             </select>
           </label>
           <label class="ui-champ-groupe"><span class="ui-label">{t.datePaiement}</span><input class="ui-champ" type="date" name="datePaiement" defaultValue={data.aujourdHui} required /></label>
           <label class="ui-champ-groupe"><span class="ui-label">{t.reference}</span><input class="ui-champ" name="reference" /></label>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-3">
+          <label class="ui-champ-groupe"><span class="ui-label">{t.actifCrypto}</span>
+            <select class="ui-champ" name="cryptoActif">
+              <option value="BTC">BTC</option>
+              <option value="LIGHTNING">Lightning</option>
+              <option value="ETH">ETH</option>
+              <option value="USDT">USDT</option>
+              <option value="USDC">USDC</option>
+              <option value="EURC">EURC</option>
+            </select>
+          </label>
+          <label class="ui-champ-groupe"><span class="ui-label">{t.reseauCrypto}</span>
+            <select class="ui-champ" name="cryptoReseau">
+              <option value="bitcoin">Bitcoin</option>
+              <option value="lightning">Lightning</option>
+              <option value="ethereum">Ethereum</option>
+              <option value="polygon">Polygon</option>
+              <option value="tron">Tron</option>
+              <option value="solana">Solana</option>
+            </select>
+          </label>
+          <label class="ui-champ-groupe"><span class="ui-label">{t.montantCrypto}</span><input class="ui-champ" name="cryptoMontant" inputmode="decimal" placeholder="0.001" /></label>
+          <label class="ui-champ-groupe"><span class="ui-label">{t.tauxEur}</span><input class="ui-champ" name="cryptoTauxEur" inputmode="decimal" placeholder="95000" /></label>
+          <label class="ui-champ-groupe"><span class="ui-label">{t.txid}</span><input class="ui-champ" name="cryptoTxid" /></label>
         </div>
         <label class="ui-champ-groupe"><span class="ui-label">{t.notes}</span><input class="ui-champ" name="notes" /></label>
         <button class="ui-bouton ui-bouton--primaire" type="submit">{t.enregistrerPaiement}</button>

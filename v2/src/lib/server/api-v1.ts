@@ -11,6 +11,9 @@
 import { bornerPage, nombreDePages } from "@/domain/pagination";
 import { logErreur } from "@/lib/logger";
 import { erreurApi } from "./api-auth";
+import { langueRequeteApi } from "./langue";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
+import { formaterMessage as tf } from "@/lib/i18n/message";
 
 export interface ParametresPagination {
   page: number;
@@ -107,13 +110,16 @@ export function dateRequise(
   requestId: string,
   headers: Record<string, string>,
   valide: (date: string) => boolean,
+  langue?: string,
 ): string | Response {
+  const locale = langue ?? langueRequeteApi({ url });
+  const t = traductionsApiInterne(locale);
   const valeur = url.searchParams.get(nom)?.trim() ?? "";
   if (!valeur || !valide(valeur)) {
     return erreurApi(
       400,
       "parametre_invalide",
-      `Paramètre « ${nom} » requis au format AAAA-MM-JJ.`,
+      tf(t.parametreDateRequise, { nom }, locale),
       requestId,
       headers,
     );
@@ -127,13 +133,16 @@ export function parametreRequis(
   requestId: string,
   headers: Record<string, string>,
   maxLongueur = 100,
+  langue?: string,
 ): string | Response {
+  const locale = langue ?? langueRequeteApi({ url });
+  const t = traductionsApiInterne(locale);
   const valeur = url.searchParams.get(nom)?.trim() ?? "";
   if (!valeur || valeur.length > maxLongueur) {
     return erreurApi(
       400,
       "parametre_invalide",
-      `Paramètre « ${nom} » requis.`,
+      tf(t.parametreRequis, { nom }, locale),
       requestId,
       headers,
     );
@@ -150,6 +159,7 @@ export function erreurInterne(
   requestId: string,
   headers: Record<string, string>,
   erreur?: unknown,
+  langue?: string,
 ): Response {
   logErreur("apiV1.erreurInterne", erreur ?? new Error("Erreur interne."), {
     requestId,
@@ -157,7 +167,7 @@ export function erreurInterne(
   return erreurApi(
     500,
     "erreur_interne",
-    "Erreur interne pendant le traitement de la requête.",
+    traductionsApiInterne(langue).erreurInterne,
     requestId,
     headers,
   );

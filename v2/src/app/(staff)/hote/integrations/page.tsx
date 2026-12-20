@@ -117,7 +117,7 @@ export default async function PageIntegrations() {
           <div className="overflow-x-auto rounded-2xl border border-bordure bg-surface">
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
-                <tr className="border-b border-bordure bg-fond text-left">
+                <tr className="border-b border-bordure bg-fond text-start">
                   <th className="p-3 font-medium">Date</th>
                   <th className="p-3 font-medium">Événement</th>
                   <th className="p-3 font-medium">Statut</th>

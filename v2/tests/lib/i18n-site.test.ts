@@ -4,18 +4,21 @@ import { traductionsSite } from "@/lib/i18n-site";
 import { TEMPLATES, templateDefinition } from "@/lib/site/templates";
 
 describe("i18n site public", () => {
-  it("fournit les six langues", () => {
+  it("couvre toutes les langues du registre, avec repli français", () => {
     for (const langue of LANGUES_PUBLIQUES) {
       expect(traductionsSite(langue).accueil.length).toBeGreaterThan(0);
     }
+    // Les catalogues staff complets sont fr, en, es, it, de : les autres
+    // langues du registre public replient sur le français.
     expect(traductionsSite("nl").reserver).toBe("Boeken");
+    expect(traductionsSite("de").reserver).not.toBe("Réserver");
   });
 
   it("replie sur le français pour une langue inconnue", () => {
-    expect(traductionsSite("pt").accueil).toBe("Accueil");
+    expect(traductionsSite("xx").accueil).toBe("Accueil");
   });
 
-  it("traduit le formulaire de demande dans les six langues", () => {
+  it("traduit le formulaire de demande dans toutes les langues du registre", () => {
     for (const langue of LANGUES_PUBLIQUES) {
       const t = traductionsSite(langue);
       expect(t.demandeTitre.length).toBeGreaterThan(0);
@@ -23,7 +26,7 @@ describe("i18n site public", () => {
       expect(t.demandeOk.length).toBeGreaterThan(0);
     }
     expect(traductionsSite("es").demandeEnvoyer).toBe("Enviar solicitud");
-    expect(traductionsSite("pt").demandeTitre).toBe("Demander ce séjour");
+    expect(traductionsSite("pt").demandeTitre).toBe("Consultar estas datas");
   });
 });
 

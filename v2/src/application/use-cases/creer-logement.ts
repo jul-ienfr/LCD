@@ -1,7 +1,9 @@
 import {
+  capaciteMaxValide,
   codeLogementValide,
   nomLogementValide,
   type Logement,
+  type ModeReservationLogement,
 } from "@/domain/logement";
 import { ErreurMetier } from "@/domain/erreurs";
 import type { TenantId } from "@/domain/tenant";
@@ -12,6 +14,8 @@ export interface CreerLogementInput {
   code: string;
   nom: string;
   adresse?: string;
+  modeReservation?: ModeReservationLogement;
+  capaciteMax?: number | null;
 }
 
 /**
@@ -43,6 +47,13 @@ export class CreerLogement {
       );
     }
 
+    if (!capaciteMaxValide(input.capaciteMax)) {
+      throw new ErreurMetier(
+        "CAPACITE_INVALIDE",
+        "La capacité maximale doit être comprise entre 1 et 20 voyageurs.",
+      );
+    }
+
     const existant = await this.repo.trouverParCode(tenantId, code);
     if (existant) {
       throw new ErreurMetier(
@@ -51,6 +62,14 @@ export class CreerLogement {
       );
     }
 
-    return this.repo.creer({ tenantId, code, nom, adresse });
+    return this.repo.creer({
+      tenantId,
+      code,
+      nom,
+      adresse,
+      capaciteMax: input.capaciteMax ?? null,
+      modeReservation:
+        input.modeReservation === "demande" ? "demande" : "instant",
+    });
   }
 }

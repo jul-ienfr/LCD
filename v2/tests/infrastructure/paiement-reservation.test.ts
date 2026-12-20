@@ -103,11 +103,40 @@ describe("adapter Stripe — réservation directe", () => {
     ).rejects.toThrow("Stripe remboursement 400");
   });
 
-  it("refuse un identifiant d'empreinte invalide au remboursement", async () => {
+  it("refuse un identifiant de paiement invalide au remboursement", async () => {
     await expect(
-      creerPaiementStripe().rembourser?.("cs_test_pas_un_pi", 1_000),
+      creerPaiementStripe().rembourser?.("pas-un-pi", 1_000),
     ).rejects.toThrow("invalide");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("résout une session Checkout en PaymentIntent avant de rembourser", async () => {
+    fetchMock
+      .mockResolvedValueOnce(reponseJson({ payment_intent: "pi_abc123" }))
+      .mockResolvedValueOnce(
+        reponseJson({ id: "re_9", amount: 1_000, status: "succeeded" }),
+      );
+
+    const resultat = await creerPaiementStripe().rembourser?.(
+      "cs_test_abc",
+      1_000,
+    );
+    expect(resultat?.statut).toBe("rembourse");
+    const [urlSession] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(urlSession).toContain("/checkout/sessions/cs_test_abc");
+    const [urlRefund, options] = fetchMock.mock.calls[1] as [
+      string,
+      RequestInit,
+    ];
+    expect(urlRefund).toContain("/refunds");
+    expect(String(options.body)).toContain("payment_intent=pi_abc123");
+  });
+
+  it("refuse une session sans PaymentIntent remboursable", async () => {
+    fetchMock.mockResolvedValueOnce(reponseJson({ payment_intent: null }));
+    await expect(
+      creerPaiementStripe().rembourser?.("cs_test_vide", 1_000),
+    ).rejects.toThrow("sans PaymentIntent");
   });
 
   it("rejoue un 429 avec la même clé d'idempotence (FR-022)", async () => {

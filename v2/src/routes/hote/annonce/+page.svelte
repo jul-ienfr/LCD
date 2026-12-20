@@ -1,6 +1,7 @@
-<script lang="ts">
-  import { traductionsAnnonce } from "@/lib/i18n-annonce";
-  import type { ActionData, PageData } from "./$types";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+    import type { ActionData, PageData } from "./$types";
   import {
     CLASSEMENTS_MEUBLE,
     ETIQUETTES_DPE,
@@ -10,7 +11,7 @@
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
-  const t = $derived(traductionsAnnonce((data as { langue?: string }).langue ?? "fr"));
+  const t = $derived(data.t);
 </script>
 
 <svelte:head>
@@ -26,7 +27,10 @@
       <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
       <p class="text-encre-douce">{t.description}</p>
     </div>
-    <a class="inline-flex min-h-11 items-center text-sm underline" href="/hote">{t.retour}</a>
+    <div class="flex flex-wrap items-center gap-4">
+      <a class="inline-flex min-h-11 items-center text-sm underline" href="/hote/conformite">{t.tableauConformite}</a>
+      <a class="inline-flex min-h-11 items-center text-sm underline" href="/hote">{t.retour}</a>
+    </div>
   </header>
 
   {#if data.vide}
@@ -100,7 +104,7 @@
         {data.publiable
           ? t.publiable
           : t.nonPubliable}
-        {logement.coproVerifieeLe ? t.derniereVerif(logement.coproVerifieeLe) : ""}
+        {logement.coproVerifieeLe ? tf(t.derniereVerif, { date: logement.coproVerifieeLe }, data.langue) : ""}
       </p>
 
       <form method="POST" action="?/copro" class="flex flex-wrap items-center gap-4">
@@ -160,7 +164,7 @@
           </form>
           {#if !data.publie && !data.peutPublier}
             <p class="mt-2 text-sm text-alerte">
-              {t.verifierAvantPublication}
+              {data.motifRefusTexte ?? t.verifierAvantPublication}
             </p>
           {/if}
         {/if}
@@ -170,7 +174,7 @@
     <section class="ui-carte space-y-4" id="cycle-vie">
       <h2 class="text-lg font-semibold">{t.cycleTitre}</h2>
       <p class="text-sm text-encre-douce">
-        {t.cycleTexte(logement.statut)}
+        {tf(t.cycleTexte, { statut: logement.statut }, data.langue)}
       </p>
       {#if data.archive}
         <form method="POST" action="?/restaurer" class="flex flex-wrap items-center gap-3">
@@ -186,7 +190,7 @@
           role="alert"
         >
           <p class="text-sm font-medium text-danger">
-            {t.confirmerArchivage(logement.nom)}
+            {tf(t.confirmerArchivage, { nom: logement.nom }, data.langue)}
           </p>
           <p class="text-sm text-danger">{t.archivageAide}</p>
           <div class="flex flex-wrap items-center gap-3">
@@ -226,7 +230,7 @@
         <div>
           <h2 class="text-lg font-semibold">{t.avancement}</h2>
           <p class="mt-1 text-sm text-encre-douce">
-            {t.mentions(data.resume.faites, data.resume.total, data.resume.pourcentage)}
+            {tf(t.mentions, { faites: data.resume.faites, total: data.resume.total, pourcentage: data.resume.pourcentage }, data.langue)}
           </p>
         </div>
         {#if data.resume.conforme}

@@ -1,0 +1,72 @@
+# Modèle de capacités Home Assistant (spec 008, T008)
+#
+# Ce fichier est la source de DONNÉES des capacités : le moteur lit
+# `domaine.service`, les bornes et la vérification. Ajouter « volets » est un
+# ajout ici, pas une modification du code applicatif (SC-008).
+#
+# Il est copié sur la box à côté de l'intégration `lcd`, puis son chemin est
+# donné à v2 par `CAPACITES_YAML`. Sans fichier, les défauts du domaine
+# s'appliquent. Un fichier PRÉSENT REMPLACE les défauts : ce qu'il ne déclare
+# pas est refusé — pas hérité en silence.
+#
+# Aucun `entity_id` ne doit apparaître ici : les noms de cibles
+# (`clim_salon`, `hall`, …) sont résolus par l'intégration de la box.
+
+lire_etat:
+  domaine: homeassistant
+  service: lire
+  type: choix
+  choix: []
+  niveau: lecture
+
+consigne_clim:
+  domaine: climate
+  service: set_temperature
+  attribut: temperature
+  type: nombre
+  bornes: { min: 16, max: 30, pas: 0.5 }
+  verification:
+    lecture: temperature
+    tolerance: 0.5
+    delai_s: 10
+  quota: { max: 10, fenetre_s: 3600 }
+  niveau: action
+
+consigne_chauffage:
+  domaine: climate
+  service: set_temperature
+  attribut: temperature
+  type: nombre
+  bornes: { min: 14, max: 24, pas: 0.5 }
+  verification:
+    lecture: temperature
+    tolerance: 0.5
+    delai_s: 10
+  quota: { max: 10, fenetre_s: 3600 }
+  niveau: action
+
+lumieres:
+  domaine: light
+  service: turn_on
+  type: booleen
+  verification:
+    lecture: state
+    delai_s: 5
+  quota: { max: 60, fenetre_s: 3600 }
+  niveau: action
+
+ouvrir_porte:
+  domaine: script
+  service: unlock_garde
+  type: booleen
+  quota: { max: 20, fenetre_s: 3600 }
+  niveau: action
+
+scenario:
+  domaine: script
+  service: scene
+  attribut: scene
+  type: choix
+  choix: []
+  quota: { max: 20, fenetre_s: 3600 }
+  niveau: action

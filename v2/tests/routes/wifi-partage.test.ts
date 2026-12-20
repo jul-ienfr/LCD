@@ -48,7 +48,11 @@ const payload = {
 function evenement(token: string | null, session: unknown = null) {
   const url = new URL("http://localhost/api/wifi/log-1/qr");
   if (token) url.searchParams.set("t", token);
-  return { url, locals: { session } } as never;
+  return {
+    url,
+    cookies: { get: () => undefined },
+    locals: { session },
+  } as never;
 }
 
 describe("accès Wi-Fi — lien voyageur", () => {

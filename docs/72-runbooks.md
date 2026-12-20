@@ -3,8 +3,8 @@
 ```text
 Statut : ACTIF
 Propriétaire : exploitation
-Dernière vérification : 2026-12-04
-Remplace / remplacé par : —
+Dernière vérification : 2026-12-18
+Remplace / remplacé par : -
 Source de vérité : docs/ops/, docs/runbooks/, v2/
 ```
 
@@ -28,6 +28,7 @@ et ne décrivent plus l'exploitation.
 | Panne passerelle / restauration WireGuard | `docs/runbooks/runbook-panne-wg-restore.md` |
 | Setup du lab REA (VM isolée) | `docs/runbooks/runbook-setup-lab-rea.md` |
 | Vol de box / VPS / coffre | `docs/runbooks/runbook-vol-box-vps-vault.md` |
+| Ajouter une langue, publier une vague i18n, revenir en arrière | `docs/runbooks/runbook-i18n-langue.md` |
 
 ## Règle
 

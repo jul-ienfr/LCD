@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  calculerAggregats,
   calculerLigneReleve,
   calculerMixCanal,
   construireReleve,
@@ -98,6 +97,29 @@ describe("releve-proprietaire — calculerLigneReleve", () => {
     expect(ligne.sejours).toBe(1);
   });
 
+  it("ignore les brouillons", () => {
+    const ligne = calculerLigneReleve({
+      ...base,
+      reservations: [
+        {
+          montantCentimes: 100_000,
+          statut: "confirmee",
+          debut: "2026-03-05",
+          fin: "2026-03-10",
+        },
+        {
+          montantCentimes: 80_000,
+          statut: "brouillon",
+          debut: "2026-03-12",
+          fin: "2026-03-14",
+        },
+      ],
+    });
+
+    expect(ligne.caCentimes).toBe(100_000);
+    expect(ligne.sejours).toBe(1);
+  });
+
   it("ignore les réservations hors période", () => {
     const ligne = calculerLigneReleve({
       ...base,
@@ -118,6 +140,24 @@ describe("releve-proprietaire — calculerLigneReleve", () => {
     });
 
     expect(ligne.caCentimes).toBe(100_000);
+    expect(ligne.sejours).toBe(1);
+  });
+
+  it("proratise le CA d'un séjour à cheval sur deux mois", () => {
+    const ligne = calculerLigneReleve({
+      ...base,
+      reservations: [
+        {
+          montantCentimes: 70_000,
+          statut: "confirmee",
+          debut: "2026-03-30",
+          fin: "2026-04-03",
+        },
+      ],
+    });
+
+    // 4 nuits au total, dont 2 en mars (30 et 31).
+    expect(ligne.caCentimes).toBe(35_000);
     expect(ligne.sejours).toBe(1);
   });
 
@@ -210,39 +250,6 @@ describe("releve-proprietaire — construireReleve", () => {
   });
 });
 
-describe("releve-proprietaire — agrégats KPI", () => {
-  it("calcule occupation, ADR et RevPAR", () => {
-    const agg = calculerAggregats({
-      logements: 2,
-      moisDebut: "2026-03",
-      moisFin: "2026-03",
-      reservations: [
-        { nuits: 10, montantCentimes: 100_000 },
-        { nuits: 5, montantCentimes: 50_000 },
-      ],
-    });
-
-    expect(agg.nuitsReservees).toBe(15);
-    expect(agg.nuitsDisponibles).toBe(62); // 2 logements × 31 jours
-    expect(agg.tauxOccupation).toBeCloseTo(15 / 62, 4);
-    expect(agg.adrCentimes).toBe(10_000); // 150 000 / 15 nuits
-    expect(agg.revparCentimes).toBe(Math.round(150_000 / 62));
-  });
-
-  it("retourne zéro sans réservation", () => {
-    const agg = calculerAggregats({
-      logements: 1,
-      moisDebut: "2026-03",
-      moisFin: "2026-03",
-      reservations: [],
-    });
-
-    expect(agg.tauxOccupation).toBe(0);
-    expect(agg.adrCentimes).toBe(0);
-    expect(agg.revparCentimes).toBe(0);
-  });
-});
-
 describe("releve-proprietaire — mix canal", () => {
   it("répartit le CA par canal et trie par CA décroissant", () => {
     const mix = calculerMixCanal([
@@ -264,6 +271,18 @@ describe("releve-proprietaire — mix canal", () => {
 
     expect(mix[2]!.canal).toBe("direct");
     expect(mix[2]!.caCentimes).toBe(30_000);
+  });
+
+  it("déduit la commission et les frais du canal", () => {
+    const [ligne] = calculerMixCanal([
+      {
+        canal: "airbnb",
+        montantCentimes: 100_000,
+        commissionCentimes: 15_000,
+        fraisCentimes: 2_000,
+      },
+    ]);
+    expect(ligne!.netCentimes).toBe(83_000);
   });
 
   it("retourne un tableau vide sans réservation", () => {

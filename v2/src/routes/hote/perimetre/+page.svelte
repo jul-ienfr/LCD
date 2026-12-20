@@ -1,4 +1,6 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
   import type { ActionData, PageData } from "./$types";
 
@@ -86,7 +88,7 @@
                 {#if compte.viaGroupes.length > 0}
                   <ul class="mt-2 space-y-1 text-xs text-encre-faine">
                     {#each compte.viaGroupes as droit (`${droit.groupe}-${droit.logementId}`)}
-                      <li>{droit.logement} — {t.viaGroupe(droit.groupe)}</li>
+                      <li>{droit.logement} — {tf(t.viaGroupe, { groupe: droit.groupe }, data.langue)}</li>
                     {/each}
                   </ul>
                 {/if}
@@ -160,7 +162,7 @@
               <div>
                 <p class="font-medium">{groupe.nom}</p>
                 {#if groupe.description}<p class="text-sm text-encre-douce">{groupe.description}</p>{/if}
-                <p class="text-xs text-encre-faine">{t.membres(groupe.membres.length)} · {t.logementsDroits(groupe.logements.length)} · {groupe.actif ? t.actif : t.inactif}</p>
+                <p class="text-xs text-encre-faine">{tf(t.membres, { nombre: groupe.membres.length }, data.langue)} · {tf(t.logementsDroits, { nombre: groupe.logements.length }, data.langue)} · {groupe.actif ? t.actif : t.inactif}</p>
               </div>
               <ConfirmationAction
                 langue={data.langue}
@@ -173,7 +175,7 @@
 
             <div class="grid gap-4 sm:grid-cols-2">
               <div>
-                <h4 class="text-sm font-semibold">{t.membres(groupe.membres.length)}</h4>
+                <h4 class="text-sm font-semibold">{tf(t.membres, { nombre: groupe.membres.length }, data.langue)}</h4>
                 <ul class="mt-2 space-y-1 text-sm">
                   {#each groupe.membres as membre (membre.id)}
                     <li class="flex flex-wrap items-center gap-2">
@@ -205,7 +207,7 @@
               </div>
 
               <div>
-                <h4 class="text-sm font-semibold">{t.logementsDroits(groupe.logements.length)}</h4>
+                <h4 class="text-sm font-semibold">{tf(t.logementsDroits, { nombre: groupe.logements.length }, data.langue)}</h4>
                 <ul class="mt-2 space-y-1 text-sm">
                   {#each groupe.logements as droit (droit.logementId)}
                     <li class="flex flex-wrap items-center gap-2">

@@ -2,18 +2,21 @@
   import type { PageData } from "./$types";
   import type { BadgeAction } from "./+page.server";
   import ChampErreur from "@/lib/components/ui/champ-erreur.svelte";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+  
   import { LIBELLES_MODULE, type FlagTenant } from "@/domain/modules-tenant";
 
   let { data }: { data: PageData } = $props();
-  const tNav = $derived(traductionsNavigation(data.langue));
+  const tNav = $derived(data.tNav);
+  const t = $derived(data.t);
 
   /* SC-011 : le module fermé par l'administrateur, nommé dans la langue du
      produit plutôt qu'en code technique. */
   const libelleModuleFerme = $derived(
-    data.moduleFerme
-      ? (LIBELLES_MODULE[data.moduleFerme as FlagTenant] ?? data.moduleFerme)
-      : null,
+    data.moduleFermeNom ??
+      (data.moduleFerme
+        ? (LIBELLES_MODULE[data.moduleFerme as FlagTenant] ?? data.moduleFerme)
+        : null),
   );
 
   const dateLongue = $derived(new Intl.DateTimeFormat(data.langue, {
@@ -38,12 +41,21 @@
     messages: "ui-badge--accent",
   };
 
-  const libelleBadge: Record<BadgeAction, string> = {
-    urgences: "Incidents prioritaires ouverts",
-    impayes: "Factures échues et échéances en retard",
-    retards: "Départs non confirmés sous 7 jours",
-    messages: "Messages voyageur non lus",
+  const CLES_BADGE: Record<BadgeAction, string> = {
+    urgences: "badgeUrgences",
+    impayes: "badgeImpayes",
+    retards: "badgeRetards",
+    messages: "badgeMessages",
   };
+
+  const libelleBadge = $derived(
+    Object.fromEntries(
+      Object.entries(CLES_BADGE).map(([badge, cle]) => [
+        badge,
+        (t as unknown as Record<string, unknown>)[cle] as string,
+      ]),
+    ) as Record<BadgeAction, string>,
+  );
 
   /* T063 — compteurs des quatre thèmes suivis, affichés dans le bloc et sur
      les entrées de navigation concernées. */
@@ -57,9 +69,9 @@
   );
 
   const filtres = $derived([
-    { valeur: "tout", libelle: "Tout" },
-    { valeur: "urgent", libelle: "Urgent" },
-    { valeur: "jour", libelle: "Aujourd'hui" },
+    { valeur: "tout", libelle: t.filtreTout },
+    { valeur: "urgent", libelle: t.filtreUrgent },
+    { valeur: "jour", libelle: t.filtreAujourdhui },
   ] as const);
 
   /** Lien de filtre : conserve la recherche courante, sans JavaScript. */
@@ -70,7 +82,7 @@
 </script>
 
 <svelte:head>
-  <title>{data.t.titre} — LCD Parc</title>
+  <title>{t.titre} — LCD Parc</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-5xl space-y-8 px-6 py-10">
@@ -78,58 +90,58 @@
     <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
       {dateLongue.format(new Date())}
     </p>
-    <h1 class="text-3xl font-semibold tracking-tight">{data.t.bonjour} {data.nom}</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{t.bonjour} {data.nom}</h1>
     <p class="text-encre-douce">
-      {data.t.role} <span class="font-medium">{data.roleEffectif}</span> ·
+      {t.role} <span class="font-medium">{data.roleEffectif}</span> ·
       <span class="font-mono text-xs">{data.tenantId}</span>
     </p>
   </header>
 
   {#if libelleModuleFerme}
     <p role="status" class="ui-alerte ui-alerte--alerte">
-      Le module « {libelleModuleFerme} » est désactivé pour cet espace. Les
-      autres écrans restent disponibles ; l’administrateur de la plateforme
-      peut le réactiver sans redéploiement.
+      {tf(t.moduleFerme, { module: libelleModuleFerme }, data.langue)}
     </p>
   {/if}
 
   {#if data.apercu}
     <p class="ui-alerte ui-alerte--alerte" role="status">
-      {data.t.apercu}
+      {t.apercu}
     </p>
   {/if}
 
   <!-- T062 — bloc « À faire maintenant » : avant les KPI, 5 actions maximum. -->
   <section class="ui-carte space-y-4" aria-labelledby="a-faire-maintenant">
     <div class="flex flex-wrap items-baseline justify-between gap-3">
-      <h2 id="a-faire-maintenant" class="text-lg font-semibold">À faire maintenant</h2>
+      <h2 id="a-faire-maintenant" class="text-lg font-semibold">{t.aFaireTitre}</h2>
       <p class="text-sm text-encre-douce">
-        {data.actions.length} action{data.actions.length > 1 ? "s" : ""} affichée{data.actions.length > 1 ? "s" : ""}{" "}
-        {#if data.totalActions > data.actions.length}sur {data.totalActions}{/if}
+        {tf(t.actionsAffichees, { n: data.actions.length }, data.langue)}{" "}
+        {#if data.totalActions > data.actions.length}{tf(t.actionsSur, {
+            total: data.totalActions,
+          }, data.langue)}{/if}
       </p>
     </div>
 
-    <ul class="flex flex-wrap gap-2" aria-label="Compteurs par thème">
+    <ul class="flex flex-wrap gap-2" aria-label={t.compteursAria}>
       {#each compteurs as entree (entree.href)}
         <li>
           {#if entree.actif}
             <a class="ui-badge {tonBadge[entree.badge]}" href={entree.href} title={libelleBadge[entree.badge]}>
               {libelleBadge[entree.badge]}
               <span class="font-mono">{entree.compteur}</span>
-              <span class="sr-only">— ouvrir</span>
+              <span class="sr-only">{t.ouvrirSr}</span>
             </a>
           {:else}
             <span class="ui-badge" title={libelleBadge[entree.badge]}>
               {libelleBadge[entree.badge]}
               <span class="font-mono">0</span>
-              <span class="sr-only">— rien à traiter</span>
+              <span class="sr-only">{t.rienSr}</span>
             </span>
           {/if}
         </li>
       {/each}
     </ul>
 
-    <nav aria-label="Filtrer les actions">
+    <nav aria-label={t.filtrerActionsAria}>
       <ul class="flex flex-wrap items-center gap-2">
         {#each filtres as choix (choix.valeur)}
           <li>
@@ -150,9 +162,9 @@
     {#if data.actions.length === 0}
       <p class="rounded-2xl border border-dashed border-bordure p-5 text-sm text-encre-douce" role="status">
         {#if data.filtre === "tout"}
-          Rien à traiter maintenant : aucune urgence, aucun impayé, aucun message non lu.
+          {t.rienATraiter}
         {:else}
-          Aucune action ne correspond à ce filtre. <a class="inline-flex min-h-11 items-center underline" href="/hote">Voir toutes les actions</a>.
+          {t.aucuneActionFiltre} <a class="inline-flex min-h-11 items-center underline" href="/hote">{t.voirToutesActions}</a>.
         {/if}
       </p>
     {:else}
@@ -169,7 +181,7 @@
               <p class="text-sm text-encre-douce">{action.raison}</p>
             </div>
             <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit shrink-0" href={action.href}>
-              Traiter
+              {t.traiter}
             </a>
           </li>
         {/each}
@@ -179,14 +191,14 @@
 
   <!-- T066 — formulaire natif : erreur reliée au champ, résumé, état d'attente. -->
   <section class="ui-carte space-y-3" aria-labelledby="recherche-tableau-bord">
-    <h2 id="recherche-tableau-bord" class="text-lg font-semibold">Retrouver un séjour</h2>
+    <h2 id="recherche-tableau-bord" class="text-lg font-semibold">{t.rechercheTitre}</h2>
     <p class="text-sm text-encre-douce">
-      Nom du voyageur, référence <span class="font-mono">RES-…</span> ou nom du logement.
+      {t.rechercheAideAvant} <span class="font-mono">RES-…</span> {t.rechercheAideApres}
     </p>
 
     {#if data.erreurs.recherche}
       <div class="ui-alerte ui-alerte--danger" role="alert" aria-labelledby="resume-erreurs">
-        <p id="resume-erreurs" class="font-semibold">La recherche n'a pas pu être lancée.</p>
+        <p id="resume-erreurs" class="font-semibold">{t.rechercheEchec}</p>
         <ul class="mt-1 list-inside list-disc text-sm">
           <li><a class="inline-flex min-h-11 items-center underline" href="#recherche-tableau-bord-champ">{data.erreurs.recherche}</a></li>
         </ul>
@@ -196,14 +208,14 @@
     {#if rechercheSoumise && !data.erreurs.recherche}
       <p class="ui-alerte ui-alerte--succes" role="status" aria-live="polite">
         {data.resultats.length === 0
-          ? "Aucun séjour ne correspond à cette recherche."
-          : `${data.resultats.length} séjour${data.resultats.length > 1 ? "s" : ""} trouvé${data.resultats.length > 1 ? "s" : ""}.`}
+          ? t.rechercheAucun
+          : tf(t.rechercheResultats, { n: data.resultats.length }, data.langue)}
       </p>
     {/if}
 
     <form class="flex flex-wrap items-end gap-2" method="get" action="/hote">
       <div class="min-w-0 flex-1">
-        <label class="ui-label" for="recherche-tableau-bord-champ">Rechercher un séjour</label>
+        <label class="ui-label" for="recherche-tableau-bord-champ">{t.rechercheLabel}</label>
         <input
           id="recherche-tableau-bord-champ"
           class="ui-champ mt-1.5"
@@ -219,7 +231,7 @@
         />
         <ChampErreur id="recherche-tableau-bord-erreur" message={data.erreurs.recherche ?? ""} />
       </div>
-      <button class="ui-bouton ui-bouton--primaire min-h-11" type="submit">Rechercher</button>
+      <button class="ui-bouton ui-bouton--primaire min-h-11" type="submit">{t.rechercher}</button>
     </form>
 
     {#if rechercheSoumise && data.resultats.length > 0}
@@ -231,7 +243,7 @@
               <span class="block text-xs text-encre-faine">{resultat.detail}</span>
             </span>
             <a class="ui-bouton ui-bouton--fantome ui-bouton--petit" href={resultat.href}>
-              Voir au planning
+              {t.voirAuPlanning}
             </a>
           </li>
         {/each}
@@ -241,21 +253,21 @@
 
   <section class="grid gap-4 sm:grid-cols-3">
     <article class="ui-carte ui-kpi">
-      <p class="text-xs uppercase tracking-widest text-encre-faine">{data.t.logements}</p>
+      <p class="text-xs uppercase tracking-widest text-encre-faine">{t.logements}</p>
       <p class="text-3xl font-extrabold">{data.stats.logements}</p>
-      <p class="text-xs text-encre-douce">{data.t.logementsNote}</p>
+      <p class="text-xs text-encre-douce">{t.logementsNote}</p>
     </article>
     <article class="ui-carte ui-kpi">
       <p class="text-xs uppercase tracking-widest text-encre-faine">
-        {data.t.reservations}
+        {t.reservations}
       </p>
       <p class="text-3xl font-extrabold">{data.stats.reservations}</p>
-      <p class="text-xs text-encre-douce">{data.t.reservationsNote}</p>
+      <p class="text-xs text-encre-douce">{t.reservationsNote}</p>
     </article>
     <article class="ui-carte ui-kpi">
-      <p class="text-xs uppercase tracking-widest text-encre-faine">{data.t.ca}</p>
+      <p class="text-xs uppercase tracking-widest text-encre-faine">{t.ca}</p>
       <p class="text-3xl font-extrabold">{data.stats.caMois}</p>
-      <p class="text-xs text-encre-douce">{data.t.caNote}</p>
+      <p class="text-xs text-encre-douce">{t.caNote}</p>
     </article>
   </section>
 
@@ -263,11 +275,11 @@
   <section class="grid gap-4 md:grid-cols-2">
     <article class="ui-carte space-y-3">
       <div class="flex items-baseline justify-between gap-2">
-        <h2 class="text-lg font-semibold">Arrivées aujourd'hui</h2>
+        <h2 class="text-lg font-semibold">{t.arriveesJourTitre}</h2>
         <span class="ui-badge">{data.arriveesDuJour.length}</span>
       </div>
       {#if data.arriveesDuJour.length === 0}
-        <p class="text-sm text-encre-douce">Aucune arrivée aujourd'hui.</p>
+        <p class="text-sm text-encre-douce">{t.aucuneArriveeJour}</p>
       {:else}
         <div class="space-y-2 md:hidden">
           {#each data.arriveesDuJour as arrivee (arrivee.id)}
@@ -275,19 +287,19 @@
               <p class="text-sm font-medium">{arrivee.voyageur || arrivee.logement}</p>
               <dl class="mt-1 space-y-0.5 text-xs text-encre-douce">
                 <div class="flex justify-between gap-2">
-                  <dt>Logement</dt>
+                  <dt>{t.colLogement}</dt>
                   <dd class="font-medium text-encre">{arrivee.logement}</dd>
                 </div>
                 <div class="flex justify-between gap-2">
-                  <dt>Référence</dt>
+                  <dt>{t.colReference}</dt>
                   <dd class="font-mono">{arrivee.ref}</dd>
                 </div>
                 <div class="flex justify-between gap-2">
-                  <dt>Montant</dt>
+                  <dt>{t.colMontant}</dt>
                   <dd class="font-medium text-encre">{arrivee.montant}</dd>
                 </div>
                 <div class="flex justify-between gap-2">
-                  <dt>Source</dt>
+                  <dt>{t.colSource}</dt>
                   <dd>{arrivee.source}</dd>
                 </div>
               </dl>
@@ -297,22 +309,22 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div role="region" tabindex="0" aria-label={tNav.tableauDefilant} class="hidden overflow-x-auto md:block">
           <table class="ui-tableau w-full text-sm">
-            <caption class="sr-only">Arrivées du jour</caption>
+            <caption class="sr-only">{t.captionArriveesJour}</caption>
             <thead>
               <tr>
-                <th scope="col">Voyageur</th>
-                <th scope="col">Logement</th>
-                <th scope="col">Référence</th>
-                <th scope="col">Montant</th>
+                <th scope="col">{t.colVoyageur}</th>
+                <th scope="col">{t.colLogement}</th>
+                <th scope="col">{t.colReference}</th>
+                <th scope="col">{t.colMontant}</th>
               </tr>
             </thead>
             <tbody>
               {#each data.arriveesDuJour as arrivee (arrivee.id)}
                 <tr>
-                  <th scope="row" class="text-left font-medium">{arrivee.voyageur || "—"}</th>
+                  <th scope="row" class="text-start font-medium">{arrivee.voyageur || "—"}</th>
                   <td>{arrivee.logement}</td>
                   <td class="font-mono text-xs">{arrivee.ref}</td>
-                  <td class="text-right">{arrivee.montant}</td>
+                  <td class="text-end">{arrivee.montant}</td>
                 </tr>
               {/each}
             </tbody>
@@ -323,11 +335,11 @@
 
     <article class="ui-carte space-y-3">
       <div class="flex items-baseline justify-between gap-2">
-        <h2 class="text-lg font-semibold">Départs aujourd'hui</h2>
+        <h2 class="text-lg font-semibold">{t.departsJourTitre}</h2>
         <span class="ui-badge">{data.departsDuJour.length}</span>
       </div>
       {#if data.departsDuJour.length === 0}
-        <p class="text-sm text-encre-douce">Aucun départ aujourd'hui.</p>
+        <p class="text-sm text-encre-douce">{t.aucunDepartJour}</p>
       {:else}
         <div class="space-y-2 md:hidden">
           {#each data.departsDuJour as depart (depart.id)}
@@ -335,20 +347,20 @@
               <p class="text-sm font-medium">{depart.voyageur || depart.logement}</p>
               <dl class="mt-1 space-y-0.5 text-xs text-encre-douce">
                 <div class="flex justify-between gap-2">
-                  <dt>Logement</dt>
+                  <dt>{t.colLogement}</dt>
                   <dd class="font-medium text-encre">{depart.logement}</dd>
                 </div>
                 <div class="flex justify-between gap-2">
-                  <dt>Référence</dt>
+                  <dt>{t.colReference}</dt>
                   <dd class="font-mono">{depart.ref}</dd>
                 </div>
                 <div class="flex justify-between gap-2">
-                  <dt>Check-out</dt>
+                  <dt>{t.colCheckout}</dt>
                   <dd>
                     {#if depart.confirme}
-                      <span class="ui-badge ui-badge--succes">Confirmé</span>
+                      <span class="ui-badge ui-badge--succes">{t.confirme}</span>
                     {:else}
-                      <span class="ui-badge ui-badge--alerte">À confirmer</span>
+                      <span class="ui-badge ui-badge--alerte">{t.aConfirmer}</span>
                     {/if}
                   </dd>
                 </div>
@@ -359,26 +371,26 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div role="region" tabindex="0" aria-label={tNav.tableauDefilant} class="hidden overflow-x-auto md:block">
           <table class="ui-tableau w-full text-sm">
-            <caption class="sr-only">Départs du jour</caption>
+            <caption class="sr-only">{t.captionDepartsJour}</caption>
             <thead>
               <tr>
-                <th scope="col">Voyageur</th>
-                <th scope="col">Logement</th>
-                <th scope="col">Référence</th>
-                <th scope="col">Check-out</th>
+                <th scope="col">{t.colVoyageur}</th>
+                <th scope="col">{t.colLogement}</th>
+                <th scope="col">{t.colReference}</th>
+                <th scope="col">{t.colCheckout}</th>
               </tr>
             </thead>
             <tbody>
               {#each data.departsDuJour as depart (depart.id)}
                 <tr>
-                  <th scope="row" class="text-left font-medium">{depart.voyageur || "—"}</th>
+                  <th scope="row" class="text-start font-medium">{depart.voyageur || "—"}</th>
                   <td>{depart.logement}</td>
                   <td class="font-mono text-xs">{depart.ref}</td>
                   <td>
                     {#if depart.confirme}
-                      <span class="ui-badge ui-badge--succes">Confirmé</span>
+                      <span class="ui-badge ui-badge--succes">{t.confirme}</span>
                     {:else}
-                      <span class="ui-badge ui-badge--alerte">À confirmer</span>
+                      <span class="ui-badge ui-badge--alerte">{t.aConfirmer}</span>
                     {/if}
                   </td>
                 </tr>
@@ -393,11 +405,11 @@
   <section class="grid gap-4 md:grid-cols-2">
     <article id="arrivees-du-jour" class="ui-carte space-y-3">
       <div class="flex items-baseline justify-between gap-2">
-        <h2 class="text-lg font-semibold">{data.t.arrivees}</h2>
+        <h2 class="text-lg font-semibold">{t.arrivees}</h2>
         <span class="ui-badge">{data.arrivees.length}</span>
       </div>
       {#if data.arrivees.length === 0}
-        <p class="text-sm text-encre-douce">{data.t.aucuneArrivee}</p>
+        <p class="text-sm text-encre-douce">{t.aucuneArrivee}</p>
       {:else}
         <div class="space-y-2 md:hidden">
           {#each data.arrivees as arrivee (arrivee.id)}
@@ -405,11 +417,11 @@
               <p class="text-sm font-medium">{arrivee.logement}</p>
               <dl class="mt-1 space-y-0.5 text-xs text-encre-douce">
                 <div class="flex justify-between gap-2">
-                  <dt>Date</dt>
+                  <dt>{t.colDate}</dt>
                   <dd class="font-medium text-encre">{arrivee.date}</dd>
                 </div>
                 <div class="flex justify-between gap-2">
-                  <dt>Montant</dt>
+                  <dt>{t.colMontant}</dt>
                   <dd class="font-medium text-encre">{arrivee.montant}</dd>
                 </div>
               </dl>
@@ -419,20 +431,20 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div role="region" tabindex="0" aria-label={tNav.tableauDefilant} class="hidden overflow-x-auto md:block">
           <table class="ui-tableau w-full text-sm">
-            <caption class="sr-only">{data.t.arrivees}</caption>
+            <caption class="sr-only">{t.arrivees}</caption>
             <thead>
               <tr>
-                <th scope="col">Logement</th>
-                <th scope="col">Date</th>
-                <th scope="col">Montant</th>
+                <th scope="col">{t.colLogement}</th>
+                <th scope="col">{t.colDate}</th>
+                <th scope="col">{t.colMontant}</th>
               </tr>
             </thead>
             <tbody>
               {#each data.arrivees as arrivee (arrivee.id)}
                 <tr>
-                  <th scope="row" class="text-left font-medium">{arrivee.logement}</th>
+                  <th scope="row" class="text-start font-medium">{arrivee.logement}</th>
                   <td>{arrivee.date}</td>
-                  <td class="text-right">{arrivee.montant}</td>
+                  <td class="text-end">{arrivee.montant}</td>
                 </tr>
               {/each}
             </tbody>
@@ -443,11 +455,11 @@
 
     <article id="departs-du-jour" class="ui-carte space-y-3">
       <div class="flex items-baseline justify-between gap-2">
-        <h2 class="text-lg font-semibold">{data.t.departs}</h2>
+        <h2 class="text-lg font-semibold">{t.departs}</h2>
         <span class="ui-badge">{data.departs.length}</span>
       </div>
       {#if data.departs.length === 0}
-        <p class="text-sm text-encre-douce">{data.t.aucunDepart}</p>
+        <p class="text-sm text-encre-douce">{t.aucunDepart}</p>
       {:else}
         <div class="space-y-2 md:hidden">
           {#each data.departs as depart (depart.id)}
@@ -455,17 +467,17 @@
               <p class="text-sm font-medium">{depart.logement}</p>
               <dl class="mt-1 space-y-0.5 text-xs text-encre-douce">
                 <div class="flex justify-between gap-2">
-                  <dt>Date</dt>
+                  <dt>{t.colDate}</dt>
                   <dd class="font-medium text-encre">{depart.date}</dd>
                 </div>
                 <div class="flex justify-between gap-2">
-                  <dt>Montant</dt>
+                  <dt>{t.colMontant}</dt>
                   <dd class="font-medium text-encre">{depart.montant}</dd>
                 </div>
                 {#if depart.confirme}
                   <div class="flex justify-between gap-2">
-                    <dt>Check-out</dt>
-                    <dd><span class="ui-badge ui-badge--succes">{data.t.departConfirme}</span></dd>
+                    <dt>{t.colCheckout}</dt>
+                    <dd><span class="ui-badge ui-badge--succes">{t.departConfirme}</span></dd>
                   </div>
                 {/if}
               </dl>
@@ -475,24 +487,24 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div role="region" tabindex="0" aria-label={tNav.tableauDefilant} class="hidden overflow-x-auto md:block">
           <table class="ui-tableau w-full text-sm">
-            <caption class="sr-only">{data.t.departs}</caption>
+            <caption class="sr-only">{t.departs}</caption>
             <thead>
               <tr>
-                <th scope="col">Logement</th>
-                <th scope="col">Date</th>
-                <th scope="col">Montant</th>
-                <th scope="col">Check-out</th>
+                <th scope="col">{t.colLogement}</th>
+                <th scope="col">{t.colDate}</th>
+                <th scope="col">{t.colMontant}</th>
+                <th scope="col">{t.colCheckout}</th>
               </tr>
             </thead>
             <tbody>
               {#each data.departs as depart (depart.id)}
                 <tr>
-                  <th scope="row" class="text-left font-medium">{depart.logement}</th>
+                  <th scope="row" class="text-start font-medium">{depart.logement}</th>
                   <td>{depart.date}</td>
-                  <td class="text-right">{depart.montant}</td>
+                  <td class="text-end">{depart.montant}</td>
                   <td>
                     {#if depart.confirme}
-                      <span class="ui-badge ui-badge--succes">{data.t.departConfirme}</span>
+                      <span class="ui-badge ui-badge--succes">{t.departConfirme}</span>
                     {:else}
                       <span class="text-xs text-encre-faine">—</span>
                     {/if}
@@ -507,7 +519,7 @@
   </section>
 
   <section class="space-y-3">
-    <h2 class="text-lg font-semibold">{data.t.acces}</h2>
+    <h2 class="text-lg font-semibold">{t.acces}</h2>
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {#each acces as lien (lien.href)}
         <a class="ui-carte ui-carte--liee space-y-1" href={lien.href}>
@@ -520,9 +532,9 @@
           class="ui-carte ui-carte--liee space-y-1"
           href="/hote/reglages-groupe"
         >
-          <span class="block text-sm font-semibold">{data.t.reglages}</span>
+          <span class="block text-sm font-semibold">{t.reglages}</span>
           <span class="block text-xs text-encre-faine">
-            {data.t.reglagesDetail}
+            {t.reglagesDetail}
           </span>
         </a>
       {/if}

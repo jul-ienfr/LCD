@@ -58,7 +58,7 @@ test("les journaux applicatifs se consultent depuis la supervision", async ({
 
   // Le filtre par niveau fonctionne : les erreurs sont listables à part.
   await page.goto("/supervision/journaux?niveau=error");
-  await expect(page.getByText(/ligne\(s\) affichée\(s\)/)).toBeVisible();
+  await expect(page.getByText(/lignes? affichées?/)).toBeVisible();
 
   // La table est disponible : jamais le message de repli.
   await expect(

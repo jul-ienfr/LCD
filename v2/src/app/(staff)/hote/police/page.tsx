@@ -48,15 +48,15 @@ export default async function PagePoliceStaff() {
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[720px] text-start text-sm">
               <thead className="border-b border-bordure text-xs uppercase tracking-wide text-encre-faine">
                 <tr>
-                  <th className="py-2 pr-3">Séjour</th>
-                  <th className="py-2 pr-3">Logement</th>
-                  <th className="py-2 pr-3">Personne</th>
-                  <th className="py-2 pr-3">Naissance</th>
-                  <th className="py-2 pr-3">Contact</th>
-                  <th className="py-2 pr-3">Reçue</th>
+                  <th className="py-2 pe-3">Séjour</th>
+                  <th className="py-2 pe-3">Logement</th>
+                  <th className="py-2 pe-3">Personne</th>
+                  <th className="py-2 pe-3">Naissance</th>
+                  <th className="py-2 pe-3">Contact</th>
+                  <th className="py-2 pe-3">Reçue</th>
                   <th className="py-2">Purge</th>
                 </tr>
               </thead>
@@ -66,13 +66,13 @@ export default async function PagePoliceStaff() {
                     className="border-b border-bordure last:border-0"
                     key={fiche.id}
                   >
-                    <td className="py-2 pr-3 font-mono text-xs">
+                    <td className="py-2 pe-3 font-mono text-xs">
                       {refSejour.get(fiche.reservationId) ?? "—"}
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pe-3">
                       {nomLogement.get(fiche.logementId) ?? "—"}
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pe-3">
                       <span className="font-medium">
                         {fiche.prenoms} {fiche.nom}
                       </span>
@@ -81,21 +81,21 @@ export default async function PagePoliceStaff() {
                         {fiche.nationalite}
                       </span>
                     </td>
-                    <td className="py-2 pr-3 tabular-nums">
+                    <td className="py-2 pe-3 tabular-nums">
                       {fiche.dateNaissance}
                       <br />
                       <span className="text-xs text-encre-faine">
                         {fiche.lieuNaissance}
                       </span>
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pe-3">
                       {fiche.telephone}
                       <br />
                       <span className="text-xs text-encre-faine">
                         {fiche.domicile}
                       </span>
                     </td>
-                    <td className="py-2 pr-3 tabular-nums text-xs">
+                    <td className="py-2 pe-3 tabular-nums text-xs">
                       {fiche.createdAt.toISOString().slice(0, 10)}
                     </td>
                     <td className="py-2 tabular-nums text-xs">

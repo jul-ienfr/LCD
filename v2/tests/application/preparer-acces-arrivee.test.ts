@@ -96,6 +96,20 @@ function creerRepoMemoire(options?: { echouer?: boolean }) {
       row.statut = "revoque";
       return row;
     },
+    etendreFenetre: async (tenantId, reservationId, valideA) => {
+      let etendus = 0;
+      for (const row of rows) {
+        if (
+          row.tenantId === tenantId &&
+          row.reservationId === reservationId &&
+          row.statut === "actif"
+        ) {
+          row.valideA = valideA;
+          etendus += 1;
+        }
+      }
+      return etendus;
+    },
   };
   return { repo, rows, appels };
 }

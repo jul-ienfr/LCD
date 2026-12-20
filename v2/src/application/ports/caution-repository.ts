@@ -1,4 +1,9 @@
-import type { Caution, ModeCaution, StatutCaution } from "@/domain/caution";
+import type {
+  Caution,
+  ModeAutorisationCaution,
+  ModeCaution,
+  StatutCaution,
+} from "@/domain/caution";
 
 export interface CreerCautionData {
   tenantId: string;
@@ -39,11 +44,22 @@ export interface CautionRepository {
   enregistrerEmpreinte(
     tenantId: string,
     id: string,
-    data: { empreinteId: string; empreinteStatut: string },
+    data: {
+      empreinteId: string;
+      empreinteStatut: string;
+      expireLe?: Date | null;
+      modeAutorisation?: ModeAutorisationCaution;
+      /** Renseigné quand l'empreinte remplace une autorisation expirée. */
+      renouveleeLe?: Date | null;
+    },
   ): Promise<Caution | null>;
   enregistrerCapture(
     tenantId: string,
     id: string,
-    data: { montantCaptureCentimes: number; empreinteStatut: string },
+    data: {
+      montantCaptureCentimes: number;
+      empreinteStatut: string;
+      captureLe?: Date | null;
+    },
   ): Promise<Caution | null>;
 }

@@ -1,14 +1,38 @@
 import { expect, test } from "@playwright/test";
+import postgres from "postgres";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@lcd.test";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe-2026!";
+const SUFFIX = Date.now();
+const CODE_LOGEMENT = `asst-e2e-${SUFFIX}`;
+const NOM_LOGEMENT = `Loft Assistant E2E ${SUFFIX}`;
+
+let sql: ReturnType<typeof postgres> | null = null;
+
+test.beforeAll(() => {
+  const url =
+    process.env.MIGRATION_DATABASE_URL ??
+    process.env.DATABASE_URL ??
+    "postgres://lcd:lcd@127.0.0.1:5432/lcd";
+  sql = postgres(url, { max: 1, prepare: false });
+});
+
+// Chaque brouillon enregistré consomme le quota mensuel du tenant de test
+// (100/mois) : sans purge, les runs e2e répétés finissent par bloquer
+// l'enregistrement. La cascade messages_voyageur → assistant_consommations
+// libère aussi le quota.
+test.afterAll(async () => {
+  if (!sql) return;
+  await sql`delete from logements where code = ${CODE_LOGEMENT}`;
+  await sql.end();
+  sql = null;
+});
 
 test("assistant : routage, brouillon et refus d’un code d’accès", async ({
   page,
 }) => {
-  const suffix = Date.now();
-  const code = `asst-e2e-${suffix}`;
-  const nomLogement = `Loft Assistant E2E ${suffix}`;
+  const code = CODE_LOGEMENT;
+  const nomLogement = NOM_LOGEMENT;
 
   await page.goto("/login");
   await page.fill('input[name="email"][autocomplete="username"]', ADMIN_EMAIL);
@@ -70,7 +94,9 @@ test("assistant : routage, brouillon et refus d’un code d’accès", async ({
     .filter({ hasText: "Bonjour Camille, votre séjour" });
   await expect(ligneMessage).toBeVisible();
   await ligneMessage
-    .getByRole("button", { name: "Envoyer par e-mail" })
+    // Avec un SMTP configuré, le bouton envoie ; sans SMTP (CI), le même
+    // formulaire marque le message envoyé — le libellé change, le geste non.
+    .getByRole("button", { name: /Envoyer par e-mail|Marquer envoyé/ })
     .click();
   await expect(page.getByText("Message envoyé.")).toBeVisible();
   await expect(ligneMessage.getByText("Envoyé", { exact: true })).toBeVisible();

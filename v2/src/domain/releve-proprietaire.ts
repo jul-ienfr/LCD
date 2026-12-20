@@ -8,8 +8,14 @@
  * les données financières par logement : CA, commission, charges, net.
  */
 
-import { montantCommission, netProprietaire } from "./commission";
-import { moisValide, joursDuMois, decalerMois } from "./calendrier";
+import { montantCommission } from "./commission";
+import {
+  ajouterJours,
+  decalerMois,
+  joursDuMois,
+  moisValide,
+} from "./calendrier";
+import { montantProratise, statutCompteDansStatistiques } from "./statistiques";
 import type { Centimes } from "./pricing";
 
 // --- Types ---
@@ -59,20 +65,7 @@ export interface ReleveProprietaire {
   genereAt: string;
 }
 
-// --- Agrégats KPI (T504) ---
-
-export interface AggregatsPeriode {
-  /** Nombre total de nuits disponibles (logements × jours) */
-  nuitsDisponibles: number;
-  /** Nombre de nuits réservées (non annulées) */
-  nuitsReservees: number;
-  /** Taux d'occupation (0-1) */
-  tauxOccupation: number;
-  /** ADR (Average Daily Rate) en centimes */
-  adrCentimes: Centimes;
-  /** RevPAR (Revenue Per Available Room) en centimes */
-  revparCentimes: Centimes;
-}
+// --- Mix canal ---
 
 export interface MixCanal {
   /** Code du canal */
@@ -81,6 +74,12 @@ export interface MixCanal {
   reservations: number;
   /** CA en centimes */
   caCentimes: Centimes;
+  /** Commission OTA connue sur ce canal. */
+  commissionCentimes: Centimes;
+  /** Frais de canal connus. */
+  fraisCentimes: Centimes;
+  /** CA net : CA − commission − frais. */
+  netCentimes: Centimes;
   /** Part du CA total (0-1) */
   partCa: number;
 }
@@ -119,7 +118,8 @@ export function periodeReleveValide(
  *
  * @param logementId - Identifiant du logement
  * @param logementNom - Nom affiché
- * @param reservations - Liste des réservations (montant, statut, nuits)
+ * @param reservations - Liste des réservations (montant, statut, nuits) ;
+ *   annulations et brouillons sont ignorés
  * @param commissionBp - Taux de commission en points de base
  * @param chargesMensuellesCentimes - Charges forfaitaires mensuelles
  * @param depensesCentimes - Dépenses imputées au bien ou à son propriétaire
@@ -142,27 +142,34 @@ export function calculerLigneReleve(input: {
   moisDebut: string;
   moisFin: string;
 }): LigneReleve {
-  // Filtrer les réservations non annulées qui chevauchent la période
-  const joursPeriode = new Set<string>();
-  let mois = input.moisDebut;
-  while (mois <= input.moisFin) {
-    for (const jour of joursDuMois(mois)) {
-      joursPeriode.add(jour);
-    }
-    mois = decalerMois(mois, 1);
-  }
+  // Filtrer les réservations non annulées qui chevauchent la période.
+  // Le CA est proratisé au nombre de nuits de la période : un séjour à cheval
+  // sur deux mois ne doit pas être facturé deux fois.
+  const joursDebut = joursDuMois(input.moisDebut);
+  const joursFin = joursDuMois(input.moisFin);
+  const premierJour = joursDebut[0]!;
+  const dernierJourExclu = ajouterJours(
+    joursFin[joursFin.length - 1]!,
+    1,
+  );
 
-  const resasValides = input.reservations.filter((r) => {
-    if (r.statut === "annulee") return false;
-    // Vérifier le chevauchement avec la période
-    // Une réservation [debut, fin) chevauche si debut < finPeriode et fin > debutPeriode
-    const premierJour = [...joursPeriode][0]!;
-    const dernierJour = [...joursPeriode].sort().pop()!;
-    return r.debut <= dernierJour && r.fin > premierJour;
-  });
+  const resasValides = input.reservations.filter(
+    (r) =>
+      statutCompteDansStatistiques(r.statut) &&
+      r.debut < dernierJourExclu &&
+      r.fin > premierJour,
+  );
 
   const caCentimes = resasValides.reduce(
-    (total, r) => total + Math.max(0, r.montantCentimes),
+    (total, r) =>
+      total +
+      montantProratise(
+        Math.max(0, r.montantCentimes),
+        r.debut,
+        r.fin,
+        premierJour,
+        dernierJourExclu,
+      ),
     0,
   );
   const commissionCentimes = montantCommission(caCentimes, input.commissionBp);
@@ -224,56 +231,6 @@ export function construireReleve(input: {
   };
 }
 
-// --- Agrégats KPI ---
-
-/**
- * Calcule les agrégats de performance pour une période.
- *
- * @param logements - Nombre de logements actifs
- * @param moisDebut - Premier mois
- * @param moisFin - Dernier mois
- * @param reservations - Réservations non annulées avec nuits et montant
- */
-export function calculerAggregats(input: {
-  logements: number;
-  moisDebut: string;
-  moisFin: string;
-  reservations: readonly {
-    nuits: number;
-    montantCentimes: number;
-  }[];
-}): AggregatsPeriode {
-  const nombreMois = nombreMoisEntre(input.moisDebut, input.moisFin);
-  const joursTotal = nombreMois * 30; // Approximation pour le calcul
-  // Calcul plus précis : somme des jours de chaque mois
-  let joursReels = 0;
-  let mois = input.moisDebut;
-  while (mois <= input.moisFin) {
-    joursReels += joursDuMois(mois).length;
-    mois = decalerMois(mois, 1);
-  }
-
-  const nuitsDisponibles = input.logements * joursReels;
-  const nuitsReservees = input.reservations.reduce((s, r) => s + r.nuits, 0);
-  const tauxOccupation =
-    nuitsDisponibles > 0 ? Math.min(1, nuitsReservees / nuitsDisponibles) : 0;
-  const caTotal = input.reservations.reduce(
-    (s, r) => s + r.montantCentimes,
-    0,
-  );
-  const adrCentimes = nuitsReservees > 0 ? Math.round(caTotal / nuitsReservees) : 0;
-  const revparCentimes =
-    nuitsDisponibles > 0 ? Math.round(caTotal / nuitsDisponibles) : 0;
-
-  return {
-    nuitsDisponibles,
-    nuitsReservees,
-    tauxOccupation,
-    adrCentimes,
-    revparCentimes,
-  };
-}
-
 /**
  * Calcule la répartition du CA par canal.
  */
@@ -281,17 +238,31 @@ export function calculerMixCanal(
   reservations: readonly {
     canal: string;
     montantCentimes: number;
+    commissionCentimes?: number;
+    fraisCentimes?: number;
   }[],
 ): MixCanal[] {
   const parCanal = new Map<
     string,
-    { reservations: number; caCentimes: number }
+    {
+      reservations: number;
+      caCentimes: number;
+      commissionCentimes: number;
+      fraisCentimes: number;
+    }
   >();
 
   for (const r of reservations) {
-    const existant = parCanal.get(r.canal) ?? { reservations: 0, caCentimes: 0 };
+    const existant = parCanal.get(r.canal) ?? {
+      reservations: 0,
+      caCentimes: 0,
+      commissionCentimes: 0,
+      fraisCentimes: 0,
+    };
     existant.reservations += 1;
     existant.caCentimes += Math.max(0, r.montantCentimes);
+    existant.commissionCentimes += Math.max(0, r.commissionCentimes ?? 0);
+    existant.fraisCentimes += Math.max(0, r.fraisCentimes ?? 0);
     parCanal.set(r.canal, existant);
   }
 
@@ -302,6 +273,12 @@ export function calculerMixCanal(
       canal,
       reservations: donnees.reservations,
       caCentimes: donnees.caCentimes,
+      commissionCentimes: donnees.commissionCentimes,
+      fraisCentimes: donnees.fraisCentimes,
+      netCentimes:
+        donnees.caCentimes -
+        donnees.commissionCentimes -
+        donnees.fraisCentimes,
       partCa: caTotal > 0 ? donnees.caCentimes / caTotal : 0,
     }))
     .sort((a, b) => b.caCentimes - a.caCentimes);

@@ -51,8 +51,12 @@ geste est l'annulation.
 **Corps**
 
 ```json
-{ "reservationId": "…uuid…", "nuitsSupplementaires": 2, "ref": "PROLONG-1712345678" }
+{ "reservationId": "…uuid…", "nouvelleFin": "AAAA-MM-JJ", "ref": "PROLONG-1712345678" }
 ```
+
+Le voyageur peut appeler la route avec son jeton (`?t=`) et n'a alors que
+`nouvelleFin` à fournir ; `reservationId` est porté par le jeton. Un membre du
+staff fournit les deux identifiants.
 
 **Propriété de la décision**
 
@@ -70,13 +74,16 @@ voyageur : c'est du temps déjà réservé à autre chose.
 3. les nuits ajoutées sont libres : anti-chevauchement séjours **et**
    **blocages**, même contrôle que `validerDeplacement` ;
 4. un blocage présent (`manuel` ou `import-ics`) → `409 blocage`, **aucune écriture** ;
-5. si un extra `depart-tardif` est déjà facturé, il est remplacé, jamais cumulé.
+5. un extra `depart-tardif` **non facturé** est refusé (la prolongation le
+   remplace) ; un extra **déjà facturé** est déduit du montant, jamais cumulé ;
+6. après `valideA`, refus `409 sejour_termine` : il faut une nouvelle
+   réservation.
 
-**Prérequis constaté** : aujourd'hui `blocages` n'est alimentée que par
-l'import ICS (`import-ics-repository.ts`), et l'UI (`planning/+page.svelte`)
-affiche les blocages en lecture seule sous « Indisponibilité OTA ». Un
-gestionnaire ne peut pas poser de blocage. Sans cette capacité, la règle
-« automatique sauf blocage » n'a pas de garde-fou actionnable (US6 bis).
+**Prérequis levé** : la pose et le retrait d'un blocage manuel sont livrés
+(`POST /api/blocages`, `DELETE /api/blocages/{id}`, écran de planning) ; un
+blocage `import-ics` reste retiré par son flux seulement. Sans cette capacité,
+la règle « automatique sauf blocage » n'aurait pas de garde-fou actionnable
+(US6 bis).
 
 **Prix — trois politiques, choisies par logement**
 
@@ -94,20 +101,27 @@ Une date sans prix `tarifs` → `400 prix_indisponible`. On ne reporte pas le
 prix d'une autre date : une prolongation en pleine saison ne se facture pas au
 prix d'une nuit creuse.
 
-**Effet** : `reservations.fin = fin + nuits` ; `reservations.montantCentimes +=
-montant_ajoute` ; **rien d'autre**. La fenêtre n'étant pas stockée, elle suit
-immédiatement.
+**Effet** : `reservations.fin = nouvelleFin` ; les codes de serrure encore
+actifs voient leur `valideA` étendu à la nouvelle fin (`accesEtendus`) ; la
+fenêtre n'étant pas stockée, elle suit immédiatement. Le montant de la
+prolongation est calculé, renvoyé et audité — sa **facturation** (encaissement)
+reste hors périmètre de la v2 et n'écrit pas `montantCentimes`.
 
 **Réponse de prévisualisation** (`POST /api/sejours/prolonger?apercu=1`)
 
 ```json
 {
+  "apercu": true,
   "politique": "grille_courante",
   "nuits": 2,
   "montantAjouteCentimes": 24000,
+  "creditDepartTardifCentimes": 0,
+  "extrasRemplaces": 0,
   "detail": [{ "date": "2026-12-06", "prixCentimes": 12000 }]
 }
 ```
+
+L'aperçu n'écrit **rien** : ni dates, ni codes, ni extras.
 
 **Réponse 200**
 
@@ -128,20 +142,21 @@ immédiatement.
 
 ## `POST /api/sejours/deplacer` — correctif du cas d'usage existant
 
-`deplacer-reservation` existe et écrit de nouvelles dates **sans recalculer la
-fenêtre**. Il n'y a rien à recalculer si la fenêtre est dérivée — mais il faut
-vérifier que rien d'autre ne dépend des anciennes dates :
+`deplacer-reservation` écrit de nouvelles dates. La fenêtre étant dérivée, il
+n'y a rien à recalculer côté voyageur — mais il faut vérifier que rien d'autre
+ne dépend des anciennes dates :
 
 | Dépendance aux dates | Effet attendu |
 |---|---|
-| Accès serrure | révoqué puis reposé sur les nouvelles dates, si le séjour n'est pas commencé |
+| Accès serrure | révoqué (il portait l'ancienne fenêtre), puis reposé à J-7 sur les nouvelles dates |
 | Extra `depart-tardif` facturé | signalé, à revalider |
-| Messages planifiés (J-7, J-1) | replanifiés |
+| Messages planifiés (J-7, J-1) | recalculés depuis les nouvelles dates (ils ne sont pas stockés) |
 | Jeton voyageur | **inchangé** |
 
-**C'est le point à corriger** : aujourd'hui `deplacer` ne touche ni aux accès ni
-aux messages. Le déplacement doit déclencher la même remise à jour qu'une
-prolongation.
+**État livré** : le déplacement révoque les accès actifs ; les messages datés
+suivent puisque leur date de déclenchement est recalculée depuis la réservation
+(`declenchementsDu`) ; le jeton ne bouge pas. Le test
+`tests/application/deplacer-reservation-messages.test.ts` le prouve.
 
 ---
 
@@ -164,10 +179,13 @@ Un blocage sans motif est accepté mais déconseillé : le voyageur verra
 
 | Événement | Fenêtre | Jeton | Accès serrure |
 |---|---|---|---|
-| Clôture | raccourcie à `fin_reelle` | inchangé | révoqués |
-| Prolongation | allongée | inchangé | recalculés si non commencé |
-| Déplacement | recalculée | inchangé | révoqués puis reposés si non commencé |
-| Annulation | supprimée | inchangé | révoqués |
+| Clôturer un séjour | raccourcie à `fin_reelle` | inchangé | révoqués |
+| Prolonger un séjour | allongée | inchangé | `valideA` étendu |
+| Déplacer un séjour | recalculée | inchangé | révoqués à la main, reposés à J-7 |
+| Annuler un séjour | supprimée | inchangé | révoqués |
+
+Routes : `POST /api/sejours/cloturer` pour clôturer, `POST
+/api/sejours/prolonger` pour prolonger, et l'action de planning pour déplacer.
 
 **Le jeton ne change jamais. La fenêtre change toujours.** C'est ce qui rend les
 quatre cas tenables avec un seul mécanisme.

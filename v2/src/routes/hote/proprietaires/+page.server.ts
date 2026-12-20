@@ -18,6 +18,16 @@ import { withTenant } from "@/infrastructure/db/client";
 import { DrizzleLogementProprietaireRepository } from "@/infrastructure/db/repositories/logement-proprietaire-repository";
 import { DrizzleLogementRepository } from "@/infrastructure/db/repositories/logement-repository";
 import { DrizzleUserRepository } from "@/infrastructure/db/repositories/user-repository";
+import { DrizzleRelevesProprietairesRepository } from "@/infrastructure/db/repositories/releves-repository";
+import { DrizzleLitigesRelevesRepository } from "@/infrastructure/db/repositories/litiges-releves-repository";
+import {
+  LIBELLES_MOTIF_LITIGE,
+  LIBELLES_STATUT_LITIGE,
+  resumerLitiges,
+  validerResolution,
+} from "@/domain/litige-releve";
+import { ErreurMetier } from "@/domain/erreurs";
+import { libellePeriodeReleve } from "@/infrastructure/adapters/pdf-releve-mapping";
 import { auditLogs } from "@/infrastructure/db/schema";
 import { centimesDepuisSaisie, formaterEuros } from "@/lib/format";
 import { filtrerParPerimetre } from "@/domain/perimetre";
@@ -28,29 +38,71 @@ import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import { echecSaisie } from "@/lib/server/saisie";
 import type { Actions, PageServerLoad } from "./$types";
 import { langueRequete } from "@/lib/server/langue";
+import { traductionsProprietaires } from "@/lib/i18n-proprietaires";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
 }
 
 export const load: PageServerLoad = async (event) => {
+  const langue = langueRequete(event);
+
+  const t = traductionsProprietaires(langue);
   const session = requireRole(event, ["admin", "hote"]);
   const tenantId = tenantIdDeSession(session);
 
-  const [proprietaires, logements, assignations] = await Promise.all([
-    new DrizzleUserRepository().listerParRole(tenantId, "proprietaire"),
-    filtrerParPerimetre(
-      await perimetreDeSession(session, tenantId),
-      await new DrizzleLogementRepository().listerParTenant(tenantId),
-    ),
-    new DrizzleLogementProprietaireRepository().listerAssignations(tenantId),
-  ]);
+  const [proprietaires, logements, assignations, releves, litiges] =
+    await Promise.all([
+      new DrizzleUserRepository().listerParRole(tenantId, "proprietaire"),
+      filtrerParPerimetre(
+        await perimetreDeSession(session, tenantId),
+        await new DrizzleLogementRepository().listerParTenant(tenantId),
+      ),
+      new DrizzleLogementProprietaireRepository().listerAssignations(tenantId),
+      new DrizzleRelevesProprietairesRepository().listerParTenant(tenantId),
+      new DrizzleLitigesRelevesRepository().listerParTenant(tenantId),
+    ]);
 
   const parUser = new Map(proprietaires.map((utilisateur) => [utilisateur.id, utilisateur]));
   const parLogement = new Map(logements.map((logement) => [logement.id, logement]));
-  const langue = langueRequete(event);
+  const releveParId = new Map(releves.map((releve) => [releve.id, releve]));
+  const resumeLitiges = resumerLitiges(litiges, releves.length);
 
-  return {
+  return { t,
+    resumeLitiges: {
+      total: resumeLitiges.total,
+      ouverts: resumeLitiges.ouverts,
+      acceptes: resumeLitiges.acceptes,
+      refuses: resumeLitiges.refuses,
+      taux:
+        resumeLitiges.tauxLitige === null
+          ? "—"
+          : new Intl.NumberFormat(langue, {
+              style: "percent",
+              maximumFractionDigits: 1,
+            }).format(resumeLitiges.tauxLitige),
+      delai:
+        resumeLitiges.delaiMoyenJours === null
+          ? "—"
+          : `${resumeLitiges.delaiMoyenJours} j`,
+    },
+    litiges: litiges.map((litige) => {
+      const releve = releveParId.get(litige.releveId);
+      return {
+        id: litige.id,
+        releveId: litige.releveId,
+        periode: releve
+          ? libellePeriodeReleve(releve.moisDebut, releve.moisFin)
+          : litige.releveId,
+        proprietaire: releve?.proprietaireNom ?? litige.proprietaireId,
+        motif: LIBELLES_MOTIF_LITIGE[litige.motif],
+        description: litige.description,
+        statut: litige.statut,
+        statutLabel: LIBELLES_STATUT_LITIGE[litige.statut],
+        resolution: litige.resolution,
+        creeLe: litige.createdAt.toISOString().slice(0, 10),
+      };
+    }),
     langue,
     proprietaires: proprietaires.map((utilisateur) => ({
       id: utilisateur.id,
@@ -219,5 +271,48 @@ export const actions = {
     }
 
     redirect(303, "/hote/proprietaires?ok=retire");
+  },
+
+  resoudreLitige: async (event) => {
+    const session = requireRole(event, ["admin", "hote"]);
+    const tenantId = tenantIdDeSession(session);
+    const donnees = await event.request.formData();
+    const litigeId = texte(donnees, "litigeId");
+
+    try {
+      const resolution = validerResolution({
+        statut: texte(donnees, "statut"),
+        resolution: texte(donnees, "resolution"),
+      });
+      const litige = await new DrizzleLitigesRelevesRepository().resoudre(
+        tenantId,
+        litigeId,
+        {
+          ...resolution,
+          resoluPar: session.user.id,
+        },
+      );
+      if (!litige) return echecSaisie(donnees, "litige", { statut: 404 });
+
+      await withTenant(tenantId, (tx) =>
+        tx.insert(auditLogs).values({
+          tenantId,
+          qui: session.user.email,
+          action: "releve.litige.resoudre",
+          cible: litige.releveId,
+          ref: litige.id,
+          payload: { statut: resolution.statut },
+        }),
+      );
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (error instanceof ErreurMetier) {
+        return echecSaisie(donnees, error.message);
+      }
+      logErreur("proprietaires.resoudreLitige", error, { tenantId, litigeId });
+      return echecSaisie(donnees, "inattendu", { statut: 500 });
+    }
+
+    redirect(303, "/hote/proprietaires?ok=litige");
   },
 } satisfies Actions;

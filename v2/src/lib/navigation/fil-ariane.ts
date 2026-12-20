@@ -11,8 +11,8 @@ export interface ElementFilAriane {
   href?: string;
 }
 
-const humaniser = (segment: string): string => {
-  if (/^[0-9a-f-]{8,}$/i.test(segment)) return "Détail";
+const humaniser = (segment: string, libelleDetail?: string): string => {
+  if (/^[0-9a-f-]{8,}$/i.test(segment)) return libelleDetail ?? "…";
   const mots = segment.replace(/[-_]+/g, " ").trim();
   return mots.charAt(0).toUpperCase() + mots.slice(1);
 };
@@ -26,6 +26,7 @@ export const filArianeStaff = (
   chemin: string,
   traductions: TraductionsNavigation,
   accueilHref = "/hote",
+  libelleDetail?: string,
 ): ElementFilAriane[] => {
   const courant = normaliserChemin(chemin);
   const racine: ElementFilAriane = {
@@ -59,7 +60,7 @@ export const filArianeStaff = (
     const segments = courant.split("/").filter(Boolean);
     const dernier = segments.at(-1);
     if (dernier && dernier !== "hote") {
-      return [racine, { libelle: humaniser(dernier) }];
+      return [racine, { libelle: humaniser(dernier, libelleDetail) }];
     }
     return [racine];
   }

@@ -25,8 +25,18 @@ test("préférences séjour : formulaire no-JS, enregistrement et relecture", as
   await expect(page.getByText(`Logement « ${code} » créé.`)).toBeVisible();
 
   await page.goto("/hote/planning?mois=2026-12");
-  await page.selectOption('select[name="logement"]', { label: nom });
-  await page.getByRole("button", { name: "Afficher" }).click();
+  // Navigation client SvelteKit : sans attendre l'URL, Playwright remplit le
+  // formulaire de l'ancien logement (déjà réservé sur ces dates).
+  const filtre = page.locator('select[name="logement"]');
+  await filtre.selectOption({ label: nom });
+  const logementId = await filtre.inputValue();
+  await Promise.all([
+    page.waitForURL((url) => url.searchParams.get("logement") === logementId),
+    page.getByRole("button", { name: "Afficher" }).click(),
+  ]);
+  await expect(
+    page.locator('form[action^="?/creer"] select[name="logementId"]'),
+  ).toHaveValue(logementId);
   await page.fill('input[name="ref"]', refResa);
   await page.fill('input[name="clientNom"]', "Voyageur Préférences");
   await page.fill('input[name="debut"]', "2026-12-10");

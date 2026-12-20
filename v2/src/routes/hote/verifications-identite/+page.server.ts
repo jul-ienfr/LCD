@@ -22,6 +22,7 @@ import { logAudit } from "@/lib/server/audit";
 import { langueRequete } from "@/lib/server/langue";
 import { requireRole, tenantIdDeSession } from "@/lib/server/session";
 import type { Actions, PageServerLoad } from "./$types";
+import { formaterAvecOptions, formaterDateHeure } from "@/lib/i18n/formater";
 
 function texte(donnees: FormData, nom: string): string {
   return String(donnees.get(nom) ?? "").trim();
@@ -73,10 +74,10 @@ export const load: PageServerLoad = async (event) => {
     : toutes;
 
   const formatDate = (date: string) =>
-    new Intl.DateTimeFormat(langue === "fr" ? "fr-FR" : langue, {
+    formaterAvecOptions(new Date(`${date}T12:00:00Z`), langue, {
       day: "2-digit",
       month: "short",
-    }).format(new Date(`${date}T12:00:00Z`));
+    });
 
   const lienFiltre = (valeur: StatutVerificationIdentite | null) => {
     const params = new URLSearchParams({ du, au });
@@ -113,10 +114,7 @@ export const load: PageServerLoad = async (event) => {
             : t.nonVerifiee,
       motifRefus: fiche.motifRefus,
       verifieLe: fiche.verifieLe
-        ? new Intl.DateTimeFormat(langue === "fr" ? "fr-FR" : langue, {
-            dateStyle: "short",
-            timeStyle: "short",
-          }).format(fiche.verifieLe)
+        ? formaterDateHeure(fiche.verifieLe, langue, "short")
         : null,
     })),
     statutsDisponibles: STATUTS_VERIFICATION_IDENTITE,

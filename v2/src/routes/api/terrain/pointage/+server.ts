@@ -5,8 +5,11 @@ import { DrizzleMissionRepository } from "@/infrastructure/db/repositories/missi
 import { auditLogs } from "@/infrastructure/db/schema";
 import { emettreEvenement } from "@/lib/evenements";
 import { logErreur } from "@/lib/logger";
+import { langueRequete } from "@/lib/server/langue";
+import { traductionsSupport } from "@/lib/i18n-support";
 import { tenantIdDeSession, verifierAccesApi } from "@/lib/server/session";
 import type { RequestHandler } from "./$types";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 
 /**
  * Rejeu d'un pointage mis en file hors ligne (spec 006, FR-045).
@@ -29,7 +32,11 @@ const json = (corps: unknown, status: number) =>
     },
   });
 
-export const POST: RequestHandler = async ({ request, locals }) => {
+export const POST: RequestHandler = async (event) => {
+  const langue = langueRequete(event);
+  const tApi = traductionsApiInterne(langue);
+  const { request, locals } = event;
+  const t = traductionsSupport(langueRequete(event));
   const refus = verifierAccesApi(locals.session, ["presta", "admin", "hote"]);
   if (refus) return refus;
 
@@ -38,17 +45,17 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   const longueur = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(longueur) && longueur > TAILLE_MAX) {
-    return json({ ok: false, erreur: "Payload trop volumineux." }, 413);
+    return json({ ok: false, erreur: tApi.payloadTropVolumineux }, 413);
   }
 
   let charge: unknown;
   try {
     charge = await request.json();
   } catch {
-    return json({ ok: false, erreur: "JSON invalide." }, 400);
+    return json({ ok: false, erreur: tApi.jsonInvalide }, 400);
   }
   if (typeof charge !== "object" || charge === null) {
-    return json({ ok: false, erreur: "Corps invalide." }, 400);
+    return json({ ok: false, erreur: tApi.corpsInvalide }, 400);
   }
 
   const { missionId, sens, horodatageLocal } = charge as {
@@ -57,20 +64,20 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     horodatageLocal?: unknown;
   };
   if (typeof missionId !== "string" || !missionId) {
-    return json({ ok: false, erreur: "Mission manquante." }, 422);
+    return json({ ok: false, erreur: tApi.missionManquante }, 422);
   }
   if (sens !== "debut" && sens !== "fin") {
-    return json({ ok: false, erreur: "Sens de pointage inconnu." }, 422);
+    return json({ ok: false, erreur: tApi.sensPointageInconnu }, 422);
   }
 
   try {
     const repo = new DrizzleMissionRepository();
     const mission = await repo.trouverParId(tenantId, missionId);
     if (!mission) {
-      return json({ ok: false, erreur: "Mission introuvable." }, 404);
+      return json({ ok: false, erreur: tApi.missionIntrouvable }, 404);
     }
     if (session.user.role === "presta" && mission.assignedUserId !== session.user.id) {
-      return json({ ok: false, erreur: "Mission non attribuée." }, 403);
+      return json({ ok: false, erreur: tApi.missionNonAttribuee }, 403);
     }
 
     const resultat = await new PointerMission(repo).executer({
@@ -129,6 +136,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       return json({ ok: false, erreur: error.message }, 422);
     }
     logErreur("api.terrain.pointage", error, { tenantId, missionId });
-    return json({ ok: false, erreur: "Erreur inattendue." }, 500);
+    return json({ ok: false, erreur: t.erreurInattendueCourt }, 500);
   }
 };

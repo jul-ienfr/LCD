@@ -1,18 +1,20 @@
-<script lang="ts">
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import PageEntete from "@/lib/components/ui/page-entete.svelte";
-  import { traductionsCompta } from "@/lib/i18n-compta";
+  
   import type { ActionData, PageData } from "./$types";
-  import { traductionsNavigation } from "@/lib/i18n-nav";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
+  
+  
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const erreur = $derived(
     (form as { erreur?: string } | null)?.erreur ?? data.erreur,
   );
 
-  const t = $derived(traductionsCompta(data.langue));
-  const tNav = $derived(traductionsNavigation(data.langue));
-  const statuts = $derived(traductionsStatuts(data.langue));
+  const t = $derived(data.t);
+  const tNav = $derived(data.tNav);
+  const statuts = $derived(data.statuts);
 </script>
 
 <svelte:head>
@@ -48,7 +50,7 @@
     <section class="ui-carte space-y-4">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 class="text-lg font-semibold">{t.importRef(data.selectionne.ref)}</h2>
+          <h2 class="text-lg font-semibold">{tf(t.importRef, { ref: data.selectionne.ref }, data.langue)}</h2>
           <p class="text-sm text-encre-douce">
             {data.selectionne.nomFichier} · {data.selectionne.periodeDebut} → {data.selectionne.periodeFin}
             · {data.selectionne.createdAt.toISOString().slice(0, 10)}
@@ -71,8 +73,8 @@
 
       {#if data.selectionne.alerte}
         <p role="status" class="ui-alerte ui-alerte--alerte">
-          {data.selectionne.ecartAlerte ? t.ecartAlerte(data.selectionne.ecart) : ""}
-          {data.anciennes > 0 ? t.orphelines(data.anciennes) : ""}
+          {data.selectionne.ecartAlerte ? tf(t.ecartAlerte, { ecart: data.selectionne.ecart }, data.langue) : ""}
+          {data.anciennes > 0 ? tf(t.orphelines, { n: data.anciennes }, data.langue) : ""}
           {t.verifier}
         </p>
       {/if}
@@ -84,7 +86,7 @@
             <tr>
               <th>{t.rappColDate}</th>
               <th>{t.rappColLibelle}</th>
-              <th class="text-right">{t.rappColMontant}</th>
+              <th class="text-end">{t.rappColMontant}</th>
               <th>{t.rappColStatut}</th>
             </tr>
           </thead>
@@ -93,7 +95,7 @@
               <tr>
                 <td class="tabular-nums">{ligne.date}</td>
                 <td>{ligne.libelle}</td>
-                <td class="text-right tabular-nums {ligne.negatif ? 'text-encre-douce' : ''}">{ligne.montant}</td>
+                <td class="text-end tabular-nums {ligne.negatif ? 'text-encre-douce' : ''}">{ligne.montant}</td>
                 <td>{statuts[ligne.statut] ?? ligne.statut}</td>
               </tr>
             {/each}
@@ -103,7 +105,7 @@
 
       {#if data.nonRapproches.length > 0}
         <div>
-          <h3 class="font-semibold">{t.nonRetrouves(data.nonRapproches.length)}</h3>
+          <h3 class="font-semibold">{tf(t.nonRetrouves, { n: data.nonRapproches.length }, data.langue)}</h3>
           <ul class="mt-2 space-y-1 text-sm" role="list">
             {#each data.nonRapproches as paiement (paiement.id)}
               <li>{paiement.date} · {paiement.montant} · {paiement.mode}{paiement.reference ? ` · ${paiement.reference}` : ""}</li>
@@ -125,7 +127,7 @@
         {#each data.recents as entree (entree.id)}
           <li>
             <a class="ui-lien-action" href={`/hote/compta/rapprochement?import=${entree.id}`}>{entree.ref}</a>
-            · {entree.fichier} · {t.ecartOrphelines(entree.ecart, entree.orphelines)}
+            · {entree.fichier} · {tf(t.ecartOrphelines, { ecart: entree.ecart, n: entree.orphelines }, data.langue)}
           </li>
         {/each}
       </ul>

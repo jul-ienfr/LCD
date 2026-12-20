@@ -1,12 +1,12 @@
-<script lang="ts">
-  import { traductionsPrevisions } from "@/lib/i18n-previsions";
-  import { traductionsZones } from "@/lib/i18n-zones";
-  import Kpi from "@/lib/components/ui/kpi.svelte";
+
+  <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
+      import Kpi from "@/lib/components/ui/kpi.svelte";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
-  const t = $derived(traductionsPrevisions(data.langue));
-  const tz = $derived(traductionsZones(data.langue));
+  const t = $derived(data.t);
+  const tz = $derived(data.tz);
 </script>
 
 <svelte:head>
@@ -18,7 +18,7 @@
     <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
       {t.titrePage}
     </p>
-    <h1 class="text-3xl font-semibold tracking-tight">{t.titre(data.moisLibelle)}</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{tf(t.titre, { mois: data.moisLibelle }, data.langue)}</h1>
     <p class="text-encre-douce">{t.description}</p>
     <a class="ui-lien-action inline-flex min-h-11 items-center text-sm" href={data.retour}>
       ← {t.retour}
@@ -78,28 +78,28 @@
         <thead>
           <tr>
             <th>{t.colMois}</th>
-            <th class="text-right">{t.colDispo}</th>
-            <th class="text-right">{t.colReservees}</th>
-            <th class="text-right">{t.colRestantes}</th>
-            <th class="text-right">{t.colOccupation}</th>
-            <th class="text-right">{t.colCa}</th>
-            <th class="text-right">{t.colUpsells}</th>
-            <th class="text-right">{t.colTotal}</th>
-            <th class="text-right">{t.colPotentiel}</th>
+            <th class="text-end">{t.colDispo}</th>
+            <th class="text-end">{t.colReservees}</th>
+            <th class="text-end">{t.colRestantes}</th>
+            <th class="text-end">{t.colOccupation}</th>
+            <th class="text-end">{t.colCa}</th>
+            <th class="text-end">{t.colUpsells}</th>
+            <th class="text-end">{t.colTotal}</th>
+            <th class="text-end">{t.colPotentiel}</th>
           </tr>
         </thead>
         <tbody>
           {#each data.lignes as ligne (ligne.mois)}
             <tr>
               <td>{ligne.libelle}</td>
-              <td class="text-right">{ligne.nuitsDisponibles}</td>
-              <td class="text-right">{ligne.nuitsReservees}</td>
-              <td class="text-right">{ligne.nuitsRestantes}</td>
-              <td class="text-right">{ligne.occupation}</td>
-              <td class="text-right">{ligne.caReserve}</td>
-              <td class="text-right">{ligne.caUpsells}</td>
-              <td class="text-right font-medium">{ligne.caTotal}</td>
-              <td class="text-right text-encre-douce">{ligne.caPotentiel}</td>
+              <td class="text-end">{ligne.nuitsDisponibles}</td>
+              <td class="text-end">{ligne.nuitsReservees}</td>
+              <td class="text-end">{ligne.nuitsRestantes}</td>
+              <td class="text-end">{ligne.occupation}</td>
+              <td class="text-end">{ligne.caReserve}</td>
+              <td class="text-end">{ligne.caUpsells}</td>
+              <td class="text-end font-medium">{ligne.caTotal}</td>
+              <td class="text-end text-encre-douce">{ligne.caPotentiel}</td>
             </tr>
           {/each}
         </tbody>
@@ -133,7 +133,7 @@
 
   <section class="ui-carte space-y-2">
     <h2 class="text-lg font-semibold">{t.hypothesesTitre}</h2>
-    <ul class="list-disc space-y-1 pl-5 text-sm text-encre-douce">
+    <ul class="list-disc space-y-1 ps-5 text-sm text-encre-douce">
       {#each data.hypotheses as hypothese (hypothese)}
         <li>{hypothese}</li>
       {/each}

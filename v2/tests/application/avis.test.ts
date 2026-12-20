@@ -4,6 +4,7 @@ import type {
   CreerAvisData,
 } from "@/application/ports/avis-repository";
 import { DeposerAvis } from "@/application/use-cases/avis";
+import { ImporterAvis } from "@/application/use-cases/importer-avis";
 import type { Avis, StatutAvis } from "@/domain/avis";
 import { ErreurMetier } from "@/domain/erreurs";
 import { ReservationRepositoryMemoire } from "../helpers/reservation-repository-memoire";
@@ -17,11 +18,16 @@ class AvisRepositoryMemoire implements AvisRepository {
       id: crypto.randomUUID(),
       tenantId: data.tenantId,
       logementId: data.logementId,
-      reservationId: data.reservationId,
+      reservationId: data.reservationId ?? null,
       ref: data.ref,
       nom: data.nom,
       note: data.note,
       commentaire: data.commentaire,
+      source: data.source ?? "direct",
+      externalId: data.externalId ?? null,
+      dateExterne: data.dateExterne ?? null,
+      reponse: null,
+      repondLe: null,
       statut: "publie",
       createdAt: maintenant,
       updatedAt: maintenant,
@@ -39,6 +45,34 @@ class AvisRepositoryMemoire implements AvisRepository {
         (a) => a.tenantId === tenantId && a.reservationId === reservationId,
       ) ?? null
     );
+  }
+
+  async trouverParExterne(
+    tenantId: string,
+    source: string,
+    externalId: string,
+  ): Promise<Avis | null> {
+    return (
+      this.items.find(
+        (a) =>
+          a.tenantId === tenantId &&
+          a.source === source &&
+          a.externalId === externalId,
+      ) ?? null
+    );
+  }
+
+  async repondre(
+    tenantId: string,
+    id: string,
+    reponse: string,
+  ): Promise<Avis | null> {
+    const avis = this.items.find((a) => a.tenantId === tenantId && a.id === id);
+    if (!avis) return null;
+    avis.reponse = reponse;
+    avis.repondLe = new Date();
+    avis.updatedAt = new Date();
+    return avis;
   }
 
   async listerParTenant(tenantId: string): Promise<Avis[]> {
@@ -197,5 +231,92 @@ describe("cas d'usage avis", () => {
     expect(await repo.listerPubliesParLogement("t1", "log1")).toHaveLength(0);
     expect(await repo.listerParTenant("t1")).toHaveLength(2);
     expect(await repo.changerStatut("t2", premier.id, "publie")).toBeNull();
+  });
+});
+
+describe("ImporterAvis", () => {
+  it("importe un avis externe et le déduplique", async () => {
+    const repo = new AvisRepositoryMemoire();
+    const importer = new ImporterAvis(repo);
+    const input = {
+      tenantId: "t1",
+      logementId: "log1",
+      source: "airbnb",
+      externalId: "rev-123",
+      nom: "Alice",
+      note: 5,
+      commentaire: "Super séjour",
+      dateExterne: "2026-11-10",
+    };
+    const premier = await importer.executer(input);
+    expect(premier.dejaImporte).toBe(false);
+    expect(premier.avis.source).toBe("airbnb");
+    expect(premier.avis.reservationId).toBeNull();
+
+    const second = await importer.executer(input);
+    expect(second.dejaImporte).toBe(true);
+    expect(second.avis.id).toBe(premier.avis.id);
+    expect(repo.items).toHaveLength(1);
+  });
+
+  it("refuse une source directe et une date invalide", async () => {
+    const importer = new ImporterAvis(new AvisRepositoryMemoire());
+    await expect(
+      importer.executer({
+        tenantId: "t1",
+        logementId: "log1",
+        source: "direct",
+        externalId: "rev-1",
+        nom: "Alice",
+        note: 5,
+      }),
+    ).rejects.toBeInstanceOf(ErreurMetier);
+    await expect(
+      importer.executer({
+        tenantId: "t1",
+        logementId: "log1",
+        source: "booking",
+        externalId: "rev-2",
+        nom: "Alice",
+        note: 5,
+        dateExterne: "2026-13-01",
+      }),
+    ).rejects.toBeInstanceOf(ErreurMetier);
+  });
+
+  it("refuse un identifiant externe hors bornes et une date mal formée", async () => {
+    const importer = new ImporterAvis(new AvisRepositoryMemoire());
+    const base = {
+      tenantId: "t1",
+      logementId: "log1",
+      source: "booking" as const,
+      nom: "Alice",
+      note: 5,
+    };
+    await expect(
+      importer.executer({ ...base, externalId: "x" }),
+    ).rejects.toMatchObject({ code: "AVIS_INVALIDE" });
+    await expect(
+      importer.executer({
+        ...base,
+        externalId: "rev-3",
+        dateExterne: "10/11/2026",
+      }),
+    ).rejects.toMatchObject({ code: "AVIS_INVALIDE" });
+  });
+});
+
+describe("ImporterAvis — date absente", () => {
+  it("importe sans date externe", async () => {
+    const importer = new ImporterAvis(new AvisRepositoryMemoire());
+    const resultat = await importer.executer({
+      tenantId: "t1",
+      logementId: "log1",
+      source: "booking",
+      externalId: "rev-sans-date",
+      nom: "Alice",
+      note: 4,
+    });
+    expect(resultat.avis.dateExterne).toBeNull();
   });
 });

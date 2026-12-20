@@ -81,6 +81,18 @@ function niveauEffectif(definition: DefinitionCapacite): "lecture" | "action" {
 }
 
 /**
+ * Profil effectif pour la table de droits (spec 008, T012).
+ *
+ * L'administrateur n'a pas de ligne à lui : son périmètre est le tenant
+ * entier, décidé par la route. Il hérite de la matrice du gestionnaire, sans
+ * qu'aucun droit ne soit écrit en base. Centraliser cette règle évite que la
+ * route et le dépôt répondent deux choses différentes.
+ */
+export function profilEffectif(profil: ProfilHa): ProfilHa {
+  return profil === "admin" ? "gestionnaire" : profil;
+}
+
+/**
  * Droits par DÉFAUT pour un logement (spec 008, FR-012).
  *
  * Sans cette table, `droits_ha` reste vide et **toute commande est refusée** :

@@ -9,6 +9,7 @@ import {
 import { acquerirVerrouSysteme } from "@/infrastructure/db/verrou-systeme";
 import { jourParis } from "@/lib/date-paris";
 import { env } from "@/lib/env";
+import { traductionsApiInterne } from "@/lib/i18n-api-interne";
 import { logErreur, logInfo } from "@/lib/logger";
 
 export interface DetailReconciliationFournisseur {
@@ -145,7 +146,7 @@ export async function executerReconciliationFournisseurs(
           ...base,
           statut: "erreur",
           message:
-            erreur instanceof Error ? erreur.message : "Erreur inconnue.",
+            erreur instanceof Error ? erreur.message : traductionsApiInterne("fr").erreurInconnue,
           manquantes: 0,
           orphelines: 0,
           dates: 0,

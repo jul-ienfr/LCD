@@ -89,4 +89,26 @@ describe("CreerCanal — validations complémentaires", () => {
       }),
     ).rejects.toMatchObject({ code: "CANAL_INVALIDE" });
   });
+
+  it("refuse un prix de canal hors bornes", async () => {
+    const cas = new CreerCanal(new CanalRepositoryMemoire());
+    await expect(
+      cas.executer({
+        ...base,
+        code: "generique",
+        libelle: "Portail local",
+        prixMode: "regle",
+        prixValeur: 50_001,
+      }),
+    ).rejects.toMatchObject({ code: "CANAL_INVALIDE" });
+    await expect(
+      cas.executer({
+        ...base,
+        code: "generique",
+        libelle: "Portail local",
+        prixMode: "fixe",
+        prixValeur: 0,
+      }),
+    ).rejects.toMatchObject({ code: "CANAL_INVALIDE" });
+  });
 });

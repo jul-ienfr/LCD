@@ -1,49 +1,48 @@
 <script lang="ts">
+  import { formaterMessage as tf } from "@/lib/i18n/message";
   import type { ActionData, PageData } from "./$types";
   import ConfirmationAction from "@/lib/components/ui/confirmation-action.svelte";
-  import { traductionsStatuts } from "@/lib/i18n-statuts";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
-  const statuts = $derived(traductionsStatuts(data.langue));
+  const t = $derived(data.t);
+  const statuts = $derived(data.statuts);
 
   const erreur = $derived((form as { erreur?: string } | null)?.erreur ?? data.erreur);
 
-  const messagesErreur: Record<string, string> = {
-    logement: "Choisissez un logement actif.",
-    dates: "La date de fin doit être postérieure au début.",
-    chevauchement: "Ces dates chevauchent une réservation existante.",
-    inattendu: "Création impossible pour le moment.",
-  };
+  const messagesErreur = $derived<Record<string, string>>({
+    logement: t.erreurs.logement,
+    dates: t.erreurs.dates,
+    chevauchement: t.erreurs.chevauchement,
+    inattendu: t.erreurs.inattendu,
+  });
 </script>
 
 <svelte:head>
-  <title>Réservation test — LCD</title>
+  <title>{t.titrePage}</title>
 </svelte:head>
 
 <main id="contenu" class="mx-auto max-w-3xl space-y-8 px-6 py-12">
   <header class="space-y-2">
     <p class="text-sm font-medium uppercase tracking-widest text-encre-faine">
-      Espace hôte · Mise en route
+      {t.surtitre}
     </p>
-    <h1 class="text-3xl font-semibold tracking-tight">Réservation test</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{t.titre}</h1>
     <p class="text-encre-douce">
-      Créez un séjour fictif pour vérifier le guide voyageur, les messages et
-      le planning de bout en bout. Il est identifié <code>TEST-…</code> et
-      n'entre pas dans votre chiffre d'affaires.
+      {t.description}
     </p>
     <p class="text-sm">
-      <a class="inline-flex min-h-11 items-center underline" href="/hote/onboarding">← Mise en route</a>
+      <a class="inline-flex min-h-11 items-center underline" href="/hote/onboarding">{t.retour}</a>
     </p>
   </header>
 
   {#if data.cree}
     <p role="status" class="ui-alerte ui-alerte--ok">
-      Réservation test {data.cree} créée. Ouvrez son guide ci-dessous.
+      {tf(t.okCree, { ref: data.cree }, data.langue)}
     </p>
   {/if}
   {#if data.annulee}
-    <p role="status" class="ui-alerte ui-alerte--ok">Réservation test annulée.</p>
+    <p role="status" class="ui-alerte ui-alerte--ok">{t.okAnnulee}</p>
   {/if}
   {#if erreur}
     <p class="ui-alerte ui-alerte--danger" role="alert">
@@ -52,15 +51,15 @@
   {/if}
 
   <section class="ui-carte space-y-4">
-    <h2 class="text-lg font-semibold">1. Choisir le séjour</h2>
+    <h2 class="text-lg font-semibold">{t.etape1}</h2>
     {#if data.logements.length === 0}
       <p class="text-sm text-encre-douce">
-        Aucun logement actif. Créez et publiez un logement d'abord.
+        {t.aucunLogement}
       </p>
     {:else}
       <form class="space-y-4" method="POST" action="?/creer">
         <label class="block space-y-2">
-          <span class="ui-label">Logement</span>
+          <span class="ui-label">{t.logement}</span>
           <select class="ui-champ" name="logementId" required>
             {#each data.logements as logement (logement.id)}
               <option value={logement.id}>{logement.nom}</option>
@@ -69,30 +68,29 @@
         </label>
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="space-y-2">
-            <span class="ui-label">Arrivée</span>
+            <span class="ui-label">{t.arrivee}</span>
             <input class="ui-champ" name="debut" required type="date" value={data.demain} />
           </label>
           <label class="space-y-2">
-            <span class="ui-label">Départ</span>
+            <span class="ui-label">{t.depart}</span>
             <input class="ui-champ" name="fin" required type="date" value={data.surlendemain} />
           </label>
         </div>
         <button class="ui-bouton ui-bouton--primaire" type="submit">
-          Créer la réservation test
+          {t.creer}
         </button>
       </form>
     {/if}
   </section>
 
   <section class="space-y-3">
-    <h2 class="text-lg font-semibold">2. Vérifier le parcours</h2>
+    <h2 class="text-lg font-semibold">{t.etape2}</h2>
     <p class="text-sm text-encre-douce">
-      Ouvrez le guide signé : il doit afficher le logement, le code d'accès
-      éventuel et permettre de déposer une demande.
+      {t.verifierAide}
     </p>
     {#if data.tests.length === 0}
       <p class="rounded-2xl border border-dashed border-bordure p-6 text-encre-douce">
-        Aucune réservation test pour le moment.
+        {t.aucunTest}
       </p>
     {:else}
       <ul class="divide-y divide-bordure rounded-2xl border border-bordure bg-surface">
@@ -110,15 +108,15 @@
               <div class="flex flex-wrap gap-2">
                 {#if test.lienGuide}
                   <a class="ui-bouton ui-bouton--secondaire ui-bouton--petit" href={test.lienGuide}>
-                    Ouvrir le guide
+                    {t.ouvrirGuide}
                   </a>
                 {/if}
                 {#if test.statut !== "annulee"}
                   <ConfirmationAction
-                    langue={null}
+                    langue={data.langue}
                     action="annuler"
                     cible={test.id}
-                    libelle="Annuler"
+                    libelle={t.annuler}
                     champs={{ reservationId: test.id }}
                   />
                 {/if}
@@ -131,10 +129,9 @@
   </section>
 
   <section class="ui-carte space-y-2">
-    <h2 class="text-lg font-semibold">3. Nettoyer</h2>
+    <h2 class="text-lg font-semibold">{t.etape3}</h2>
     <p class="text-sm text-encre-douce">
-      Annulez le séjour test une fois le parcours validé. Les données restent
-      consultables dans l'historique avec la source <code>test</code>.
+      {t.nettoyerAide}
     </p>
   </section>
 </main>

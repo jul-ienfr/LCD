@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LANGUES_PUBLIQUES } from "@/domain/page-publique";
+import { LOCALES } from "@/domain/langue";
 import {
   MAINTENANCE,
   traductionsMaintenance,
@@ -20,7 +21,7 @@ function forme(valeur: unknown, prefixe = ""): string[] {
 
 describe("dictionnaire de la page de maintenance", () => {
   it("couvre exactement les six langues", () => {
-    expect(Object.keys(MAINTENANCE).sort()).toEqual([...LANGUES_PUBLIQUES].sort());
+    expect(Object.keys(MAINTENANCE).sort()).toEqual(LOCALES.map((l) => l.code).sort());
   });
 
   it("présente les mêmes clés et la même forme dans les six langues", () => {
@@ -41,7 +42,7 @@ describe("dictionnaire de la page de maintenance", () => {
   });
 
   it("replie sur le français pour une langue inconnue", () => {
-    expect(traductionsMaintenance("pt")).toEqual(MAINTENANCE.fr);
+    expect(traductionsMaintenance("xx")).toEqual(MAINTENANCE.fr);
     expect(traductionsMaintenance("fr").titre).toContain("suspendu");
   });
 });
